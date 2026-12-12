@@ -209,3 +209,8 @@ body{overscroll-behavior:none}
   .touch .shopTabs{gap:6px}
   .touch .mod small{font-size:11px}
 }
+/* Leave Deploy under the thumb. Tuck sits beside it, Dive above it. */
+#padTuck{width:var(--aux);left:0;bottom:7px}
+.swapped #padTuck{right:0;left:auto}
+#padActions:has(#padTuck:not([hidden])) #padHold{top:auto;bottom:calc(var(--action) + 9px);left:auto;right:9px}
+.swapped #padActions:has(#padTuck:not([hidden])) #padHold{left:9px;right:auto}

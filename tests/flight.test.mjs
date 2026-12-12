@@ -493,3 +493,52 @@ test('every equipment tier has usable landing zones on both routes',()=>{
     }
   }
 })
+test('holding tuck trades height for airspeed and forward speed across all suits',()=>{
+  for(let suit=0;suit<4;suit++)for(const rank of [0,5]){
+    const p=Object.assign(new Pilot(),{suit,tuning:rank,diveKit:rank,z:-.4,push:6.35})
+    p.action()
+    for(let i=0;i<27*120;i++)p.tick(route(i*step,-.4),0,step,false)
+    const normal=Object.assign(new Pilot(),p)
+    for(let i=0;i<600;i++){
+      const before=p.tuck
+      p.tick(0,0,step,false,true)
+      normal.tick(0,0,step,false)
+      assert.ok(p.tuck>=before&&p.tuck-before<.06)
+    }
+    assert.equal(p.mode,'fly')
+    assert.ok(p.tuck>.99&&p.spanScale<.75)
+    assert.ok(p.airspeed>normal.airspeed+2&&p.speed>normal.speed)
+    assert.ok(p.y<normal.y-10&&p.sink>normal.sink)
+    const sink=p.sink
+    p.tick(0,0,step,false)
+    assert.ok(p.tuck>.9)
+    for(let i=0;i<360;i++)p.tick(0,0,step,false)
+    assert.ok(p.tuck<.001&&p.sink<sink)
+  }
+})
+test('tuck respects launch, freefall, parachute deployment and release',()=>{
+  const rig=Object.assign(start(),{suit:-1}),p=start()
+  for(let i=0;i<360;i++){
+    rig.tick(0,0,step,false,true)
+    p.tick(0,0,step,false,true)
+    if(i<180)assert.equal(p.tuck,0)
+  }
+  assert.equal(rig.tuck,0)
+  assert.ok(p.tuck>.99)
+  p.action()
+  for(let i=0;i<300;i++)p.tick(0,0,step,false,true)
+  assert.equal(p.opening,1)
+  assert.ok(p.tuck<.001)
+})
+test('cycling tuck with dive and flare cannot add energy in still air',async()=>{
+  const {fly}=await import('../src/air.ts')
+  const p=Object.assign(start(),{suit:3,tuning:5,diveKit:5,speed:82,sink:19,clock:30,left:.96,right:.96,tail:.93})
+  const energy=()=>9.81*p.y+.5*(p.speed**2+p.sink**2)
+  for(let i=0;i<3000;i++){
+    const before=energy()
+    p.tuck=.5+.5*Math.sin(i*.024)
+    fly(p,Math.sin(i*.012),Math.sin(i*.022),step)
+    p.y-=step*p.sink
+    assert.ok(energy()<before)
+  }
+})

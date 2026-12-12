@@ -207,7 +207,7 @@ export class Wind {
           const gust=.95+.08*Math.sin(1.37*now)+.06*Math.sin(2.4*now)+.12*flutter
           const dive=clamp(p.trim*(1-open)+open*2*p.canopyPitch),brake=clamp(-p.trim)
           const rush=(.045+.15*speed+.028*bare+.032*open*dive+.06*p.skim)*gust
-          const hz=450+speed*speed*960+185*bare+220*dive+110*flutter
+          const hz=450+speed*speed*960+185*bare+220*dive+250*p.tuck+110*flutter
           m.rumble(190+245*speed+160*p.skim,.18+speed*.32+.07*open+.21*p.skim,now)
           m.left(hz*.94,rush*(1-bias),now)
           m.right(hz*1.06,rush*(1+bias),now)
@@ -215,7 +215,7 @@ export class Wind {
           const phase=p.travel*fabric.rate/56
           const flap=.66+.24*Math.sin(phase)+.1*Math.sin(phase*1.57)
           const load=(p.left+p.right+p.tail)/3
-          const wing=flap*fabric.level*load*(.069+.23*flutter+.056*brake)
+          const wing=flap*fabric.level*load*(.069+.23*flutter+.056*brake+.21*p.tuck*(1-p.tuck))
           const canopy=open*(.071+.12*brake+.074*dive+.11*Math.abs(p.canopyRoll))
           const cloth=wing+(.74+.26*Math.sin(p.clock*33))*(canopy+.046*bare*speed)
           m.cloth(fabric.hz*(1-open)+1850*open+480*speed,cloth,now)

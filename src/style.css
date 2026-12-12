@@ -49,6 +49,8 @@ kbd{font:700 12px Barlow;display:inline-grid;place-items:center;min-width:22px;h
 #dial #speed{font-size:53px;margin-top:10px}
 #dial span{letter-spacing:2px;margin-top:2px}
 #dial small{margin-top:11px}
+#dial.tucked #speedLabel,#dial.tucked #speed{color:#ffb079}
+#dial.tucked #arc{stroke:#ffb079}
 #cue{position:absolute;top:17%;left:50%;transform:translateX(-50%);padding:9px 16px;background:#101921e6;border-left:3px solid var(--accent);font-weight:700;border-radius:4px;white-space:nowrap;will-change:opacity;text-shadow:none}
 #cue:empty{opacity:0}
 #cue.landing{top:auto;bottom:calc(var(--pad) + 60px);white-space:nowrap}
@@ -70,6 +72,7 @@ label{gap:6px}input{accent-color:var(--accent)}
 /* Keep the underlying HUD in the paint pass during warm-up. */
 #load{background:#14212afe;align-content:center;gap:14px;letter-spacing:2px}
 #load strong{font:italic 700 48px var(--heading);color:var(--accent)}
+@media(min-width:951px) and (max-width:1100px){#hint{bottom:180px}}
 @media(max-width:950px){#bearing{display:none}#hint{bottom:145px}#panel{padding:22px}#cue.landing{bottom:91px}#dial{width:110px}#dial #speed{font-size:38px}#dial small{margin-top:6px}}
 @media(max-width:650px){#telemetry div:last-child{display:none}#dial{width:90px}#dial #speed{font-size:31px}#dial small{font-size:8px}#cue.landing{bottom:auto;top:15%}}
 @media(max-width:540px){#fps{display:none}.brand{font-size:22px}.brand svg{width:31px}#hint{font-size:12px;gap:10px;padding:9px}#stats{gap:10px}#stats strong{font-size:27px}.segments button{padding:6px}#panel{padding:14px}.setting{font-size:13px}}

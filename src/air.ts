@@ -24,7 +24,7 @@ export function windAt(p:Pilot,dt:number){
   p.windUp=mix(p.windUp,fade*(thermal+.9*gust+(.45+ridge)*eddy+ridge*rise),1-Math.exp(-7*dt))
   // Only a *difference* in upwash across the span tries to roll the
   // pilot. Resolve the local swirl at the projected wingtip positions.
-  const span=mix(.87*Math.cos(p.roll),3.288*Math.cos(.58*p.canopyRoll),smooth(.37,.96,p.opening))
+  const span=mix(.87*p.spanScale*Math.cos(p.roll),3.288*Math.cos(.58*p.canopyRoll),smooth(.37,.96,p.opening))
   const dx=span*Math.cos(p.yaw)/4,dz=span*Math.sin(p.yaw)/5
   const a=(z-t)/5,b=(x-2*t)/4
   const shear=noise(a+dz,b-dx)-noise(a-dz,b+dx)
@@ -110,7 +110,7 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const reach=armSpan(p.clock)
   // Ram air fills the cells as pressure builds. Twisting the suit unloads
   // the inside arm. The fabric holds pressure briefly on unloading.
-  const fill=reach*q/(q+suit.loss)
+  const fill=reach*q/(q+suit.loss)*(1-.035*p.tuck)
   const bias=.14*turn+.035*p.rollRate+.065*p.buffet
   const response=1-Math.exp(-dt*8)
   p.left+=response*(clamp(fill*(1+bias))-p.left)
@@ -124,7 +124,7 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   // Keep the response to small corrections. Ease off near full deflection
   // so a held key doesn't immediately throw the wing onto its side.
   const steering=turn*(.92-.13*smooth(.4,1,Math.abs(turn)))
-  const bank=authority*(.25+.75*smooth(4,26,horizontal))*(steering+.46*differential+.025*p.buffet)
+  const bank=authority*(1-.18*p.tuck)*(.25+.75*smooth(4,26,horizontal))*(steering+.46*differential+.025*p.buffet)
   const resistance=7.6+clamp(u/65)*2.5
   p.rollRate+=dt*suit.roll*(34*suit.roll*(bank-p.roll)-resistance*p.rollRate)
   p.roll+=p.rollRate*dt
@@ -144,10 +144,12 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
     (.36-suit.induced*loaded)*cl*cl+.12*flare*flare+.026*Math.abs(differential)
   // The pilot progressively streamlines as the glide flattens. Smaller
   // projected area trades height for pace while keeping lift perpendicular.
-  const tuck=(suit.streamline+.008*p.tuning)*loaded*(1-smooth(.43,.75,gamma))
-  const scale=q*areaOverMass*(1-tuck)
+  const streamline=(suit.streamline+.008*p.tuning)*loaded*(1-smooth(.43,.75,gamma))
+  // Sweeping the arms back reduces both lifting area and drag.
+  // Speed comes from spending height, with less leverage in a turn.
+  const scale=q*areaOverMass*(1-streamline)*(1-.22*p.tuck)
   const lift=scale*cl*pressure
-  const drag=scale*mix(.19,cd*(1-.5*tuck*tuck)*(1-diveReduction(p.diveKit)*dive),pressure)
+  const drag=scale*mix(.19,cd*(1-.15*p.tuck)*(1-.5*streamline*streamline)*(1-diveReduction(p.diveKit)*dive),pressure)
   p.lift=lift/gravity
   // Apply lift perpendicular to the local flow and drag opposite to it.
   // Keep the ground velocity continuous even when crossing a gust front.

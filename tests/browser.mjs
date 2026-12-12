@@ -321,6 +321,33 @@ if(arg==='lake'){
     await view('lake'+seconds)
   }
 }
+if(arg==='tuck'||hosted){
+  await page.evaluate(()=>study.restart())
+  await page.setViewportSize({width:1180,height:690})
+  await page.keyboard.down('ShiftLeft')
+  await page.keyboard.down('w')
+  await page.waitForFunction(()=>study.pilot.mode==='fly')
+  await page.keyboard.up('w')
+  await page.waitForFunction(()=>study.pilot.tuck>.95,null,{timeout:3500})
+  assert.equal(await page.textContent('#speedLabel'),'Tucked')
+  await page.keyboard.up('ShiftLeft')
+  await page.waitForFunction(()=>study.pilot.tuck<.02)
+  await page.evaluate(()=>study.run(0,10))
+  await view('wings-open')
+  await page.keyboard.down('ShiftRight')
+  await page.waitForFunction(()=>study.pilot.tuck>.97,null,{timeout:1500})
+  await view('wings-tucked')
+  await page.keyboard.up('ShiftRight')
+  await page.waitForFunction(()=>study.pilot.tuck<.02)
+  assert.equal(await page.textContent('#speedLabel'),'Airspeed')
+  await page.keyboard.down('ShiftLeft')
+  await page.waitForFunction(()=>study.pilot.tuck>.9)
+  await page.keyboard.press('Space')
+  await page.waitForFunction(()=>study.pilot.mode==='chute'&&study.pilot.tuck<.01)
+  await page.keyboard.up('ShiftLeft')
+  assert.equal(await page.textContent('#speedLabel'),'Airspeed')
+  console.log('PASS both Shift keys, held sprint, reopening, deployment and HUD')
+}
 if(arg==='controls'){
   await page.evaluate(()=>{
     document.addEventListener('contextmenu',e=>window.menuBlocked=e.defaultPrevented)

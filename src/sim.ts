@@ -21,13 +21,14 @@ export class Pilot {
   stride=0;motion=0;clock=0;speed=0;sink=0;roll=0;lift=0;range=0;clear=0;opening=0
   walkX=0;walkZ=0;run=0;push=0
   windX=0;windZ=0;windUp=0;buffet=0;airspeed=0;travel=0
-  left=0;right=0;tail=0;trim=0;trimRate=0;rollRate=0
+  tuck=0;left=0;right=0;tail=0;trim=0;trimRate=0;rollRate=0
   canopyPitch=0;canopyRoll=0
   reason='';launchX=0;line='';maxSpeed=0
   get edge(){return this.mode==='walk'&&this.z>-.64&&Math.abs(this.x)<1.86}
   // Compress the long glide, fading back to real time as the lines load.
   // All physics steps remain 1/120 s, independent of display refresh rate.
   get pace(){return this.suit<0?1:1+.18*smooth(.5,3,this.clock)*(1-smooth(0,.35,this.opening))}
+  get spanScale(){return 1-.29*this.tuck}
   get canDeploy(){return this.mode==='fly'&&this.clock>1.3}
   // Give steep dives more warning. At normal glide speed this leaves
   // about half a second between the manual cue and the assisted pull.
@@ -119,8 +120,8 @@ export class Pilot {
     return false
   }
   private wingContact(){
-    const span=.87*Math.cos(this.roll)
-    const dx=span*Math.cos(this.yaw),dz=-span*Math.sin(this.yaw),dy=-.85*Math.sin(this.roll)
+    const span=.87*this.spanScale*Math.cos(this.roll)
+    const dx=span*Math.cos(this.yaw),dz=-span*Math.sin(this.yaw),dy=-.85*this.spanScale*Math.sin(this.roll)
     for(let s=-1;s<=1;s+=2){
       const x=this.x+s*dx,z=this.z+s*dz,y=this.y+s*dy
       if(y<surface(x,z)+.13||this.clear<26&&hitsTree(x,y,z))return true
@@ -139,12 +140,19 @@ export class Pilot {
     return grade<.6&&this.sink<5.5&&impact<6.2
   }
   finish(reason:string){this.reason=reason;this.mode='end'}
-  tick(turn:number,pitch:number,dt=step,assist=true){
+  tick(turn:number,pitch:number,dt=step,assist=true,tucking=false){
     if(this.mode==='walk'||this.mode==='end')return
     this.elapsed+=dt/this.pace
     const t=this.clock+=dt
     const chute=this.mode==='chute'
     turn=clamp(turn,-1,1);pitch=clamp(pitch,-1,1)
+    // Let the launch finish before folding. Reopening takes a little
+    // longer as the fabric catches air. Deployment takes priority.
+    const tuck=tucking&&!chute&&this.suit>=0&&t>1.55
+    if(tuck||this.tuck>0){
+      this.tuck=damp(this.tuck,tuck?1:0,chute?13:tuck?7:5,dt)
+      if(this.tuck<.0001)this.tuck=0
+    }
     windAt(this,dt)
     if(chute)canopy(this,turn,pitch,dt)
     else if(this.suit<0)freefall(this,turn,pitch,dt)

@@ -509,7 +509,8 @@ export function avatar(scene:T.Scene){
     const extend=walk?0:1-smooth(.11,.56,p.opening)
     const sweep=extend*shoulders(p.clock)
     const reach=extend*armSpan(p.clock)
-    const legs=extend*legSpan(p.clock)
+    const tuck=p.tuck*extend
+    const legs=extend*legSpan(p.clock)*(1-.32*tuck)
     const glide=walk?0:smooth(.13,1.42,p.clock)*(1-open)
     const free=p.suit<0?reach:0
     const dive=clamp(p.trim),brake=clamp(-p.trim)
@@ -534,11 +535,11 @@ export function avatar(scene:T.Scene){
     shade.opacity=walk?1:1-smooth(3,32,p.clear)
     const pitch=Math.atan2(p.sink+p.windUp,p.speed)
     const pitchDown=mix(1.145+Math.min(.86,pitch),1.45+.53*dive-.095*brake,free)
-    body.rotation.set(-.047-.062*speed-.13*run-.009*breath-glide*pitchDown+.21*attack-.19*spring-.44*leap
+    body.rotation.set(-.047-.062*speed-.13*run-.009*breath-glide*pitchDown+.21*attack-.19*spring-.44*leap-.072*tuck
       +open*(.16-.37*p.canopyPitch),
       -(.08+.06*run)*cycle-.038*twist,-roll*.94+.028*cycle+.68*shift,'ZXY')
     const look=p.headYaw*(walk?1:1-smooth(0,.36,p.clock))
-    head.rotation.set(.051+.86*glide+.012*breath+.22*leap+.11*spring-(walk?.6*(tilt-.17):0),
+    head.rotation.set(.051+.86*glide+.012*breath+.22*leap+.11*spring+.045*tuck-(walk?.6*(tilt-.17):0),
       look-.31*roll+.062*Math.sin(time*.96),roll*.18,'YXZ')
     pack.scale.z=1-.24*smooth(.08,.36,p.opening)
     if(impact>0){
@@ -555,9 +556,9 @@ export function avatar(scene:T.Scene){
       const settle=(sweep-reach)*(.84+.16*s*lead)
       arm.rotation.set(-.255*elbow-(.40+.25*run)*swing-.068*reach+.055*open+.14*s*twist+.036*idle*s*breath+.17*air
         -.28*spring+(.61-.28*s*lead)*leap-.23*settle,0,
-        s*(.225+.19*leap+sweep*(.89+cut+.13*attack)+2.195*open+.017*breath*elbow-.73*pull),'ZXY')
-      fore.rotation.set(.44*elbow+.71*run+.062*reach+.01*open-.12*air+.31*drive+.33*settle,0,s*(.037*reach-.34*settle+1.07*open-.084*elbow+.55*pull))
-      hand.rotation.set(-.05,.24*s*elbow,.05*s)
+        s*(.225+.19*leap+sweep*(.89+cut+.13*attack)-(.42+.64*cut)*tuck+2.195*open+.017*breath*elbow-.73*pull),'ZXY')
+      fore.rotation.set(.44*elbow+.71*run+.062*reach+.01*open-.12*air+.31*drive+.33*settle+.11*tuck,0,s*(.037*reach-.27*tuck-.34*settle+1.07*open-.084*elbow+.55*pull))
+      hand.rotation.set(-.05,s*(.24*elbow+.31*tuck),.05*s)
       hip.rotation.set((.465+.31*run)*swing+.104*speed+.19*run+.19*flex-.061*glide+.55*open+.055*twist*s
         +drive*(s===lead?.81:-.26),s*(.04+.23*legs),s*(.089+.314*legs+.032*open),'ZXY')
       knee.rotation.x=-.044-(.65+.65*run)*flex-.06*legs-.52*open-drive*(s===lead?.87:.24)

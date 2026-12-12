@@ -11,10 +11,11 @@ export function touchControls(canvas:HTMLCanvasElement, pilot:()=>Pilot, launch:
   const stick=document.getElementById('stick')!,thumb=document.getElementById('thumb')!
   const main=document.getElementById('padAction') as HTMLButtonElement
   const aux=document.getElementById('padHold') as HTMLButtonElement
+  const tuck=document.getElementById('padTuck') as HTMLButtonElement
   const pad=document.getElementById('touchPad')!
   const hud=document.getElementById('hud')!
-  const state={active:touchDevice,x:0,y:0,run:false,dive:false,brake:false,gain:1,reset,phase}
-  let axis=-1,hold=-1,brake=-1,camera=-1
+  const state={active:touchDevice,x:0,y:0,run:false,dive:false,tuck:false,brake:false,gain:1,reset,phase}
+  let axis=-1,hold=-1,fold=-1,brake=-1,camera=-1
   let cx=0,cy=0,reach=1,lastX=0,lastY=0
   document.body.classList.toggle('touch',state.active)
   const live=()=>!hud.inert&&pilot().mode!=='end'&&document.getElementById('shop')!.hidden
@@ -34,6 +35,8 @@ export function touchControls(canvas:HTMLCanvasElement, pilot:()=>Pilot, launch:
 
   function phase(p:Pilot){
     pad.dataset.mode=p.mode
+    tuck.hidden=p.mode!=='fly'||p.suit<0
+    if(tuck.hidden)releaseTuck()
     main.hidden=p.mode==='walk'
     main.disabled=p.mode==='fly'&&!p.canDeploy
     main.querySelector('span')!.textContent=p.mode==='fly'?'Deploy':'Brake'
@@ -48,6 +51,10 @@ export function touchControls(canvas:HTMLCanvasElement, pilot:()=>Pilot, launch:
     hold=-1;state.run=state.dive=false
     aux.classList.remove('held')
   }
+  function releaseTuck(){
+    fold=-1;state.tuck=false
+    tuck.classList.remove('held')
+  }
   function releaseBrake(){
     brake=-1;state.brake=false
     main.classList.remove('held')
@@ -55,7 +62,7 @@ export function touchControls(canvas:HTMLCanvasElement, pilot:()=>Pilot, launch:
   function reset(keepStick=false){
     if(!keepStick)recenter()
     else state.y=0
-    releaseBrake();releaseHold();camera=-1
+    releaseBrake();releaseHold();releaseTuck();camera=-1
   }
   function capture(node:HTMLElement,e:PointerEvent){
     node.setPointerCapture(e.pointerId)
@@ -93,6 +100,14 @@ export function touchControls(canvas:HTMLCanvasElement, pilot:()=>Pilot, launch:
   }
   aux.onpointerup=aux.onpointercancel=aux.onlostpointercapture=e=>{
     if(hold===e.pointerId)releaseHold()
+  }
+  tuck.onpointerdown=e=>{
+    if(tuck.hidden||fold!==-1||!live())return
+    fold=e.pointerId;state.tuck=true
+    capture(tuck,e)
+  }
+  tuck.onpointerup=tuck.onpointercancel=tuck.onlostpointercapture=e=>{
+    if(fold===e.pointerId)releaseTuck()
   }
   main.onpointerdown=e=>{
     if(main.disabled||!live())return

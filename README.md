@@ -33,9 +33,12 @@ Each upgrade has five levels. Tune glide, sprint speed, dive drag, parachute ope
 | Walk and look | WASD and drag | Joystick and swipe |
 | Launch automatically | Hold Shift + W | Hold Run |
 | Bank, dive, flare | A/D, W, S | Stick sideways, up, down |
+| Tuck wings for speed | Hold Shift | Hold Tuck |
 | Deploy parachute | Space | Tap Deploy |
 | Brake for landing | Hold S | Hold Brake |
 | Shop, return to summit, pause | G, R, Esc | Shop or pause menu |
+
+Tucking reduces lift and makes turns wider. Release before a bend to spread your wings and recover lift. Tuck is available only in a wingsuit.
 
 Use a WebGL 2 browser. Phones start on Low graphics and support portrait and landscape. Pause to change quality, swap the joystick side, enable auto deploy or disable blood effects.
 

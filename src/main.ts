@@ -77,7 +77,7 @@ let takeoffZ=0,takeoffYaw=0
 let syncGPU=false
 const gl=renderer.getContext(),pixel=new Uint8Array(4)
 const prior=new Pilot(),pose=new Pilot()
-const interpolated=['x','y','z','yaw','headYaw','heading','roll','stride','motion','clock','opening','run','trim','left','right','tail','travel','rollRate','buffet','canopyPitch','canopyRoll'] as const
+const interpolated=['x','y','z','yaw','headYaw','heading','roll','stride','motion','clock','opening','run','trim','tuck','left','right','tail','travel','rollRate','buffet','canopyPitch','canopyRoll'] as const
 const keys=new Set<string>()
 const aim=new T.Vector3(),eye=new T.Vector3(),dir=new T.Vector3()
 const touch=touchControls(canvas,()=>p,launch,()=>{
@@ -133,7 +133,13 @@ resize()
 addEventListener('resize',resize)
 screen.orientation?.addEventListener('change',()=>touch.reset())
 if(!document.fullscreenEnabled)el('screen').hidden=true
-function clear(keepStick=false){releaseSteering();touch.reset(keepStick);acc=0}
+function clear(launching=false){
+  // A held sprint key can carry into the tuck, but W must not start a dive.
+  const left=launching&&keys.has('ShiftLeft'),right=launching&&keys.has('ShiftRight')
+  releaseSteering();touch.reset(launching);acc=0
+  if(left)keys.add('ShiftLeft')
+  if(right)keys.add('ShiftRight')
+}
 function setQuality(q:number){
   if(q===prefs.quality)return
   prefs.quality=q;resize();settings();save()
@@ -384,20 +390,21 @@ const down=(k:string)=>Number(keys.has(k))
 function update(){
   prior.mode=p.mode
   for(const key of interpolated)prior[key]=p[key]
+  const shift=keys.has('ShiftLeft')||keys.has('ShiftRight')
   const x=touch.x||down('KeyD')-down('KeyA')
   const y=touch.brake?-1:touch.dive?1:touch.y||down('KeyW')-down('KeyS')
   if(p.mode==='walk'){
     view+=(down('ArrowRight')-down('ArrowLeft'))*step*1.95
     tilt=clamp(tilt+(down('ArrowDown')-down('ArrowUp'))*step,-.22,1.08)
     const forward=touch.run&&!x&&!y?1:y
-    const run=touch.run||keys.has('ShiftLeft')||keys.has('ShiftRight')
+    const run=touch.run||shift
     if(p.move(forward,x,view,step,run))launch()
   }else{
     mouseX*=.977;mouseY*=.977
     // Keep scripted bank transitions on the exact step used by the route tests.
     const t=(Math.round(p.clock/step)*step-(scripted<0?12:14.5))/(scripted<0?5.75:4)
     const turn=t<0?0:t<1?scripted:t<3?-scripted:t<4?scripted:0
-    p.tick(scripted?turn:x||mouseX,scripted?(p.mode==='chute'&&p.clear<15?-1:0):y||mouseY,step,!!scripted||prefs.assist)
+    p.tick(scripted?turn:x||mouseX,scripted?(p.mode==='chute'&&p.clear<15?-1:0):y||mouseY,step,!!scripted||prefs.assist,!scripted&&(touch.tuck||shift))
     if(p.mode==='end')finish()
   }
 }
@@ -416,7 +423,7 @@ function cameraRig(dt:number,p:Pilot){
   // On tall screens leave space for the banked wing tips and the canopy.
   const portrait=clamp((.88-camera.aspect)*2)
   const sprint=prefs.steady?0:3.5*smooth(1.9,7.85,p.push)*(1-f)
-  const fov=59+sprint+f*(prefs.steady?6:clamp((p.airspeed-15)*.335,1,21))-chute*6+portrait*7
+  const fov=59+sprint+f*(prefs.steady?6:clamp((p.airspeed-15)*.335,1,21)+2*p.tuck)-chute*6+portrait*7
   const span=Math.max(12.29,4.2/(camera.aspect*Math.tan(fov*Math.PI/360))+2.7)
   const length=mix(mix(3.77,4.14,f)+portrait*.63,Math.min(span,24),chute)
   aim.set(p.x,p.y+(walk?1:0)+mix(.47,.67,f)+chute*1.52,-p.z)
@@ -495,11 +502,14 @@ function hud(){
   }
   const walk=p.mode==='walk',chute=p.mode==='chute'
   const bare=p.suit<0
-  const state=walk?(p.edge?'edge':'walk'):chute?'chute':p.canDeploy?'fly':'jump'
+  const tucked=p.mode==='fly'&&p.tuck>.12
+  const state=walk?(p.edge?'edge':'walk'):chute?'chute':tucked?'tuck':p.canDeploy?'fly':'jump'
   const changed=display!==state
   if(changed){
     display=state
     if(touch.active)touch.phase(p)
+    el('dial').classList.toggle('tucked',tucked)
+    el('speedLabel').textContent=tucked?'Tucked':'Airspeed'
     el('hud').classList.toggle('airborne',!walk)
     el('openShop').hidden=!walk
     el('course').hidden=walk||bare
@@ -515,7 +525,7 @@ function hud(){
       hint.textContent=walk?(p.edge?'Hold Run to launch':'Hold Run to launch · Swipe to look'):
         chute?'Steer with the stick':bare?'↑ Dive · ↓ Spread':'← → Bank · ↓ Flare'
     }else hint.innerHTML=walk?(p.edge?key('Shift + W','Run off the edge'):key('Shift + W','Run to launch')+key('W A S D','Walk')+key('Drag','Look')):
-      chute?key('W','Dive')+key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S',bare?'Spread':'Flare')+key('A / D',bare?'Turn':'Bank')+(p.canDeploy?key('SPACE','Chute'):'')
+      chute?key('W','Dive')+key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S',bare?'Spread':'Flare')+key('A / D',bare?'Turn':'Bank')+(bare?'':key('Shift','Tuck'))+(p.canDeploy?key('SPACE','Chute'):'')
     el('phase').textContent=walk?'Summit · 01':chute?'Parachute':bare?'Freefall':testFlight?'Kestrel · Practice':gear(p.suit).name
     el('stats').hidden=walk
   }

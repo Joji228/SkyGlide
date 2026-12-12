@@ -47,7 +47,7 @@
           <path id="arc" d="M25.97 123.03 A68 68 0 1 1 124.03 123.03" pathLength="300" stroke="var(--accent)" stroke-width="6" stroke-dasharray="300" stroke-dashoffset="300"/>
           <path d="M31.16 118.84 A62 62 0 1 1 118.84 118.84" stroke="white" opacity=".8" pathLength="30" stroke-dasharray=".1 .9" stroke-width="4"/>
         </svg>
-        <strong id="speed">0</strong><span>km/h</span><small>Airspeed</small>
+        <strong id="speed">0</strong><span>km/h</span><small id="speedLabel">Airspeed</small>
       </div>
     </div>
     <div id="cue"></div>
@@ -61,6 +61,9 @@
           <g id="running"><circle cx="16" cy="4" r="2"/><path d="m6 11 2-4 5 1 4 5 4-1M13 8l-3 6 6 2-2 6M10 14l-4 5H2"/></g>
           <path id="diving" d="m4 5 8 6 8-6M4 13l8 6 8-6"/>
         </svg><span>Run</span></button>
+        <button id="padTuck" hidden><svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m3 6 6 6-6 6M21 6l-6 6 6 6M12 5v14"/>
+        </svg><span>Tuck</span></button>
         <button id="padAction"><svg viewBox="0 0 28 28" aria-hidden="true">
           <path id="deploying" d="M2 14a12 11 0 0 1 24 0q-4-3-8 0-4-3-8 0-4-3-8 0ZM2 14l11 11h2l11-11m-16 0 3 11m5-11-3 11"/>
           <path id="braking" d="M3 8q11-9 22 0L16 21h-4L3 8Zm6-3 3 16m7-16-3 16M8 25h12"/>
@@ -110,12 +113,12 @@
         <div id="guide" hidden>
           <div class="touchOnly">
             <p><b>Summit</b> · Drag the stick to walk. Swipe to look. Hold Run down the deck to take off automatically.</p>
-            <p><b>Flight</b> · Steer sideways, push up to dive and pull down to slow. With a wingsuit, bank left into the bowl or right through the notch.</p>
+            <p><b>Flight</b> · Steer sideways, push up to dive and pull down to slow. Hold Tuck for speed at the cost of height. Bank left into the bowl or right through the notch.</p>
             <p><b>Parachute</b> · Tap Deploy. Steer with the stick, hold Dive for speed and hold Brake near the ground.</p>
           </div>
           <div class="desktopOnly">
           <p><b>Summit</b> · WASD to walk, drag to look. Hold Shift + W to run off the deck and launch.</p>
-          <p><b>Flight</b> · A / D to bank, W to dive, S to slow down. With a wingsuit, fly left into the bowl or right through the notch.</p>
+          <p><b>Flight</b> · A / D to bank, W to dive, S to slow down. Hold Shift to tuck your wings for speed. Release to regain lift. Fly left into the bowl or right through the notch.</p>
           <p><b>Parachute</b> · Space to deploy. A / D to turn, W for a steep dive. Release W before landing, then hold S to brake.</p>
           <p><b>Shortcuts</b> · R to return to the summit, G shop, M mute, F fullscreen, Esc pause.</p>
           </div>

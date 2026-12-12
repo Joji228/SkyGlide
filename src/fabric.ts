@@ -237,7 +237,7 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
     // Loose fabric catches the initial airflow before the cells stiffen.
     const tension=smooth(8,38,p.airspeed)*spread
     const billow=spread*(1-press)*(1-smooth(1.6,3,p.clock))
-    const ripple=tension*(.009+.027*billow+.011*Math.abs(p.buffet)+.006*Math.abs(p.trimRate))*(p.suit===0?1.32:1)
+    const ripple=tension*(.009+.016*p.tuck*(1-p.tuck)+.027*billow+.011*Math.abs(p.buffet)+.006*Math.abs(p.trimRate))*(p.suit===0?1.32:1)
     const load=Math.min(1.7,p.lift)
     const ridge=p.suit===1,apex=p.suit===3,surplus=p.suit===0
     const length=apex?.18:ridge?-.08:surplus?-.035:0
@@ -253,7 +253,7 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
       const edge=outer[k]
       const pressure=(k?p.right:p.left)*(1-collapse)
       const twist=tension*(sign*(.09*p.roll+.045*p.rollRate)+.072*p.trim)
-      const flight=spread*(1-open)
+      const flight=spread*(1-open)*(1-.25*p.tuck)
       const fold=1-flight,reach=mix(.88,.58,flight)
       const shoulder=limbs[k].arm.position
       const hip=limbs[k].hip.position
