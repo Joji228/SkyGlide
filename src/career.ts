@@ -1,8 +1,9 @@
+import {olympus,rightLine,gapName,landmark} from './course.ts'
 export const rig={name:'Freefall',style:'Parachute only',color:'#ffbd50',price:0,
   description:'Jump without wings. Deploy over the upper ledge, steer for clear ground and brake before touchdown.'}
 export const suits=[
-  {name:'Hand-me-down',style:'Patched · forgiving',color:'#66b6b0',price:40,description:'Worn panels leak pressure. Start with the wide west bowl and leave room over the trees.'},
-  {name:'Ridge',style:'Agile · tight turns',color:'#5189ff',price:200,description:'Quick to bank and quick to roll level. Make short corrections to slip through the east notch.'},
+  {name:'Hand-me-down',style:'Patched · forgiving',color:'#66b6b0',price:40,description:'Worn panels leak pressure. Start with the wide bowl on the left and leave room over the trees.'},
+  {name:'Ridge',style:'Agile · tight turns',color:'#5189ff',price:200,description:'Quick to bank and quick to roll level. Make short corrections to slip through the notch on the right.'},
   {name:'Kestrel',style:'Balanced · all-round',color:'#ff732f',price:740,description:'The original orange suit. Smooth handling and predictable recovery make it a good fit for either route.'},
   {name:'Apex',style:'Race · long range',color:'#ff4444',price:1580,description:'Built for speed and range. Set up turns early and give yourself room to recover from a dive.'}
 ]
@@ -44,16 +45,16 @@ export function equipment(c:Career):Equipment{
 }
 type Flight={throughGap:boolean;progress:number;split:number;lowPay:number;line:string}
 export const challenges=[
-  {name:'Split Crag',goal:'Fly between the spires below 100 m clearance at 2,220 m.',hint:'Crag · Under 100 m',prize:180,
+  {name:gapName,goal:'Fly between the spires below 100 m clearance at 2,220 m.',hint:'Crag · Under 100 m',prize:180,
     done:(f:Flight)=>f.throughGap},
-  {name:'Needle thread',goal:'Take the east notch and reach the meadow in your suit.',hint:'East notch → Meadow',prize:230,
-    done:(f:Flight)=>f.line==='East notch'&&f.split>0},
+  {name:'Needle thread',goal:'Take the right notch and reach '+landmark+' in your suit.',hint:rightLine+' → '+landmark,prize:230,
+    done:(f:Flight)=>f.line===rightLine&&f.split>0},
   {name:'Low line',goal:'Earn $90 in proximity pay on one flight.',hint:'Proximity · $90',prize:320,
     done:(f:Flight)=>f.lowPay>=90},
-  {name:'Against time',goal:'Cross the meadow in under 46 seconds.',hint:'Meadow · Under 46 s',prize:400,
+  {name:'Against time',goal:'Reach '+landmark+' in under 46 seconds.',hint:landmark+' · Under 46 s',prize:400,
     done:(f:Flight)=>f.split>0&&f.split<46},
-  {name:'Lake crossing',goal:'Glide 5,200 m down the valley before opening the chute.',hint:'Glide · 5,200 m',prize:550,
-    done:(f:Flight)=>f.progress>=5200}
+  {name:olympus?'Coastal run':'Lake crossing',goal:'Glide 12,400 m down the valley before opening the chute.',hint:'Glide · 12,400 m',prize:550,
+    done:(f:Flight)=>f.progress>=12400}
 ]
 export function collect(c:Career,f:Flight){
   const earned=challenges.filter((task,i)=>!(c.badges&(1<<i))&&task.done(f))
@@ -113,26 +114,31 @@ export function reward(range:number,landed:boolean,line:string,firstCanopy=false
   // Scale both bonuses from the pass at 900 m to full pay at 2 km.
   const beyondPass=landed?Math.max(0,Math.min(meters,2000)-900):0
   const landing=landed?40+Math.floor(beyondPass/10):0
-  const notch=line==='East notch'?Math.floor(beyondPass/11):0
+  const notch=line===rightLine?Math.floor(beyondPass/11):0
   const starter=firstCanopy?suits[0].price:0
   return {distance,landing,notch,starter,total:distance+landing+notch+starter}
 }
 export const money=(n:number)=>'$'+n.toLocaleString('en-US')
 
-// Reference distances from neutral west-bowl runs, in metres before
+// Reference distances from neutral left-bowl runs, in metres before
 // deployment. Show the real equipment trade-off before spending credits.
-const reference=[
-  [3090,3120,3150,3190,3220,3260],
-  [3420,3460,3510,3560,3610,3660],
-  [3740,3790,3850,3900,3960,4020],
-  [5070,5180,5290,5410,5540,5680]
+const reference=olympus?[
+  [7090,7180,7270,7360,7420,7530],
+  [7980,8110,8240,8370,8530,8690],
+  [8920,9100,9280,9470,9680,9890],
+  [13790,14280,14770,15320,15930,16610]
+]:[
+  [7400,7470,7550,7630,7690,7780],
+  [8190,8300,8430,8560,8700,8840],
+  [9080,9230,9400,9580,9760,9950],
+  [13250,13630,14030,14480,15000,15540]
 ]
 export const estimate=(suit:number,tuning:number)=>reference[suit][tuning]
 export const destinations=[
-  {name:'Meadow',z:2900,bonus:0},
-  {name:'River bend',z:3300,bonus:25},
-  {name:'Lakeshore',z:3700,bonus:75},
-  {name:'Far bank',z:5000,bonus:180}
+  {name:landmark,z:2900,bonus:0},
+  {name:olympus?'Litochoro':'River bend',z:7800,bonus:25},
+  {name:olympus?'Pieria plain':'Lake approach',z:8800,bonus:75},
+  {name:olympus?'Aegean coast':'Far bank',z:12400,bonus:180}
 ]
 export function coursePay(split:number,progress:number,lowPay:number,landed:boolean){
   const place=destinations.filter(d=>progress>=d.z).pop()

@@ -221,7 +221,7 @@ if(arg==='shop'||hosted){
   await click('restart')
   await atSummit()
   assert.equal((await pilot()).tuning,1)
-  await page.evaluate(()=>study.run(-.4,110))
+  await page.evaluate(()=>study.run(-.4,260))
   assert.equal((await pilot()).reason,'Landed')
   await view('paid-landing')
   assert.ok((await career()).badges&1)
@@ -234,7 +234,7 @@ if(arg==='shop'||hosted){
   await page.waitForFunction(()=>window.study)
   assert.equal((await pilot()).suit,1)
   assert.equal((await pilot()).tuning,1)
-  await page.evaluate(()=>{for(let i=0;i<8;i++)study.run(.24,110)})
+  await page.evaluate(()=>{for(let i=0;i<8;i++)study.run(.24,260)})
   await click('menuShop')
   for(const i of [2,3]){
     await click('suit'+i)
@@ -258,10 +258,16 @@ if(arg==='shop'||hosted){
   await click('exitShop')
   await click('restart')
   await atSummit()
-  await page.evaluate(()=>study.run(-.4,110))
+  await page.evaluate(()=>study.run(-.4,260))
   assert.equal((await pilot()).reason,'Landed')
   for(const field of ['boots','diveKit','slider','brakes','pitchKit'])assert.equal((await pilot())[field],1)
   console.log('PASS starter, shop, trial, earnings, upgrades, purchasing, persistence, equipping, GPU resources, full landing',await career(),before)
+}
+if(arg.startsWith('shore')||arg==='lake'){
+  await page.evaluate(()=>{localStorage['skyglide-career-1']=JSON.stringify({highest:3,equipped:3})})
+  await page.click('#maps')
+  await page.click('#kestrel')
+  await page.waitForFunction(()=>window.study?.pilot.y===3340)
 }
 if(arg.startsWith('shore')){
   // Make a subpixel camera pass across the lake. Count large frame-to-frame
@@ -272,13 +278,10 @@ if(arg.startsWith('shore')){
     for(const quality of [0,1,2]){
       study.setQuality(quality)
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
-      // The faster glide reaches line stretch before 68s. Keep the final
-      // sample over the meadow before the canopy changes the camera.
-      for(const seconds of [41,51,60,64]){
-        // At the ridge the distant lake spans x=.44–.54. Exclude the
-        // foreground treetops on the right, then widen as the lake grows.
-        const dx=Math.round(w*(seconds===41?.40:.34)),dy=Math.round(h*.59)
-        const sw=Math.round(w*(seconds===41?.18:.32)),sh=Math.round(h*.22)
+      // Follow the Apex over Kestrel's enlarged lake.
+      for(const seconds of [131,141,148,155]){
+        const dx=Math.round(w*(seconds===131?.40:.34)),dy=Math.round(h*.59)
+        const sw=Math.round(w*(seconds===131?.18:.32)),sh=Math.round(h*.22)
         const frame=new Uint8Array(sw*sh*4)
         const prev=new Float32Array(sw*sh)
         let sum=0,worst=0,peak=''
@@ -316,7 +319,7 @@ if(arg==='lake'){
   await page.evaluate(()=>{localStorage['skyglide-career-1']=JSON.stringify({highest:3,equipped:3})})
   await page.reload()
   await page.waitForFunction(()=>window.study)
-  for(const seconds of [52,65,72,77]){
+  for(const seconds of [131,141,148,155]){
     await page.evaluate(t=>study.run(-.4,t),seconds)
     await view('lake'+seconds)
   }
@@ -491,6 +494,59 @@ if(arg==='portraits'){
   })
   for(const [name,url] of portraits)writeFileSync('test-output/pilot-'+name+'.jpg',Buffer.from(url.split(',')[1],'base64'))
 }
+if(arg==='maps'||arg==='online-maps'){
+  await page.setViewportSize({width:1280,height:720})
+  await page.evaluate(()=>{localStorage['skyglide-career-1']=JSON.stringify({highest:3,equipped:3,credits:125})})
+  await page.reload()
+  await page.waitForFunction(()=>window.study)
+  const ready=async(name,height)=>{
+    await page.waitForFunction(h=>window.study?.pilot.y===h,height)
+    assert.equal(await page.textContent('#name'),name)
+    assert.equal(await page.evaluate(()=>study.pilot.suit),3)
+  }
+  await ready('MOUNT OLYMPUS',2918)
+  await view('mytikas')
+  await page.click('#maps')
+  await view('mountains')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#mapSelect',{state:'hidden'})
+  for(const time of [9,20,36,55,78,115,157]){
+    await page.evaluate(t=>study.run(-.4,t),time)
+    await view('olympus'+time)
+  }
+  const bank=async()=>{
+    const [sum,total,balance]=await page.evaluate(()=>{
+      const value=el=>Number(el.textContent.replace(/[^0-9]/g,''))
+      return [Array.from(document.querySelectorAll('#result dd')).reduce((n,el)=>n+value(el),0),
+        value(document.querySelector('.payout span')),JSON.parse(localStorage['skyglide-career-1']).credits]
+    })
+    assert.equal(sum,total)
+    return {balance,total}
+  }
+  await page.evaluate(()=>study.run(-.4,260))
+  const first=await bank()
+  assert.equal(first.balance,125+first.total)
+  await view('receipt')
+  await page.click('#menuMaps')
+  await page.click('#kestrel')
+  await ready('KESTREL PASS',3340)
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage['skyglide-career-1']).credits),first.balance)
+  await view('north-ridge')
+  for(const time of [70,140,159]){
+    await page.evaluate(t=>study.run(-.4,t),time)
+    await view('kestrel'+time)
+  }
+  await page.evaluate(()=>study.run(-.4,260))
+  const second=await bank()
+  assert.equal(second.balance,first.balance+second.total)
+  assert.ok(await page.evaluate(()=>{const r=JSON.parse(localStorage['skyglide-1']).records
+    return r.olympus.best>13000&&r.kestrel.best>13000&&r.olympus.best!==r.kestrel.best}))
+  await page.click('#restart')
+  await page.click('#maps')
+  await page.click('#olympus')
+  await ready('MOUNT OLYMPUS',2918)
+  console.log('PASS mountains, independent records, shared gear, earnings and bank',first,second)
+}
 if(arg==='views'){
   await page.setViewportSize({width:1280,height:720})
   await view('summit')
@@ -536,7 +592,7 @@ if(arg.startsWith('full')){
     study.walk()
     const data=[],hitches=[],start=await new Promise(requestAnimationFrame)
     let prev=start
-    while(study.pilot.mode!=='end'&&prev-start<165000){
+    while(study.pilot.mode!=='end'&&prev-start<240000){
       const t=await new Promise(requestAnimationFrame)
       if(t-prev>25)hitches.push({mode:study.pilot.mode,seconds:+((t-start)/1000).toFixed(2),duration:+(t-prev).toFixed(2)})
       data.push(t-prev);prev=t
@@ -574,7 +630,7 @@ if(arg==='audit'){
   await sprint()
   await page.waitForFunction(()=>study.pilot.mode==='fly'&&!document.querySelector('#hint').textContent.includes('Chute'))
   await page.waitForFunction(()=>document.querySelector('#hint').textContent.includes('Chute'))
-  for(const width of [1280,1024,960,900,640,480]){
+  for(const width of [1280,1024,960,900,800,640]){
     await page.setViewportSize({width,height:600})
     const clashes=await page.evaluate(()=>{
       const rect=id=>document.getElementById(id).getBoundingClientRect()
@@ -603,19 +659,19 @@ if(arg==='audit'){
   assert.equal(await page.evaluate(()=>study.pilot.clock),time)
   await page.locator('#restart').click()
   await atSummit()
-  await page.evaluate(()=>study.run(.24,126))
+  await page.evaluate(()=>study.run(.24,260))
   assert.equal(await page.locator('#modalName').textContent(),'Landed')
   assert.ok(await page.evaluate(()=>JSON.parse(localStorage['skyglide-1']).record===study.pilot.split&&study.pilot.split>0))
   assert.equal(await page.locator('#cue').textContent(),'')
   assert.equal(await page.locator('#hint').textContent(),'')
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('skyglide-1')).best===study.pilot.range),true)
   const firstTime=await page.evaluate(()=>study.pilot.split)
-  await page.evaluate(()=>study.run(-.4,126))
+  await page.evaluate(()=>study.run(-.4,260))
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage['skyglide-1']).times.slice(0,2)),
     [await page.evaluate(()=>study.pilot.split),firstTime])
   await page.reload()
   await page.waitForFunction(()=>window.study)
-  await page.evaluate(()=>study.run(.24,126))
+  await page.evaluate(()=>study.run(.24,260))
   assert.match(await page.locator('#result').innerText(),/Matched best/)
   await view('route-result')
   console.log('PASS saved preferences, paused redraw, HUD layout, mouse release, landing record')
@@ -670,7 +726,7 @@ if(arg==='smoke'){
   assert.equal(await page.evaluate(()=>study.pilot.mode),'end')
   await page.locator('#restart').click()
   await atSummit()
-  await page.evaluate(()=>study.run(.24,126))
+  await page.evaluate(()=>study.run(.24,260))
   assert.equal(await page.evaluate(()=>study.pilot.reason),'Landed')
   await page.locator('#restart').click()
   await atSummit()

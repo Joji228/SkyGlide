@@ -1,3 +1,4 @@
+import {leftLine} from './course.ts'
 import * as T from 'three'
 import {Pilot} from './sim'
 import {chooseSuit,estimate,gear,money,rig,suits,testSuit,tune,tracks,installed,capacity,challenges,type Career,type Track} from './career'
@@ -123,7 +124,7 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
       })
     }else if(parts){
       const metric=(n:number)=>performanceStat(track.key,n,selected)
-      description.textContent=track.effect+(track.key==='tuning'?' · West bowl estimate':'')
+      description.textContent=track.effect+(track.key==='tuning'?' · '+leftLine+' estimate':'')
       stat.textContent=metric(level)+(item?' → '+metric(level+1):' · Max level')
       tracks.forEach((t,i)=>{
         const rank=career[t.key],next=t.items[rank]
@@ -142,7 +143,7 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
       if(selected>=0){
         const current=estimate(selected,career.tuning)
         const compare=career.equipped>=0?current-estimate(career.equipped,career.tuning):0
-        stat.textContent='West bowl · '+current.toLocaleString()+' m'+
+        stat.textContent=leftLine+' · '+current.toLocaleString()+' m'+
           (compare?'  ('+(compare>0?'+':'')+compare.toLocaleString()+' m)':'')
       }
       ;[rig,...suits].forEach((s,index)=>{

@@ -1,3 +1,4 @@
+import {rightLine} from '../src/course.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readCareer,redeem,chooseSuit,tune,suits,upgrades,reward,tracks,installed,capacity,collect} from '../src/career.ts'
@@ -28,9 +29,9 @@ test('one deployment funds the patched suit and older players retain their kit',
 test('practice aside, distance pays even on impact, with clean landing bonuses',()=>{
   assert.equal(reward(0,false,'').total,0)
   assert.equal(reward(819,false,'').total,40)
-  assert.equal(reward(3200,false,'East notch').total,160)
+  assert.equal(reward(3200,false,rightLine).total,160)
   assert.equal(reward(3200,true,'West bowl').total,470)
-  assert.equal(reward(3200,true,'East notch').total,570)
+  assert.equal(reward(3200,true,rightLine).total,570)
 })
 
 test('a clean first jump buys both starter items and repeat short jumps pay less per minute',()=>{
@@ -45,20 +46,20 @@ test('a clean first jump buys both starter items and repeat short jumps pay less
   assert.equal(repeat.total,46)
   // Representative upper shelf and full valley runs, in seconds.
   assert.ok(repeat.total/17<reward(3367,true,'West bowl').total/80)
-  assert.ok(repeat.total/17<reward(3400,true,'East notch').total/80)
+  assert.ok(repeat.total/17<reward(3400,true,rightLine).total/80)
 })
 
 test('bonuses ramp up after the pass and reach full value at 2 km before deployment',()=>{
-  assert.deepEqual(reward(900,true,'East notch'),
+  assert.deepEqual(reward(900,true,rightLine),
     {distance:90,landing:40,notch:0,starter:0,total:130})
-  assert.deepEqual(reward(1450,true,'East notch'),
+  assert.deepEqual(reward(1450,true,rightLine),
     {distance:145,landing:95,notch:50,starter:0,total:290})
-  assert.deepEqual(reward(1999,true,'East notch'),
+  assert.deepEqual(reward(1999,true,rightLine),
     {distance:199,landing:149,notch:99,starter:0,total:447})
-  assert.deepEqual(reward(2000,true,'East notch'),
+  assert.deepEqual(reward(2000,true,rightLine),
     {distance:200,landing:150,notch:100,starter:0,total:450})
   assert.equal(reward(2000,true,'West bowl').total,350)
-  assert.equal(reward(2000,false,'East notch').total,100)
+  assert.equal(reward(2000,false,rightLine).total,100)
   for(const range of [-1,NaN,Infinity])assert.equal(reward(range,false,'').total,0)
 })
 
@@ -103,8 +104,8 @@ test('tuning carries over between suits and stops at the last upgrade',()=>{
 })
 test('speed, proximity and far bank pay only after landing',async()=>{
   const {coursePay}=await import('../src/career.ts')
-  assert.equal(coursePay(42,5120,46.8,false).total,0)
-  assert.equal(coursePay(42,5120,46.8,true).total,70+180+46)
+  assert.equal(coursePay(42,12500,46.8,false).total,0)
+  assert.equal(coursePay(42,12500,46.8,true).total,70+180+46)
   assert.equal(coursePay(58,3100,6.4,true).total,6)
   assert.equal(coursePay(0,0,0,true).total,0)
 })
@@ -127,12 +128,12 @@ test('all equipment lines are independent, persistent and capped',()=>{
 })
 test('challenge prizes can stack and cannot be claimed again after reloading',()=>{
   const c=readCareer('{"highest":2,"equipped":1,"pin":1}')
-  const f={throughGap:true,split:45.99,progress:3300,line:'East notch',lowPay:89.99}
+  const f={throughGap:true,split:45.99,progress:3300,line:rightLine,lowPay:89.99}
   assert.deepEqual(collect(c,f).map(t=>t.prize),[180,230,400])
   assert.equal(c.pin,-1)
   const reload=readCareer(JSON.stringify(c))
   assert.deepEqual(collect(reload,f),[])
-  assert.deepEqual(collect(reload,{...f,lowPay:90,progress:5200}).map(t=>t.prize),[320,550])
+  assert.deepEqual(collect(reload,{...f,lowPay:90,progress:12400}).map(t=>t.prize),[320,550])
 })
 test('joji grants repeatable credits without changing progression',()=>{
   const c=readCareer(null)

@@ -110,13 +110,6 @@ label{gap:6px}input{accent-color:var(--accent)}
 #shopDescription strong{display:block;color:#a7f4ce;margin-bottom:4px;font-size:.95em}
 .touch #course{top:calc(var(--top) + 145px);left:var(--left);font-size:12px}
 .touch #target,.touch #timer{padding:5px 6px}
-@media(orientation:portrait) and (max-width:680px){
-  .touch #course{top:calc(var(--top) + 204px)}
-  .touch #near{font-size:11px}
-}
-@media(orientation:portrait) and (max-height:768px){
-  .touch #course{top:calc(var(--top) + 160px)}
-}
 @media(orientation:landscape) and (max-height:540px){
   .touch #course{top:calc(var(--top) + 136px);font-size:11px}
 }

@@ -1,3 +1,4 @@
+import {scenery} from './scenery'
 import './style.css'
 import * as T from 'three'
 import {environment} from './world'
@@ -10,19 +11,36 @@ import {readCareer,redeem,reward,coursePay,destinations,suits,gear,money,saveKey
 import {Impact,fatal} from './impact'
 import {touchControls,touchDevice} from './touch'
 import './touch.css'
+import './mountains.css'
+import {mapId,mapName,approach,landmark,rightLine,olympus,region,rise} from './course.ts'
 import {createShop} from './shop'
 
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
+document.title='SkyGlide · '+mapName
+el('load').querySelector('span')!.textContent='Preparing '+mapName
+const portrait=matchMedia('(orientation: portrait)')
+const maps=el('mapSelect') as HTMLDialogElement
+el(mapId).setAttribute('aria-current','page')
+for(const id of ['olympus','kestrel']){
+  const url=new URL(location.href)
+  if(id==='olympus')url.searchParams.delete('map')
+  else url.searchParams.set('map',id)
+  el(id).setAttribute('href',url.href)
+}
 const prefs={quality:touchDevice?0:1,swap:false,stickGain:1,mouse:false,muted:false,gain:1,invert:false,steady:false,assist:false,blood:true,hints:true,master:.85,windLevel:.8,effectsLevel:.9,best:0,record:0}
 // Save two splits per suit. Switching gear should not make a personal
 // target unreachable. The original all-time record remains intact.
 const times=Array<number>(suits.length*2).fill(0)
-const routeIndex=(pilot:Pilot)=>pilot.suit*2+Number(pilot.line==='East notch')
+const routeIndex=(pilot:Pilot)=>pilot.suit*2+Number(pilot.line===rightLine)
 const levels=['master','windLevel','effectsLevel'] as const
 const qualityNames=['LOW','MEDIUM','HIGH']
+type Records={best:number,record:number,times:number[]}
+const records:Partial<Record<string,Records>>={}
 try{
-  const saved=JSON.parse(localStorage.getItem('skyglide-1')||'{}')
+  const shared=JSON.parse(localStorage.getItem('skyglide-1')||'{}')
+  Object.assign(records,shared.records||{kestrel:{best:shared.best,record:shared.record,times:shared.times}})
+  const saved={...shared,best:0,record:0,times:[],...records[mapId]}
   if([0,1,2].includes(saved.quality))prefs.quality=saved.quality
   if(Number.isFinite(saved.stickGain))prefs.stickGain=clamp(saved.stickGain,.6,1.5)
   if(Number.isFinite(saved.gain))prefs.gain=clamp(saved.gain,.3,2.1)
@@ -37,7 +55,10 @@ try{
     if(typeof saved[name]==='boolean')prefs[name]=saved[name]
   }
 }catch{}
-const save=()=>{try{localStorage.setItem('skyglide-1',JSON.stringify({...prefs,times}))}catch{}}
+const save=()=>{try{
+  records[mapId]={best:prefs.best,record:prefs.record,times}
+  localStorage.setItem('skyglide-1',JSON.stringify({...prefs,times,records}))
+}catch{}}
 let rawCareer=null
 try{rawCareer=localStorage.getItem(saveKey)}catch{}
 const career=readCareer(rawCareer)
@@ -60,6 +81,7 @@ renderer.shadowMap.type=T.PCFSoftShadowMap
 const hero=new T.Scene()
 scene.add(hero)
 const world=environment(scene),model=avatar(hero),deck=summit(scene)
+const animateScenery=scenery(scene)
 const wind=new Wind(),impact=new Impact(scene,hero)
 function resetImpact(){
   impact.reset()
@@ -112,7 +134,7 @@ function closeShop(trial:boolean){
   }else resume()
 }
 function resize(){
-  if(!innerWidth||!innerHeight)return
+  if(!innerWidth||!innerHeight||portrait.matches)return
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
   // Phone pixel ratios can exceed 3. Keep the 3D framebuffer within
   // a per-preset pixel budget while HTML controls stay at native resolution.
@@ -132,7 +154,36 @@ function resize(){
 resize()
 addEventListener('resize',resize)
 screen.orientation?.addEventListener('change',()=>touch.reset())
-if(!document.fullscreenEnabled)el('screen').hidden=true
+if(!document.fullscreenEnabled)el('screen').hidden=el('rotate').hidden=true
+async function lockLandscape(){
+  if(!touch.active)return
+  try{
+    const orientation=screen.orientation as ScreenOrientation & {lock?:(mode:string)=>Promise<void>}
+    await orientation?.lock?.('landscape')
+  }catch{/* Safari and windowed tabs can require manual rotation. */}
+}
+function orientationChanged(){
+  el('game').inert=portrait.matches
+  if(portrait.matches){
+    if(maps.open)maps.close()
+    clear();release();wind.update(p,true)
+  }else{
+    last=lastFps=performance.now();frames=0;resize()
+  }
+}
+portrait.addEventListener('change',orientationChanged)
+el('game').inert=portrait.matches
+void lockLandscape()
+document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement)void lockLandscape()})
+el('rotate').onclick=()=>{if(document.fullscreenElement)void lockLandscape();else fullscreen()}
+let returnToGame=false
+el('maps').onclick=el('menuMaps').onclick=()=>{
+  returnToGame=!paused&&p.mode!=='end'
+  paused=true;clear();release();wind.update(p,true)
+  maps.showModal()
+}
+el('closeMaps').onclick=el(mapId).onclick=e=>{e.preventDefault();maps.close()}
+maps.onclose=()=>{if(returnToGame)resume();else if(p.mode==='end')paused=false}
 function clear(launching=false){
   // A held sprint key can carry into the tuck, but W must not start a dive.
   const left=launching&&keys.has('ShiftLeft'),right=launching&&keys.has('ShiftRight')
@@ -199,7 +250,7 @@ function pause(){
   el('codeStatus').textContent=''
   el('menuShop').hidden=p.mode!=='walk'
   el('menuShop').textContent='Suit shop · '+money(career.credits)
-  el('tag').textContent='Kestrel Pass';el('modalName').textContent='Paused'
+  el('tag').textContent=mapName;el('modalName').textContent='Paused'
   el('resume').focus()
 }
 function resume(){
@@ -262,20 +313,20 @@ function finish(){
   const comparison=testFlight?'Practice':!landed?'Land to save time':
     !previous?'First time with this suit':delta==='0.00'?'Matched best':
     improved?delta+' s faster':delta+' s behind best'
-  const time=p.split?'<br>Meadow · '+p.split.toFixed(2)+' s · '+comparison+
+  const time=p.split?'<br>'+landmark+' · '+p.split.toFixed(2)+' s · '+comparison+
     (record?' · Overall best':'')+'<br>'+gear(p.suit).name+' · '+p.line:''
-  el('result').innerHTML='<strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.elapsed.toFixed(1)+' s</strong><br>Peak airspeed · '+Math.round(p.maxSpeed*3.6)+' km/h'+time+'<div class="flightTip">'+tip+'</div>'
-  if(!testFlight){
-    const breakdown=['Distance '+money(pay.distance)]
-    if(pay.starter)breakdown.push('First deployment '+money(pay.starter))
-    if(pay.landing)breakdown.push('Landing '+money(pay.landing))
-    if(pay.notch)breakdown.push('East notch '+money(pay.notch))
-    if(course.close)breakdown.push('Proximity '+money(course.close))
-    if(course.speed)breakdown.push('Speed '+money(course.speed))
-    if(course.distance)breakdown.push(course.place!.name+' '+money(course.distance))
-    for(const c of earned)breakdown.push('✓ '+c.name+' +'+money(c.prize))
-    el('result').innerHTML+='<div class="payout">Flight earnings <span>+'+money(earnings)+'</span></div>'+breakdown.join(' · ')+(saved?'':'<br>Saved for this session only')
-  }
+  const stats='<div class="summary"><strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.elapsed.toFixed(1)+' s</strong><br>Peak airspeed · '+Math.round(p.maxSpeed*3.6)+' km/h'+time+'<div class="flightTip">'+tip+'</div></div>'
+  const breakdown:[string,number][]=[
+    ['Distance',pay.distance],['First deployment',pay.starter],['Safe landing',pay.landing],
+    [rightLine,pay.notch],['Proximity',course.close],['Speed bonus',course.speed],
+    [course.place?.name||'',course.distance]
+  ]
+  for(const c of earned)breakdown.push(['✓ '+c.name,c.prize])
+  const rows=breakdown.filter(([,amount],i)=>i===0||amount>0)
+    .map(([label,amount])=>'<div><dt>'+label+'</dt><dd>+'+money(amount)+'</dd></div>').join('')
+  el('result').innerHTML=stats+(testFlight?'<div class="receipt">Practice flight · No earnings</div>':
+    '<div class="receipt"><dl>'+rows+'</dl><div class="payout">Flight earnings <span>+'+money(earnings)+'</span></div>'+
+    (saved?'':'Saved for this session only')+'</div>')
   if(!impact.visible)el('restart').focus()
 }
 function launch(){
@@ -335,11 +386,13 @@ for(const id of ['motion','gain','invert','assist','blood','hints'])input(id).on
   settings();save()
 }
 settings()
+// Back navigation can restore a frozen page with a stale wallet.
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 addEventListener('blur',pause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey)return
+  if(portrait.matches||maps.open||e.ctrlKey||e.altKey||e.metaKey)return
   if(!el('shop').hidden)return
   if(e.target===input('code')&&e.code!=='Escape'){
     if(e.repeat&&e.code==='Enter')e.preventDefault()
@@ -451,7 +504,7 @@ const ticks=el('ticks')
 let bearing=-999
 const directions=['N','NE','E','SE','S','SW','W','NW']
 function compass(){
-  const deg=view*180/Math.PI,i=Math.round(deg/5)
+  const deg=view*180/Math.PI+(olympus?90:0),i=Math.round(deg/5)
   if(i!==bearing){
     bearing=i;ticks.innerHTML=''
     for(let n=i-7;n<=i+7;n++){
@@ -463,7 +516,7 @@ function compass(){
   ticks.style.transform='translateX('+((i*5-deg)*5.2)+'px)'
 }
 const hint=el('hint')
-const altitude=(y:number)=>Math.round(y+1190).toLocaleString('en-US')
+const altitude=(y:number)=>Math.round(y).toLocaleString('en-US')
 const windArrow=el('airflow').querySelector('svg')!,windText=el('airflow').querySelector('span')!
 const autoCue='Auto deploy · '+altitude(autoHeight)+' m ASL'
 const key=(k:string,text:string)=>'<b><kbd>'+k+'</kbd>'+text+'</b>'
@@ -472,9 +525,9 @@ function courseHud(){
   const target=destinations.find(d=>p.progress<d.z)
   const gap=target?Math.ceil(target.z-p.progress):0
   const time=p.split||p.elapsed
-  const goal=p.split?'Meadow '+time.toFixed(2)+' s':deployed?'Deployed':time.toFixed(1)+' s'
+  const goal=p.split?landmark+' '+time.toFixed(2)+' s':deployed?'Deployed':time.toFixed(1)+' s'
   el('target').textContent=deployed?(testFlight?'Practice':'Land to bank bonuses'):
-    target?target.name+' · '+gap.toLocaleString()+' m':'Far bank reached'
+    target?target.name+' · '+gap.toLocaleString()+' m':destinations[destinations.length-1].name+' reached'
   const best=p.line&&!testFlight?times[routeIndex(p)]:0
   el('timer').textContent=goal+(best&&!p.split&&!deployed?' · Best '+best.toFixed(1):'')
   const near=el('near')
@@ -511,7 +564,7 @@ function hud(){
     el('dial').classList.toggle('tucked',tucked)
     el('speedLabel').textContent=tucked?'Tucked':'Airspeed'
     el('hud').classList.toggle('airborne',!walk)
-    el('openShop').hidden=!walk
+    el('maps').hidden=el('openShop').hidden=!walk
     el('course').hidden=walk||bare
     el('wallet').textContent=money(career.credits)
     el('airflow').hidden=walk
@@ -526,14 +579,14 @@ function hud(){
         chute?'Steer with the stick':bare?'↑ Dive · ↓ Spread':'← → Bank · ↓ Flare'
     }else hint.innerHTML=walk?(p.edge?key('Shift + W','Run off the edge'):key('Shift + W','Run to launch')+key('W A S D','Walk')+key('Drag','Look')):
       chute?key('W','Dive')+key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S',bare?'Spread':'Flare')+key('A / D',bare?'Turn':'Bank')+(bare?'':key('Shift','Tuck'))+(p.canDeploy?key('SPACE','Chute'):'')
-    el('phase').textContent=walk?'Summit · 01':chute?'Parachute':bare?'Freefall':testFlight?'Kestrel · Practice':gear(p.suit).name
+    el('phase').textContent=walk?approach:chute?'Parachute':bare?'Freefall':testFlight?'Kestrel · Practice':gear(p.suit).name
     el('stats').hidden=walk
   }
   if(!changed&&elapsed<.075)return
   elapsed=0
-  el('name').textContent=walk?'KESTREL PASS':p.range.toLocaleString()+' M'
-  if(walk)el('phase').textContent=p.run>.1?'Sprint · '+Math.round(Math.hypot(p.walkX,p.walkZ)*3.6)+' km/h':'Summit · 01'
-  el('alt').textContent=altitude(p.y)+' M  /  ASL'
+  el('name').textContent=walk?mapName.toUpperCase():p.range.toLocaleString()+' M'
+  if(walk)el('phase').textContent=p.run>.1?'Sprint · '+Math.round(Math.hypot(p.walkX,p.walkZ)*3.6)+' km/h':approach
+  el('alt').textContent=altitude(p.y)+' M  /  ASL'+(!walk?' · '+region(p.z):'')
   if(!walk){
     windArrow.style.transform='rotate('+(Math.atan2(p.windX,p.windZ)-view)+'rad)'
     windText.textContent=Math.hypot(p.windX,p.windZ).toFixed(1)+' m/s'
@@ -561,6 +614,7 @@ function hud(){
   if(el('cue').textContent!==cue)el('cue').textContent=cue
 }
 function draw(dt:number){
+  animateScenery(p,clock)
   if(impact.visible){
     impact.draw(dt,camera,prefs.steady)
     model(impact.pose,clock,tilt)
@@ -596,7 +650,7 @@ function frame(now:number){
   requestAnimationFrame(frame)
   const dt=clamp((now-last)*.001,0,.1)
   last=now
-  if(paused)return
+  if(paused||portrait.matches)return
   if(p.mode==='end'){
     if(impact.playing)draw(dt)
     return
@@ -654,11 +708,11 @@ function exposeTestControls(){
 // Render once per pose before exposing the game to avoid first-use hitches.
 function warmUp(){
   const sample=equippedPilot()
-  sample.mode='fly';sample.clock=12;sample.z=320;sample.y=1395;sample.speed=38;sample.sink=14
+  sample.mode='fly';sample.clock=12;sample.z=320;sample.y=1395+rise;sample.speed=38;sample.sink=14
   for(const suit of [-1,2,null]){
     if(suit!==null)sample.suit=suit
     else{
-      sample.mode='chute';sample.opening=1;sample.z=3460;sample.y=72;sample.clock=104
+      sample.mode='chute';sample.opening=1;sample.z=8060;sample.y=72;sample.clock=104
     }
     model(sample,0);cameraRig(.5,sample);world(camera,prefs.quality,false)
     renderer.shadowMap.autoUpdate=false

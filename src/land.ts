@@ -1,3 +1,4 @@
+import {olympus,rise,launchHeight} from './course.ts'
 // Simulation coordinates: east, elevation and down-valley. Render at (x, y, -z).
 export const clamp=(v:number,a=0,b=1)=>Math.max(a,Math.min(v,b))
 export const mix=(a:number,b:number,t:number)=>a+(b-a)*t
@@ -29,7 +30,7 @@ function riverOffset(x:number,z:number){
 function riverWidth(z:number){
   return 10+smooth(3710,4220,z)*36*(1-smooth(5030,5630,z))+2.6*Math.sin(.041*z)
 }
-export function elevation(x:number,z:number){
+function upper(x:number,z:number){
   const ax=Math.abs(x)
   if(z<=0 && ax<24 && z>=-28){
     return 1649.72+smooth(9,22,Math.max(ax,-z*.73))*(.45+noise(x*.36,z*.36)*.38)-smooth(-5,0,z)*2
@@ -74,13 +75,38 @@ export function elevation(x:number,z:number){
     const shelf=smooth(80,105,z)*(1-smooth(275,362,z))*(1-smooth(31,98,ax))
     y=mix(y,1219-.025*(z-110)+noise(x/30,z/24)*1.8,shelf)
   }
+  if(olympus){
+    // Stefani's fluted face to the north, the broken Skala ridge to
+    // the south, and a high bench below the Plateau of the Muses.
+    const rib=x+42*noise(x/80,z/160)
+    const north=smooth(135,490,-rib)*(1-smooth(550,1520,-x))
+    const throne=bell((z-445)/515)*north
+    const plateau=smooth(690,1220,-x)*(1-smooth(1160,2510,z))
+    const south=smooth(140,650,rib)
+    const teeth=rough*122+noise(x/25,z/68)*41
+    const rim=mix(1385,945,smooth(0,2180,z))+teeth*.43
+    y=mix(y,rim+throne*(325+teeth)+south*bell((z-555)/470)*220,
+      smooth(138,405,ax)*smooth(-30,180,z))
+    y=mix(y,1320+rough*88-350*smooth(1100,2300,z),plateau*.87)
+    y+=south*(teeth+168*Math.cos(z*.009+x*.004))*smooth(180,530,z)
+    y-=90*smooth(92,162,-x)*bell((z-1920)/204)
+    y+=smooth(200,380,z)*(1-smooth(630,785,z))*smooth(41,210,ax)*(teeth+125)
+    const shoulder=smooth(1080,4900,ax)
+    return mix(y,720+rough*360-780*smooth(2600,7300,ax),shoulder)
+  }
   const radius=Math.max(ax,z-4750,-z)
   const far=smooth(800,3720,radius)
   const high=1690+noise(x/2450,z/2300)*445+ridges(x/2160+4,z/2080)*830
     +610*smooth(2400,6000,radius)+rough*49
+  return mix(y,high,far)
+}
+
+// Kestrel's original inlet and gravel beaches occupy the lower basin.
+function basinFloor(x:number,z:number,y:number){
+  const ax=Math.abs(x)
   const basin=smooth(4110+noise(x/97,70)*132,4520,z)*(1-smooth(5000,6900,z))
   const spur=bell((z-6300)/860)*bell(x/1300)
-  const raw=mix(y,high,far)-basin*70*bell((x+220)/900)-spur*360
+  const raw=y-basin*70*bell((x+220)/900)-spur*360
   // A low gravel spit under the east approach, a deeper inlet at the
   // river mouth, and a long runout for fast glides on the far bank.
   if(z<=4020||z>=6730||ax>=410)return raw
@@ -101,6 +127,68 @@ export function elevation(x:number,z:number){
   const channel=(1-smooth(5,38,riverOffset(x,z)-riverWidth(z)))*smooth(4020,4160,z)*(1-smooth(6190,6520,z))
   return mix(bedHeight,Math.min(bedHeight,-.7+.0031*Math.max(0,z-5050)),channel)
 }
+// Both runs start above a hanging valley. The gorge has two traversable
+// shoulders outside the central channel, separated by broken spurs.
+export function stream(z:number){
+  return olympus?
+    -391+69*Math.sin(z*.0042)+24*Math.sin(z*.012)+290*(1-smooth(5000,6900,z)):
+    3*(-193.5+43*Math.sin((z-2300)*.0055)+12*Math.sin((z-2300)*.011))
+}
+export function elevation(x:number,z:number){
+  if(z<=2390)return upper(x,z)+rise
+  const ax=Math.abs(x)
+  const rough=ridges(.003*x,.004*z)
+  const erosion=rough*72+noise(x/80,z/80)*37
+  const ridge=noise(x/310,z/550)
+  const bank=stream(z),river=Math.abs(x-bank)
+  const out=smooth(5020,6950,z)
+  const mid=olympus?-32+82*Math.sin(z*.0042):60*Math.cos(z*.0034)
+  const floor=Math.max(0,(6680-z)*.334)+(olympus?0:400*(1-smooth(3460,6640,z)))
+  const rock=x-mid+erosion*.43
+  const wall=smooth(178,570,Math.abs(rock)+94*ridge)
+  const ramp=smooth(385,870,ax)
+  const finger=(center:number,peak:number,width:number,length:number)=>
+    bell((rock-center)/width)*bell((z-peak-.46*x)/length)
+  const spurs=olympus?
+    430*finger(-238,3230,77,278)+495*finger(382,4110,97,252)+360*finger(-276,5240,92,274)+345*finger(313,5890,83,319):
+    525*finger(236,3510,74,325)+450*finger(-307,4240,87,283)+486*finger(346,5030,103,298)+332*finger(-245,5780,73,230)
+  const flank=wall*(212+ridge*100+erosion*1.1)+ramp*(366+ridge*300+erosion)
+  const channel=olympus?smooth(8,110,river):1
+  let y=floor-145*smooth(2580,3780,z)*(1-smooth(4590,6590,z))+(1-out)*((erosion*.57+spurs+flank)*channel-36*(1-channel))
+  // Broken ridgelines beyond the flyable valley. Olympus opens out
+  // eastwards to the coastal plain, Kestrel stays enclosed by granite.
+  const ranges=(olympus?1-smooth(5300,12700,z):1)*smooth(490,2900,ax)*
+    (970+erosion*2+ridge*330+410*ridges(x/1720,z/1570))
+  const mesa=smooth(570,1480,ax+145*noise(z/245,4))*(270+ridge*175+erosion)
+  y+=ranges+out*mesa*(olympus?1-smooth(7300,10700,z):1)
+  if(z<2720)return mix(upper(x,z)+rise,y,smooth(2390,2720,z))
+  if(z>5200){
+    y+=out*(2.5+1.25*noise(x/116,z/127)+.64*noise(x/52,z/48))
+    if(olympus){
+      // Karst foothills, then river flats, olive fields and the Aegean.
+      const coast=17740+smooth(1050,6100,ax)*1500*Math.sin(x*.0014)+400*noise(x/730,21)+105*noise(x/145,2)
+      // Foothills taper into separated coastal headlands. Keep the low
+      // central meadows clear for a landing with the slower suits.
+      const shelf=smooth(458,1020,ax+70*ridge)*channel
+      const hills=bell((z-9630-.38*x)/1520)+.69*bell((z-12800+.27*x)/930)
+      y+=out*hills*shelf*(285+erosion*1.35)
+      y+=out*smooth(1100,3400,ax)*(1-smooth(14800,18300,z))*(236+148*ridge+erosion)
+      y+=out*(1-smooth(16700,17400,z))*smooth(496,810,ax)*Math.max(0,rough*50+ridge*36)
+      y-=2.2*(1-smooth(4,31,river))*out
+      y=mix(y,-85,smooth(coast-60,coast+410,z))
+    }else{
+      const local=(z-2300)*.5
+      const lake=basinFloor(x/3,local,y)
+      y=mix(y,lake,smooth(9680,10300,z)*(1-smooth(13150,13800,z)))
+      y+=smooth(490,820,ax)*(1-smooth(9200,10300,z))*out*(158+117*ridge+erosion)
+      // Cut through the lower foothills so the river stays below the banks.
+      const cut=smooth(6810,7100,z)*(1-smooth(105,220,river))
+      y=mix(y,Math.min(y,1.1+.5*noise(x/86,z/65)),cut)
+      y+=smooth(17100,18950,z)*(1390+ridge*345+erosion*3)
+    }
+  }
+  return y
+}
 function axis(ranges:number[][]){
   const a=[ranges[0][0]]
   for(const [end,step] of ranges.slice(1)){
@@ -109,7 +197,7 @@ function axis(ranges:number[][]){
   return a
 }
 export const east=axis([[-13500],[-3600,110],[-1200,40],[-400,14],[-28,5],[28,2],[400,5],[1200,14],[3600,40],[13500,110]])
-export const north=axis([[-11000],[-1000,105],[-100,24],[-30,5],[16,2],[1200,5],[2600,9],[4800,20],[6500,45],[14500,90]])
+export const north=axis([[-11000],[-1000,105],[-100,24],[-30,5],[16,2],[1200,5],[2600,9],[5600,14],[10200,26],[14700,36],[17900,46],[21200,110]])
 export const nx=east.length,nz=north.length
 export const heights=new Float32Array(nx*nz)
 for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)heights[j*nx+i]=elevation(east[i],north[j])
@@ -131,26 +219,26 @@ export const lakeLevel=-1
 export const surface=(x:number,z:number)=>Math.max(lakeLevel,ground(x,z))
 export function isWater(x:number,z:number,bed=ground(x,z)){
   if(bed<lakeLevel)return true
-  if(z<=2830||Math.abs(x)>=510||bed>=12)return false
-  return riverOffset(x,z)<riverWidth(z)
+  if(olympus)return z>3090&&Math.abs(x-stream(z))<9+3*Math.sin(z*.012)
+  const local=(z-2300)*.5
+  return z>7050&&bed<12&&riverOffset(x/3,local)<riverWidth(local)*.55
 }
 
 export type Tree={x:number,z:number,y:number,h:number}
 export const trees:Tree[]=[]
 const cells=new Map<number,Tree[]>()
 const key=(x:number,z:number)=>Math.floor(x/32)+Math.floor(z/32)*1024
-const roll=rng(4732)
-for(let i=0;i<66100;i++){
-  // Keep the original seed up to the lake, then frame the landing on
-  // the far bank with pine stands. Leave the beaches open.
-  const remote=i>=61000
-  const x=(roll()-.5)*(remote?1500:2230),z=remote?4150+roll()*2150:roll()*4250-100,y=ground(x,z)
-  if(remote&&(y<4||isWater(x,z,y)))continue
-  if(y>1420 || z<50 || (z>2770&&Math.abs(x)<265) || noise(x/90,z/110)+roll()*.81<.15)continue
+const roll=rng(olympus?9153:4732)
+for(let i=0;i<87000;i++){
+  const lower=i>=58000
+  const x=(roll()-.5)*(lower?3100:2250),z=lower?6510+roll()*10750:roll()*6510
+  const y=ground(x,z)
+  const limit=olympus?2250:rise+1420
+  if(z<55||y>limit||isWater(x,z,y)||z<320&&Math.abs(x)<40)continue
+  if(z>6160&&Math.abs(x)<490||z>2790&&z<=6160&&Math.abs(x)<72)continue
+  if(noise(x/90,z/110)+roll()*.81<(lower?.5:.15))continue
   if(Math.abs(ground(x+4,z)-y)>4||Math.abs(ground(x,z+4)-y)>4)continue
-  const h=(8+roll()*15)*(1-.44*smooth(1100,1420,y)),t={x,z,y,h}
-  if(z>80&&z<290&&Math.abs(x)<36)continue
-  if(z>4000&&isWater(x,z,y))continue
+  const h=(8+roll()*15)*(1-.44*smooth(limit-320,limit,y)),t={x,z,y,h}
   trees.push(t)
   const id=key(x,z)
   if(!cells.has(id))cells.set(id,[])
@@ -167,8 +255,9 @@ export function hitsTree(x:number,y:number,z:number){
   return false
 }
 export const deck=(x:number,z:number)=>Math.abs(x)<=2.24 && z>=-12.5 && z<=0
-export const footing=(x:number,z:number)=>deck(x,z)?1650:ground(x,z)
+export const footing=(x:number,z:number)=>deck(x,z)?launchHeight:ground(x,z)
 export const props=[
+  ...(olympus?[{x:-9.2,z:-4.65,r:1.04}]:[]),
   {x:-4.7,z:-7,r:.6},{x:4.7,z:-5,r:.65},{x:6.2,z:-12,r:1.55},
   {x:-9,z:-13,r:1.8},{x:-12,z:-7,r:2.1},{x:11,z:-9,r:1.9},{x:4,z:-18,r:1.55}
 ]

@@ -1,9 +1,10 @@
+import {launchHeight,rise,leftLine,rightLine,gapName} from './course.ts'
 import {canopy,fly,freefall,windAt} from './air.ts'
 import {sprintSpeed} from './gear.ts'
 import {clamp,footing,ground,hitsTree,isWater,lakeLevel,props,smooth,mix,surface} from './land.ts'
 export const step=1/120
 export const autoHeight=115
-export const freefallHeight=1318
+export const freefallHeight=1318+rise
 export const freefallCue=freefallHeight+45
 export const meadow=2900
 export const startZ=-12
@@ -16,7 +17,7 @@ export class Pilot {
   boots=0;diveKit=0;slider=0;brakes=0;pitchKit=0
   throughGap=false
   brakeNow=false
-  x=0;z=startZ;y=1650;yaw=0;heading=0;headYaw=0
+  x=0;z=startZ;y=launchHeight;yaw=0;heading=0;headYaw=0
   elapsed=0;split=0;lowPay=0;skim=0;progress=0
   stride=0;motion=0;clock=0;speed=0;sink=0;roll=0;lift=0;range=0;clear=0;opening=0
   walkX=0;walkZ=0;run=0;push=0
@@ -36,7 +37,7 @@ export class Pilot {
   // A diving canopy covers ~25 m in one second. Reserve space to flare
   // after the reaction interval, even when the brake is not immediate.
   get brakeHeight(){return 22+18*Math.max(0,this.trim)}
-  get overMeadow(){return this.z>2760}
+  get overMeadow(){return this.z>4900}
   get sprintSpeed(){return sprintSpeed(this.boots)}
   get stepLength(){return mix(.78,1.32,this.run)+.47*smooth(4,8.85,this.push)}
   get stance(){return mix(.51,.265,this.run)-.072*smooth(4,8.85,this.push)}
@@ -46,9 +47,9 @@ export class Pilot {
   cragHint(){
     if(this.z<1210||this.z>1840||Math.cos(this.heading)<.75||Math.abs(this.roll)>.32)return ''
     const crossing=this.x+(2220-this.z)*Math.tan(this.heading)
-    if(crossing< -60)return 'Split Crag · Ease right'
-    if(crossing>74)return 'Split Crag · Ease left'
-    return this.z<1560?'Split Crag · Aim between the spires':''
+    if(crossing< -60)return gapName+' · Ease right'
+    if(crossing>74)return gapName+' · Ease left'
+    return this.z<1560?gapName+' · Aim between the spires':''
   }
   // Advisory only. Project the current glide over the terrain at HUD frequency.
   terrainAhead(){
@@ -100,7 +101,7 @@ export class Pilot {
   }
   action(){
     if(this.mode==='walk' && this.edge){
-      this.mode='fly';this.launchX=this.x;this.z=0;this.y=1650.96
+      this.mode='fly';this.launchX=this.x;this.z=0;this.y=launchHeight+.96
       this.speed=4.75+this.push*.56;this.sink=-1.2-.15*this.push
       this.airspeed=Math.hypot(this.speed,this.sink);this.yaw=0;this.clear=.96
     }else if(this.canDeploy)this.mode='chute'
@@ -180,7 +181,7 @@ export class Pilot {
       this.lowPay+=advance*this.skim*.56
       if(!this.split&&this.z>=meadow&&Math.abs(this.x)<320)this.split=this.elapsed
     }else this.skim=0
-    if(!chute&&!this.line&&this.z>900)this.line=this.x<0?'West bowl':'East notch'
+    if(!chute&&!this.line&&this.z>900)this.line=this.x<0?leftLine:rightLine
     const open=chute&&this.opening===1
     const feet=mix(.32,1.02,smooth(.08,.9,this.opening))
     if(this.clear<feet&&isWater(this.x,this.z,bed))this.finish('Water landing')

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="208" viewBox="0 0 1120 208" role="img" aria-labelledby="name">
-  <title id="name">SkyGlide — Kestrel Pass</title>
+  <title id="name">SkyGlide — Mount Olympus and Kestrel Pass</title>
   <defs>
     <linearGradient id="sky" x2="0" y2="1">
       <stop stop-color="#081622"/><stop offset="1" stop-color="#203d50"/>
@@ -31,6 +31,6 @@
       </g>
     </g>
     <path stroke="#86a4b7" d="M355 159h75m260 0h75"/>
-    <text x="563" y="165" text-anchor="middle" fill="#b8d3df" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="16" letter-spacing="6">KESTREL PASS</text>
+    <text x="563" y="165" text-anchor="middle" fill="#b8d3df" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="16" letter-spacing="6">OLYMPUS  /  KESTREL</text>
   </g>
 </svg>

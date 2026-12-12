@@ -2,10 +2,44 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#17232b"><title>SkyGlide · Kestrel Pass</title>
+  <meta name="theme-color" content="#17232b"><title>SkyGlide · Mount Olympus</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 32'%3E%3Cpath fill='%23ff581f' d='M0 5l21 24L42 5 21 18z'/%3E%3C/svg%3E">
 </head>
 <body>
+<aside id="rotateDevice">
+  <svg width="86" height="74" viewBox="0 0 86 74" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="7" y="24" width="72" height="39" rx="7"/><path d="M70 39v9M24 13Q39 0 58 13m-11 0h11l-2-10" stroke="#ff753d"/></svg>
+  <h1>Play in landscape</h1>
+  <span>Turn your device sideways or widen your window.</span>
+  <button id="rotate">Enter fullscreen</button>
+</aside>
+<dialog id="mapSelect" aria-labelledby="mapTitle">
+  <div><h2 id="mapTitle">Choose a mountain</h2><button id="closeMaps" aria-label="Close maps">×</button></div>
+  <nav>
+    <a id="olympus" href="?">
+      <svg viewBox="0 0 300 108" aria-hidden="true">
+        <circle cx="233" cy="36" r="22" fill="#ffefbc"/>
+        <path fill="#7793a4" d="M0 72 43 48 89 71 120 49 169 73 300 66V108H0"/>
+        <path fill="#e2c197" d="M0 42 21 32 41 46 72 26 89 29 106 11 118 16 127 36 142 30 157 49 177 43 205 70 259 108H0"/>
+        <path fill="#566477" d="M0 42 21 32 6 69 72 26 64 58 106 11 96 53 127 36 112 72 142 30 135 57 177 43 161 74 207 91 233 108H0"/>
+        <path fill="#2c514a" d="M0 66 64 85 105 75 172 97 226 85 300 76V108H0"/>
+      </svg>
+      <small>Greece · 2,918 m</small><strong>Mount Olympus</strong>
+      <span>Mytikas to the Aegean via Enipeas gorge</span>
+    </a>
+    <a id="kestrel" href="?map=kestrel">
+      <svg viewBox="0 0 300 108" aria-hidden="true">
+        <path fill="#8ba0b4" d="M0 67 86 45 150 69 217 33 300 66V108H0"/>
+        <path fill="#f3f5f9" d="M0 49 46 19 90 60 124 39 150 62 197 8 219 35 230 32 300 68V108H0"/>
+        <path fill="#52667c" d="M0 49 46 19 34 49 57 43 84 78 124 39 118 64 139 78 197 8 186 44 200 33 227 65 230 32 300 68V108H0"/>
+        <path fill="#283f4d" d="M0 58 120 91 155 94 300 53V108H0"/>
+        <path fill="#6ba6b8" d="M86 108 155 94 201 96 184 100 256 108"/>
+      </svg>
+      <small>Alps · 3,340 m</small><strong>Kestrel Pass</strong>
+      <span>Split Crag, pine valleys and a glacial lake</span>
+    </a>
+  </nav>
+  <p>Changing mountains starts a new run. Your gear and wallet travel with you.</p>
+</dialog>
 <main id="game">
   <div id="hud">
     <header>
@@ -14,6 +48,7 @@
         <em>SKYGLIDE</em>
       </div>
       <div class="tools">
+        <button id="maps" title="Choose a mountain"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17M15 5v17"/></svg>Maps</button>
         <button id="openShop" title="Suit shop (G)"><svg viewBox="0 0 24 24"><path d="M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 1 1 8 0v4"/></svg>Shop <span id="wallet">$0</span></button>
         <button id="fps" title="Graphics settings"></button>
         <button id="audio" aria-label="Toggle sound" title="Sound (M)"><svg viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5z"/><path id="sound" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
@@ -24,7 +59,7 @@
     <div id="bearing"><div id="ticks"></div></div>
     <div id="place">
       <div class="eyebrow"><span class="dot"></span><span id="phase">Summit</span></div>
-      <div id="name">KESTREL PASS</div>
+      <div id="name">MOUNT OLYMPUS</div>
       <div id="alt"></div>
       <div id="loadout"></div>
       <div id="airflow" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1 21 22 12 17 3 22Z"/></svg> Wind <span></span></div>
@@ -74,7 +109,7 @@
   <div id="strike" hidden aria-hidden="true"></div>
   <div id="shade" hidden>
     <section id="panel" role="dialog" aria-modal="true" aria-labelledby="modalName">
-      <div class="eyebrow"><span class="dot"></span><span id="tag">Kestrel Pass</span></div>
+      <div class="eyebrow"><span class="dot"></span><span id="tag">Mount Olympus</span></div>
       <h1 id="modalName">Paused</h1>
       <div id="result" hidden></div>
       <div id="settings">
@@ -96,7 +131,7 @@
           <label class="setting touchOnly">Stick sensitivity<input id="stickGain" type="range" min="0.6" max="1.5" step="0.05"><output for="stickGain"></output></label>
           <label class="setting touchOnly">Left-handed buttons <input id="swap" type="checkbox"></label>
           <label class="setting">Auto deploy <input id="assist" type="checkbox"></label>
-          <p><span class="desktopOnly">Press Space</span><span class="touchOnly">Tap Deploy</span> to open your parachute. Auto deploy can help on the first jump and over the meadow. Watch for rising terrain.</p>
+          <p><span class="desktopOnly">Press Space</span><span class="touchOnly">Tap Deploy</span> to open your parachute. Auto deploy can help on the first jump and in the lower valley. Watch for rising terrain.</p>
         </div>
         <div id="displaySettings" hidden>
           <div class="setting">Graphics <div class="segments" id="quality"><button>Low</button><button>Medium</button><button>High</button></div></div>
@@ -122,10 +157,10 @@
           <p><b>Parachute</b> · Space to deploy. A / D to turn, W for a steep dive. Release W before landing, then hold S to brake.</p>
           <p><b>Shortcuts</b> · R to return to the summit, G shop, M mute, F fullscreen, Esc pause.</p>
           </div>
-          <p><b>Bonuses</b> · Reach the meadow in under 56 seconds. Fly close to terrain for proximity pay. Land to bank your bonuses.</p>
+          <p><b>Bonuses</b> · Reach the 2,900 m split in under 56 seconds. Fly close to terrain for proximity pay. Land to bank your bonuses.</p>
         </div>
       </div>
-      <button id="menuShop">Suit shop</button>
+      <div class="destinations"><button id="menuShop">Suit shop</button><button id="menuMaps">Maps</button></div>
       <div class="actions"><button id="resume">Resume</button><button id="restart">Return to summit</button></div>
     </section>
   </div>
@@ -154,7 +189,7 @@
       <p id="shopNote" class="shopNote"></p>
     </div>
   </section>
-  <div id="load"><strong>SKYGLIDE</strong><span>Preparing Kestrel Pass</span></div>
+  <div id="load"><strong>SKYGLIDE</strong><span>Preparing Mount Olympus</span></div>
 </main>
 <script type="module" src="/src/main.ts"></script>
 </body></html>

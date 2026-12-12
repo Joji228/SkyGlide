@@ -57,6 +57,7 @@ try{
     await page.addInitScript(()=>localStorage.setItem('skyglide-career-1',JSON.stringify({highest:0,equipped:0,credits:0,tuning:0,pin:0})))
   }
   if(mode==='online'){
+    await resize(844,390)
     const response=await page.goto('https://joji228.github.io/SkyGlide/')
     assert.equal(response.status(),200)
     await find('load').waitFor({state:'hidden',timeout:20000})
@@ -68,6 +69,12 @@ try{
   }
   await page.goto(base+'#test')
   await wait(()=>!!window.study,20000)
+  if(mode!=='online'){
+    assert.ok(await find('rotateDevice').isVisible())
+    assert.ok(await find('game').evaluate(game=>game.inert))
+    await resize(844,390)
+    assert.ok(await find('rotateDevice').isHidden())
+  }
   const info=await page.evaluate(()=>{
     const canvas=document.querySelector('canvas')
     return [document.body.classList.contains('touch'),canvas.width,canvas.height,
@@ -80,6 +87,18 @@ try{
   await visibleButtons(controls.concat('openShop'))
   await shot('start')
 
+  if(mode==='crag'){
+    await tap('maps')
+    await visibleButtons(['olympus','kestrel','closeMaps'])
+    await tap('closeMaps')
+    await page.evaluate(()=>study.run(-.4,45))
+    await resize(390,844)
+    const freeze=await page.evaluate(()=>study.pilot.clock)
+    await page.waitForTimeout(300)
+    assert.equal(await page.evaluate(()=>study.pilot.clock),freeze)
+    await resize(844,390)
+    await wait(()=>study.pilot.clock>45.1)
+  }
   if(mode==='route'){
     // Bank into the west bowl using actual thumb input. No auto-deploy
     // or scripted simulation steps. Only read state for event timing.
@@ -95,7 +114,7 @@ try{
       await release()
     }
     await shot('bowl')
-    await wait(()=>study.pilot.y<=125||study.pilot.reason,78000)
+    await wait(()=>study.pilot.y<=125||study.pilot.reason,160000)
     assert.equal(await page.evaluate(()=>study.pilot.mode),'fly')
     await tap('padAction')
     await wait(()=>study.pilot.clear<=20||study.pilot.reason,22000)
@@ -104,23 +123,23 @@ try{
     await release()
     await shot('touchdown')
     const result=await page.evaluate(()=>[study.pilot.reason,study.pilot.range,JSON.parse(localStorage['skyglide-career-1']).credits])
-    console.log('West bowl, touch only',result)
+    console.log('Muses bowl, touch only',result)
     assert.equal(result[0],'Landed')
     assert.ok(result[1]>3000&&result[2]>450)
   }else if(mode==='crag'){
-    for(const [w,h] of [[320,568],[390,844],[568,320],[844,390]]){
+    for(const [w,h] of [[568,320],[740,360],[844,390],[1024,768]]){
       await resize(w,h)
       await page.evaluate(()=>study.run(-.4,49))
       await visibleButtons(controls.concat('padAction','padTuck'))
       await shot('crag-'+w)
-      await page.evaluate(()=>study.run(-.4,115))
+      await page.evaluate(()=>study.run(-.4,260))
       await shot('result-'+w)
-      await visibleButtons(['menuShop','restart'])
+      await visibleButtons(['menuShop','menuMaps','restart'])
       await page.reload()
       await wait(()=>!!window.study,16000)
     }
   }else if(mode==='views'){
-    for(const [w,h] of [[390,844],[844,390],[740,360],[568,320],[320,568],[375,667],[768,1024]]){
+    for(const [w,h] of [[844,390],[740,360],[568,320],[667,375],[1024,768]]){
       await resize(w,h)
       await page.evaluate(()=>study.restart())
       await find('openShop').waitFor({state:'visible'})
@@ -155,7 +174,7 @@ try{
   }else{
     // Use real multi-pointer input, without setting pilot state from the test.
     let stick=await pointer('stick')
-    const look={id:2,x:238,y:385}
+    const look={id:2,x:460,y:165}
     await send('touchStart',stick,look)
     await send('touchMove',{...stick,y:stick.y-37},{...look,x:look.x+30})
     await wait(()=>study.pilot.z>-9.55)

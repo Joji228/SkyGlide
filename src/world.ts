@@ -1,3 +1,4 @@
+import {olympus,launchHeight} from './course.ts'
 import * as T from 'three'
 import {east,north,nx,nz,heights,rng,trees,mix,smooth,lakeLevel} from './land.ts'
 import {treesGeometry} from './models'
@@ -15,15 +16,15 @@ function randomMap(){
 // Only one channel is sampled for the baked forest shadows. Stamp the
 // ellipses into R8 directly, without retaining an RGBA canvas on mobile.
 function forestShade(){
-  const width=1536,height=3072,data=new Uint8Array(width*height).fill(255)
+  const width=1536,height=4096,data=new Uint8Array(width*height).fill(255)
   const c=Math.cos(.64),s=Math.sin(.64)
   for(const t of trees){
-    const cx=(t.x/2400+.5)*width-t.h*.24,cy=t.z/6400*height-t.h*.13
+    const cx=(t.x/2400+.5)*width-t.h*.24,cy=t.z/18000*height-t.h*.063
     const a=t.h*.39,b=t.h*.102
     const x0=Math.max(0,Math.floor(cx-a)),x1=Math.min(width,Math.ceil(cx+a))
     const y0=Math.max(0,Math.floor(cy-a)),y1=Math.min(height,Math.ceil(cy+a))
     for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
-      const dx=x+.5-cx,dy=(y+.5-cy)*6400/4400
+      const dx=x+.5-cx,dy=(y+.5-cy)*18000/6400
       const u=(dx*c+dy*s)/a,v=(dy*c-dx*s)/b
       const coverage=Math.min(1,.5+.5*b*(1-u*u-v*v))
       const i=y*width+x
@@ -36,6 +37,9 @@ function forestShade(){
 }
 
 const common=`
+  const bool greece=${olympus};
+  const float summit=${launchHeight.toFixed(1)};
+  float gorge(float d){return -391.+69.*sin(d*.0042)+24.*sin(d*.012)+290.*(1.-smoothstep(5000.,6900.,d));}
   uniform sampler2D grain;
   uniform vec3 sunlight;
   uniform float details;
@@ -57,7 +61,7 @@ const skyFrag=common+`
   void main(){
     vec3 dir=normalize(pos-cameraPosition);
     float d=max(0.,dot(dir,sunlight)),h=max(0.,dir.y);
-    vec3 col=mix(horizon(dir),vec3(.14,.41,.69),1.-exp(-h*3.1));
+    vec3 col=mix(horizon(dir),greece?vec3(.085,.365,.64):vec3(.14,.41,.69),1.-exp(-h*3.1));
     col+=vec3(.43,.29,.15)*pow(d,15.);
     vec2 p=dir.xz/max(.015,dir.y+.04)*1.8;
     float f=fb(p)+.21*fb(p*6.);
@@ -87,7 +91,7 @@ const landFrag=common+`
     vec3 ray=reflect(dir,normal);
     // The valley walls rise to either side of the pass.
     float ridge=n(ray.xz*9.+uv*.0006);
-    float skyline=.19+.36*abs(ray.x)+.16*ridge;
+    float skyline=greece&&pos.z< -16000.?.025:.19+.36*abs(ray.x)+.16*ridge;
     float sky=smoothstep(skyline-.055,skyline+.055,ray.y);
     vec3 peaks=mix(vec3(.11,.205,.226),vec3(.39,.50,.58),.56*ridge+.4*ray.y);
     vec3 reflection=mix(peaks,horizon(ray),sky);
@@ -106,17 +110,24 @@ const landFrag=common+`
     vec3 dir=ray/dist;
     vec3 face=normalize(cross(dFdx(pos),dFdy(pos)));
     vec3 norm=normalize(mix(nor,face,.24));
+    float d=-pos.z;
     #ifdef WATER
     // At grazing angles a pixel can cover metres of shoreline. Give the
     // clipped triangles a common wet edge about one pixel wide on either side.
     float footprint=max(.00001,fwidth(lakeDepth));
     float bankBlend=1.-smoothstep(0.,1.35,abs(lakeDepth)/footprint);
     vec3 haze=mix(vec3(.41,.545,.46),vec3(.638,.771,.846),1.-exp(-dist*.000245));
-    bool valley=pos.z< -2830.&&abs(pos.x)<510.&&pos.y<12.;
+    float local=(d-2300.)*.5;
+    bool valley=greece?d>3090.&&abs(pos.x)<530.:d>7050.&&abs(pos.x)<810.&&pos.y<12.;
     float river=0.,edge=0.;
     if(valley){
-      river=abs(pos.x+193.5+43.*sin(pos.z*.011)+12.*sin(pos.z*.022));
-      edge=11.+smoothstep(3710.,4220.,-pos.z)*36.*(1.-smoothstep(5030.,5630.,-pos.z))-2.6*sin(.041*pos.z);
+      if(greece){
+        river=abs(pos.x-gorge(d));
+        edge=10.+3.*sin(d*.012);
+      }else{
+        river=abs(pos.x-3.*(-193.5+43.*sin(local*.011)+12.*sin(local*.022)));
+        edge=1.+1.65*(10.+smoothstep(3710.,4220.,local)*36.*(1.-smoothstep(5030.,5630.,local))+2.6*sin(.041*local));
+      }
     }
     float flow=smoothstep(1.,11.,edge-river);
     bankBlend*=1.-flow;
@@ -124,7 +135,7 @@ const landFrag=common+`
       float mouth=flow*(1.-smoothstep(0.,13.,lakeDepth));
       vec3 water=waterColor(dir,dist,mix(lakeDepth,(edge-river)*.5,mouth),mouth);
       water+=.055*(1.-flow)*(1.-smoothstep(0.,1.3+footprint,lakeDepth));
-      gl_FragColor=vec4(mix(mix(water,vec3(.638,.771,.846),1.-exp(-dist*.000245)),haze,bankBlend),1.);
+      gl_FragColor=vec4(mix(mix(water,(greece&&d>16000.?horizon(dir):vec3(.638,.771,.846)),1.-exp(-dist*.000245)),haze,bankBlend),1.);
       return;
     }
     #endif
@@ -132,7 +143,7 @@ const landFrag=common+`
     float m=fb(p*.053), b=n(p*.006);
     float patches=n(p*.35);
     float steep=1.-clamp(norm.y,0.,1.);
-    float snow=smoothstep(1690.,1950.,pos.y+420.*m+165.*b-425.*steep-214.);
+    float snow=smoothstep(40.,300.,pos.y-summit+420.*m+165.*b-425.*steep-214.);
     float stone=smoothstep(.12,.31,steep+.31*m-.15);
     float grass=smoothstep(.05,.79,b-.15*m);
     vec3 meadow=mix(vec3(.58,.52,.256),vec3(.245,.372,.16),grass);
@@ -141,8 +152,41 @@ const landFrag=common+`
     vec3 rock=mix(vec3(.195,.22,.262),vec3(.68,.625,.56),m);
     rock+=.115*(fb(pos.xz*.19+vec2(pos.y*1.1,pos.y*.04))-.5);
     rock+=.115*(patches-.5);
-    float launch=(1.-smoothstep(9.,19.,length(vec2(pos.x,pos.z-10.))))*smoothstep(1642.,1649.,pos.y);
+    if(greece){
+      // Sun-bleached limestone and bands of darker conifers below the treeline.
+      snow*=.07;
+      float stripes=n(vec2(p.x*.014,pos.y*.18+pos.x*.042+pos.z*.019+3.*m));
+      rock=mix(vec3(.29,.276,.265),vec3(.83,.78,.70),m)+.14*(stripes-.5);
+      stone=max(stone,smoothstep(2120.,2610.,pos.y+180.*m));
+      meadow=mix(meadow,vec3(.155,.265,.133),.72*smoothstep(160.,630.,pos.y)*(1.-smoothstep(1800.,2270.,pos.y)));
+      if(d>6400.){
+        vec2 plot=vec2(pos.x-.26*d,d+.26*pos.x)*vec2(.012,.006);
+        plot+=vec2(n(pos.xz*.002),n(pos.zx*.0016))*1.6;
+        plot.x+=n(vec2(floor(plot.y)+.5,.5))*7.;
+        float field=n(floor(plot)+.5);
+        vec2 border=abs(fract(plot)-.5);
+        vec3 crops=mix(vec3(.205,.325,.167),vec3(.75,.59,.292),field);
+        crops*=1.-.24*smoothstep(.45,.5,max(border.x,border.y));
+        float farms=(1.-smoothstep(15.,70.,pos.y))*(1.-smoothstep(1600.,4200.,abs(pos.x)));
+        farms*=smoothstep(6800.,8250.,d)*(1.-smoothstep(16300.,17500.,d));
+        meadow=mix(meadow,crops,.69*farms*smoothstep(.04,.44,n(pos.xz*.0021)));
+        float road=abs(pos.x-335.-220.*sin(d*.0015)-42.*sin(d*.007));
+        meadow=mix(meadow,vec3(.69,.64,.53),.85*farms*(1.-smoothstep(4.,8.,road)));
+        meadow=mix(meadow,vec3(.81,.727,.546),smoothstep(17130.,17860.,d)*(1.-smoothstep(4.,10.,pos.y)));
+      }
+    }
+    float launch=(1.-smoothstep(9.,19.,length(vec2(pos.x,pos.z-10.))))*smoothstep(-8.,-1.,pos.y-summit);
     vec3 col=mix(meadow,rock,max(stone,launch*.9));
+    // The E4 path traverses the upper ridge in switchbacks, passes the
+    // refuge and follows the bends of the Enipeas toward Litochoro.
+    if(greece&&d>0.&&d<7900.&&abs(pos.x)<570.){
+      float switchback=abs(fract(d/240.)-.5)-.25;
+      float ridge=(155.+58.*sin(d*.006)+switchback*205.)*smoothstep(0.,260.,d);
+      float trail=mix(ridge,gorge(d)+64.*sin(.0049*d)+18.*sin(.019*d),smoothstep(2530.,3050.,d));
+      float path=abs(pos.x-trail);
+      float aa=max(.8,dist*.0012);
+      col=mix(col,vec3(.835,.73,.533),.81*(1.-smoothstep(1.7-aa,1.7+aa,path))*min(1.,4./aa));
+    }
     if(dist<950.){
       float veins=fb(vec2(pos.x*.29+pos.z*.11,pos.y*.91+pos.x*.19+pos.z*.076+m*3.));
       veins=mix(fb(p*.17),veins,max(.05,stone));
@@ -161,15 +205,13 @@ const landFrag=common+`
     col*=shade;
     float cloudShadow= smoothstep(.16,.68,b+.13*m);
     col*=.84+.16*cloudShadow;
-    if(pos.y<1450.&&abs(pos.x)<1200.&&pos.z<0.&&pos.z>-6400.){
-      col*=texture2D(shadeMap,vec2(pos.x/2400.+.5,-pos.z/6400.)).r;
+    if(pos.y<summit-220.&&abs(pos.x)<1200.&&pos.z<0.&&pos.z>-18000.){
+      col*=texture2D(shadeMap,vec2(pos.x/2400.+.5,d/18000.)).r;
     }
     #ifdef WATER
     if(valley){
       // Keep the 50% waterline aligned with isWater even as texture LOD changes.
-      float path=abs(pos.x-151.-57.*sin(pos.z*.008)-24.*sin(pos.z*.016));
-      col=mix(col,vec3(.59,.51,.36)*(.68+m*.5),.72*(1.-smoothstep(1.8,3.8,path)));
-      float beach=smoothstep(4120.,4390.,-pos.z)*(1.-smoothstep(4920.,5300.,-pos.z));
+      float beach=greece?0.:smoothstep(4120.,4390.,local)*(1.-smoothstep(4920.,5300.,local));
       float gravel=1.-smoothstep(1.,3.7,-lakeDepth+1.9*(b-.5));
       col=mix(col,vec3(.52,.468,.362)*(.64+.46*m+.28*patches),beach*gravel);
       col=mix(col,vec3(.63,.64,.58)*(.76+m*.34),1.-smoothstep(edge,edge+2.+4.*m,river+3.*(b-.5)));
@@ -303,7 +345,7 @@ export function environment(scene:T.Scene){
     }
     // Only the unreachable backdrop can drop all interior midpoints.
     // Keep shoreline tiles at full detail so the lake edge never moves.
-    const scenery=east[x+w-1]<-1200||east[x]>1200||north[z]>6900||north[z+h-1]<-1000
+    const scenery=east[x+w-1]<-1200||east[x]>1200||north[z]>18100||north[z+h-1]<-1000
     const full=idx.length
     if(!intersections.size)reducedGrid(idx,pts,w,h,scenery?Infinity:2)
     const geo=new T.BufferGeometry()
@@ -329,7 +371,8 @@ export function environment(scene:T.Scene){
       bounds.getBoundingSphere(geo.boundingSphere!)
     }
     const waterside=bounds.min.y<=lakeLevel||
-      (bounds.min.y<12&&bounds.min.z< -2830&&bounds.min.x<510&&bounds.max.x> -510)
+      (olympus?bounds.min.z< -3090&&bounds.min.x<530&&bounds.max.x> -530:
+        bounds.min.y<12&&bounds.min.z< -7050&&bounds.min.x<810&&bounds.max.x> -810)
     const tile=new T.Mesh(geo,waterside?wet:mat)
     tile.matrixAutoUpdate=false
     tiles.push({tile,full,scenery})
@@ -367,7 +410,7 @@ export function environment(scene:T.Scene){
   return (_cam:T.Camera,quality:number,onDeck:boolean,seconds=0)=>{
     uniforms.seconds.value=seconds
     if(onDeck){
-      key.target.position.set(0,1649,9)
+      key.target.position.set(0,launchHeight-1,9)
       key.position.copy(key.target.position).addScaledVector(sun,44)
     }
     uniforms.details.value=quality

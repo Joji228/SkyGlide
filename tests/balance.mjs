@@ -1,3 +1,4 @@
+import {leftLine,rightLine} from '../src/course.ts'
 import {Pilot,step,freefallCue} from '../src/sim.ts'
 import {reward,coursePay,readCareer,chooseSuit,collect,suits,tracks} from '../src/career.ts'
 
@@ -10,7 +11,7 @@ function play({suit=0,side=-1,a=0,b=0,tilt=0,drop=.4,brake=.4,dive=0,standard=fa
   p.action()
   const west=side<0
   let pull=Infinity,slow=Infinity,correction=0,correctUntil=0
-  for(let i=0;i<18000&&!p.reason;i++){
+  for(let i=0;i<34000&&!p.reason;i++){
     const t=i*step
     const bank=west?-.4:.24
     const phase=(t-(west?12:14.5))/(west?5.75:4)
@@ -39,10 +40,10 @@ const errors=[-.1,-.05,0,.05,.1]
 console.log('Two key holds, independently varied by up to 100 ms of simulation time')
 for(const suit of [0,1,2,3])for(const side of [-1,1]){
   const runs=errors.flatMap(a=>errors.map(b=>play({suit,side,a,b})))
-  console.log(suits[suit].name,side<0?'west':'east',counts(runs))
+  console.log(suits[suit].name,side<0?leftLine:rightLine,counts(runs))
 }
 const delays=[0,.25,.5,.75,1]
-console.log('Starter east, one extra 0.5 s correction if prompted at 1,280 m',
+console.log('Starter right notch, one extra 0.5 s correction if prompted at 1,280 m',
   counts(errors.flatMap(a=>errors.map(b=>play({suit:0,side:1,a,b,correct:true})))))
 console.log('First pull and brake, independently delayed 0–1 s, six gear levels and sprint and walk-to-sprint starts')
 for(const tilt of [-1,0,1]){

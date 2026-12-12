@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://joji228.github.io/SkyGlide/"><img src="docs/skyglide.svg" alt="SkyGlide — Kestrel Pass" width="100%"></a>
+  <a href="https://joji228.github.io/SkyGlide/"><img src="docs/skyglide.svg" alt="SkyGlide — Mount Olympus and Kestrel Pass" width="100%"></a>
 </p>
 
 SkyGlide is a **GPT 6.3 Astra benchmark project**. The test is to build a playable wingsuit game from scratch in the browser, from the pilot’s stitched wing panels and wind physics to the mountain you fly down.
@@ -10,21 +10,27 @@ SkyGlide is a **GPT 6.3 Astra benchmark project**. The test is to build a playab
   <a href="https://github.com/Joji228/SkyGlide/archive/refs/heads/main.zip"><img src="docs/download.svg" alt="Download ZIP for offline play" width="194"></a>
 </p>
 
-[![Apex banking over the west bowl toward Split Crag](docs/screenshots/west-bowl.jpg)](https://joji228.github.io/SkyGlide/)
+[![Flying over Mount Olympus toward the Enipeas gorge](docs/screenshots/olympus.jpg)](https://joji228.github.io/SkyGlide/)
+
+## Two mountains
+
+Start on [Mount Olympus](https://joji228.github.io/SkyGlide/) at **2,918 m** or choose [Kestrel Pass](https://joji228.github.io/SkyGlide/?map=kestrel) at **3,340 m**. Use **Maps** at the summit or after landing. Your wallet and equipment travel with you. Each mountain keeps its own records.
+
+Olympus follows the E4 trail past Spilios Agapitos and Prionia, then opens into the Enipeas gorge and the coastal plain. The handmade terrain adapts the [national park map](https://necca.gov.gr/wp-content/uploads/2026/01/map.us_.pdf) and [Visit Greece route guide](https://www.visitgreece.gr/en/experiences/nature/mountains/mountaineering-on-olympus) for flight.
 
 ## Your first flight
 
-Start with a parachute on the **2,840 m summit**. Sprint off the deck, deploy when prompted and brake over the grassy ledge. Your first full deployment pays the $40 you need for the Hand-me-down wingsuit.
+Your first jump is a short parachute lesson. Sprint off the deck, deploy when prompted and brake over the grassy ledge. Your first full deployment pays the $40 you need for the Hand-me-down wingsuit.
 
-Take the wide **west bowl** to learn the turns. Try the tighter **east notch** for extra cash, then line up between the spires at **Split Crag**. Skim the slopes or beat 56 seconds to the meadow. Land cleanly to keep the bonuses.
+With a wingsuit, bank into the broad bowl on the left or try the narrow notch on the right for extra cash. Beat 56 seconds to the 2,900 m split and skim the terrain for proximity pay. Land to keep your bonuses. A clean glide with the starter wingsuit lasts about two minutes.
 
 <p align="center">
-  <img src="docs/screenshots/split-crag.jpg" width="49%" alt="Flying between the spires of Split Crag at 243 km/h">
-  <img src="docs/screenshots/shop.jpg" width="49%" alt="The gear shop showing the Apex suit and its dive upgrade">
+  <img src="docs/screenshots/kestrel-lake.jpg" width="49%" alt="Approaching the glacial lake on Kestrel Pass">
+  <img src="docs/screenshots/earnings.jpg" width="49%" alt="Itemized flight earnings after a landing">
 </p>
 
 **Four wingsuits · 30 upgrade levels · Five challenges**<br>
-Each upgrade has five levels. Tune glide, sprint speed, dive drag, parachute opening, brakes and pitch response. Compare distances in the shop and pin a challenge to the flight display. Each suit has a separate meadow time to beat on each route. Gear, earnings and records stay in your browser.
+Each upgrade has five levels. Tune glide, sprint speed, dive drag, parachute opening, brakes and pitch response. Compare distances in the shop and pin a challenge to the flight display. Each suit has a separate split time to beat on each route. Gear, earnings and records stay in your browser.
 
 ## Controls
 
@@ -40,7 +46,7 @@ Each upgrade has five levels. Tune glide, sprint speed, dive drag, parachute ope
 
 Tucking reduces lift and makes turns wider. Release before a bend to spread your wings and recover lift. Tuck is available only in a wingsuit.
 
-Use a WebGL 2 browser. Phones start on Low graphics and support portrait and landscape. Pause to change quality, swap the joystick side, enable auto deploy or disable blood effects.
+Use a WebGL 2 browser. Play in landscape on desktop, phone or tablet. Touch devices start on Low. If your browser cannot rotate automatically, turn your device sideways. Pause to change quality, swap the joystick side, enable auto deploy or disable blood effects.
 
 <details>
 <summary>Want to try upgrades right away?</summary>

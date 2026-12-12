@@ -1,3 +1,4 @@
+import {rise,olympus} from './course.ts'
 import {armSpan,legSpan} from './launch.ts'
 import type {Pilot} from './sim.ts'
 import {brakeSink,diveReduction,openingTime,pitchResponse} from './gear.ts'
@@ -8,7 +9,7 @@ import {clamp,mix,noise,smooth,surface} from './land.ts'
 export function windAt(p:Pilot,dt:number){
   const {x,y,z,clock:t}=p
   const ridge=1-smooth(24,240,p.clear)
-  const gust=noise((x-3*t)/58,(z-t)/82+y/160)
+  const gust=noise((x-3*t)/58,(z-t)/82+(y-rise)/160)
   const cross=noise(z/127-t*.023,x/93+t*.08)
   const eddy=noise((x-2*t)/12,(z+t)/16)
   const fade=smooth(0,2,t)*(.38+.62*smooth(0,90,p.clear))
@@ -16,12 +17,12 @@ export function windAt(p:Pilot,dt:number){
   p.windZ=fade*(.75+2.6*gust-1.6*cross)
   // Wind follows the upwind slope close to the ridge. Limit the response
   // on nearly vertical faces and give the rising air a short settling time.
-  const rise=ridge?clamp((surface(x+12,z)-surface(x-12,z))*p.windX/24+
+  const upwash=ridge?clamp((surface(x+12,z)-surface(x-12,z))*p.windX/24+
     (surface(x,z+12)-surface(x,z-12))*p.windZ/24,-3,3):0
   // Broad rising and sinking columns drift down the valley. Let these
   // decay near the ground where the slope and small eddies take over.
   const thermal=1.5*(1-ridge)*noise(5+(x-.3*t)/175,(z-.6*t)/330)
-  p.windUp=mix(p.windUp,fade*(thermal+.9*gust+(.45+ridge)*eddy+ridge*rise),1-Math.exp(-7*dt))
+  p.windUp=mix(p.windUp,fade*(thermal+(olympus?3.9*smooth(2340,3620,z)*smooth(30,180,p.clear):0)+.9*gust+(.45+ridge)*eddy+ridge*upwash),1-Math.exp(-7*dt))
   // Only a *difference* in upwash across the span tries to roll the
   // pilot. Resolve the local swirl at the projected wingtip positions.
   const span=mix(.87*p.spanScale*Math.cos(p.roll),3.288*Math.cos(.58*p.canopyRoll),smooth(.37,.96,p.opening))
@@ -78,7 +79,10 @@ export function canopy(p:Pilot,turn:number,pitch:number,dt:number){
   // fades as the wing slows. Turning also loads the low side.
   const trimSpeed=17+11*dive-(12+.55*p.brakes)*brake
   const flare=brake*clamp((p.speed-trimSpeed)*.18,0,2.4)
-  const descent=11+14*dive-(11-brakeSink(p.brakes))*brake-flare+6*Math.abs(p.canopyRoll)-p.windUp
+  // A sustained updraft can exceed the fully braked sink rate on Olympus.
+  // Keep the approach descending even for an early pull with max brakes.
+  const sinkTarget=11+14*dive-(11-brakeSink(p.brakes))*brake+6*Math.abs(p.canopyRoll)
+  const descent=Math.max(1.25,sinkTarget-p.windUp)-flare
   p.sink+=dt*(1-load)*(gravity-.0034*p.sink*Math.abs(p.sink))
   const openingDrag=load*(1-fill)*1.6
   p.speed=lag(p.speed,trimSpeed,load*2.35+openingDrag,dt)
@@ -104,7 +108,9 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const ax=vx-p.windX,az=vz-p.windZ,down=p.sink+p.windUp
   const horizontal=Math.max(.01,Math.hypot(ax,az))
   const u=Math.hypot(horizontal,down)
-  const density=1.225*Math.exp(-(p.y+1190)/9500)
+  // Keep the familiar exit trim, blending into denser valley air below.
+  const elevation=p.y+(1190-rise)*(1-smooth(2300,4150,p.z))
+  const density=1.225*Math.exp(-elevation/9500)
   const q=.5*density*u*u
   const gamma=Math.atan2(down,horizontal)
   const reach=armSpan(p.clock)

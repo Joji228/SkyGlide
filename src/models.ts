@@ -1,3 +1,4 @@
+import {launchHeight,mapName,olympus} from './course'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -115,6 +116,7 @@ export function treesGeometry(scene:T.Scene,trees:Tree[]){
   // Beyond this range crowns are only a few pixels wide. Use separate entry
   // and exit distances so a circling camera doesn't toggle detail each frame.
   const far=pine(2,4,.65),distant=pine(1,4,0)
+  const remoteRange=[1280,2350,3000],visibility=[4300,5650,6650]
   const nearRange=[120,480,1050],farRange=[720,1750,2050]
   return (pos:T.Vector3,q:number,frustum:T.Frustum)=>{
     for(const ins of list){
@@ -122,8 +124,9 @@ export function treesGeometry(scene:T.Scene,trees:Tree[]){
       ins.visible=frustum.intersectsBox(box)
       if(!ins.visible)continue
       const d=box.distanceToPoint(pos)
+      if(d>visibility[q]){ins.visible=false;continue}
       const close=nearRange[q]+(ins.geometry===near?30:0)
-      const remote=q===0&&d>1280+(ins.geometry===distant?0:90)
+      const remote=d>remoteRange[q]+(ins.geometry===distant?0:90)
       const reduced=d>farRange[q]+(ins.geometry===far||ins.geometry===distant?0:80)
       ins.geometry=d<close?near:remote?distant:reduced?far:middle
     }
@@ -163,7 +166,7 @@ function windsock(hill:T.Group){
 }
 
 export function summit(scene:T.Scene){
-  const hill=group(scene,0,1650,0),stage=group(hill)
+  const hill=group(scene,0,launchHeight,0),stage=group(hill)
   const random=rng(219)
   const wood=canvasMap(1024,256,g=>{
     g.fillStyle='#987459';g.fillRect(0,0,1024,256)
@@ -210,14 +213,14 @@ export function summit(scene:T.Scene){
     const x=(random()-.5)*36,z=4+random()*19
     if(Math.abs(x)<2.7&&z<13)continue
     const r=random()**3*.18+.026
-    const m=mesh(stage,new T.IcosahedronGeometry(r),i%2?0x7d7a70:0x565654,x,ground(x,-z)-1650,z)
+    const m=mesh(stage,new T.IcosahedronGeometry(r),i%2?0x7d7a70:0x565654,x,ground(x,-z)-launchHeight,z)
     m.scale.set(1,.5,1.45);m.rotation.y=random()*6
   }
   const blades:number[]=[]
   for(let i=0;i<3200;i++){
     const x=(random()-.5)*39,z=4+random()*19
     if(Math.abs(x)<2.7||Math.sin(x*.72+z)*.4+random()<.58)continue
-    const y=ground(x,-z)-1650
+    const y=ground(x,-z)-launchHeight
     for(let j=0;j<6;j++){
       const a=x+random()*.21,b=z+random()*.2
       blades.push(a,y-.04,b,a+.036,y-.04,b,a+random()*.24-.11,y+random()*.28,b+.082)
@@ -231,8 +234,8 @@ export function summit(scene:T.Scene){
   const board=canvasMap(768,302,g=>{
     g.fillStyle='#19282d';g.fillRect(0,0,768,302)
     g.fillStyle='#ff591e';g.fillRect(0,0,19,302)
-    g.font='bold 80px Arial';g.fillStyle='white';g.fillText('KESTREL PASS',55,124)
-    g.font='bold 47px Arial';g.fillStyle='#f9b17d';g.fillText('2 840 M    /    EXIT 01',60,221)
+    g.font='bold 80px Arial';g.fillStyle='white';g.fillText(mapName.toUpperCase(),55,124,685)
+    g.font='bold 47px Arial';g.fillStyle='#f9b17d';g.fillText(launchHeight.toLocaleString('en-US')+' M    /    '+(olympus?'MYTIKAS':'EXIT 01'),60,221)
   })
   box(post,new T.MeshStandardMaterial({map:board}),0,1.37,0,1.85,.73,.081)
   post.rotation.y=.35
@@ -252,4 +255,4 @@ export function summit(scene:T.Scene){
   }
 }
 
-export {group,mesh,box,oval,line,rod,canvasMap}
+export {batch,group,mesh,box,oval,line,rod,canvasMap}
