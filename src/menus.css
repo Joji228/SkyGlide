@@ -1,0 +1,136 @@
+#menu span{display:none}
+@media(min-width:1200px){
+  #menu,#menu span{display:flex;align-items:center;font-size:14px;font-weight:700}
+  #menu{gap:6px;padding:0 12px}
+}
+/* Shared shell. Only the settings page and flight details scroll. */
+#shade{display:grid;place-items:center;grid-template-rows:minmax(0,1fr);padding:12px;background:#08121b87;backdrop-filter:blur(7px)}
+#panel{
+  --space:24px;--rule:1px solid #ffffff20;--muted:#b7c8d6;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  width:min(770px,100%);max-height:100%;min-width:0;
+  background:linear-gradient(125deg,#1b2b38,#0e1923 70%);border:1px solid #ffffff29;
+  border-radius:17px;box-shadow:0 24px 80px #040a1166;font-size:16px
+}
+.menuHead,.menuActions,.menuBank,#panel button,#closeLog,#closeMaps,.setting,.segments,.payout,.receipt dl div{
+  display:flex;align-items:center
+}
+.menuHead,.menuActions{padding:18px var(--space);gap:10px}
+.menuHead{border-bottom:var(--rule);gap:18px}
+.menuHead h1{font:600 40px/1 var(--heading);text-transform:uppercase;margin:0}
+#tag{font-size:14px;color:var(--muted);margin-top:5px}
+.menuBank{margin-left:auto;color:var(--muted);gap:8px;font-size:14px}
+.menuBank strong{color:#a7f4ce;font-size:20px}
+#panel button,#closeLog,#closeMaps{
+  justify-content:center;gap:8px;font-size:15px;font-weight:700;white-space:nowrap;
+  border-radius:8px;padding:0 14px;min-height:44px;background:#293b4b
+}
+#panel svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#panel button:hover,#closeLog:hover,#closeMaps:hover{background:#405668}
+#panel :focus-visible{outline:2px solid white;outline-offset:-2px}
+.menuActions{border-top:var(--rule)}
+#panel :is(#restart,#watch),#restart[hidden]+#resume{margin-left:auto}
+#panel #watch{background:#1b4644;color:#aff2da}
+#panel #watch:hover{background:#275f59}
+#watch:not([hidden])+#restart{margin-left:0}
+#panel button.primary{background:#ff763d;color:#181d21;min-width:132px}
+#panel button.primary:hover{background:#ff9367}
+#panel kbd{border-color:#28110555;box-shadow:none;background:#fff2}
+.touch :is(#panel,#closeLog,#closeMaps) kbd{display:none}
+
+/* Preferences */
+#settings,#result{display:grid;gap:var(--space);padding:20px var(--space);min-height:0}
+#settings{grid-template-columns:176px 1fr;height:345px;max-height:100%}
+#settings>*,#result>*{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#476174 transparent}
+#categories{display:flex;flex-direction:column;gap:4px;padding-right:16px;border-right:var(--rule)}
+#categories button{flex:1;max-height:55px;justify-content:start;gap:12px;background:none;color:#c3d2de}
+#categories button[aria-pressed=true]{color:white;background:#314454;box-shadow:inset 3px 0 #ff773f}
+#categories button[aria-pressed=true] svg{color:#ff915d}
+.setting{justify-content:space-between;gap:10px;padding-block:6px;min-height:58px;border-bottom:var(--rule)}
+#settings label{cursor:pointer}
+.segments{background:#070f17;border-radius:8px;padding:3px}
+#panel .segments button{min-height:36px;font-size:14px;background:none;color:#c4d2dd;border-radius:6px}
+#panel .segments button:hover{background:#243441}
+#panel .segments button[aria-pressed=true]{color:white;background:#40586b}
+#settings input{cursor:pointer;margin:0}
+#settings input[type=checkbox]{
+  appearance:none;border-radius:22px;border:1px solid #ffffff40;background:#354756;
+  width:44px;height:24px;flex-shrink:0;padding:3px;transition:background .15s
+}
+#settings input[type=checkbox]::before{
+  content:'';display:block;width:16px;height:16px;border-radius:50%;background:white;transition:transform .15s
+}
+#settings input[type=checkbox]:checked{background:#f96e32}
+#settings input[type=checkbox]:checked::before{transform:translateX(20px)}
+#settings input:focus-visible{outline-offset:2px}
+#settings input[type=range]{margin-left:auto;width:44%;height:26px}
+#settings output{font-variant-numeric:tabular-nums;text-align:right;width:44px}
+#settings p,#result p{margin:12px 0 0;color:var(--muted);font-size:15px;line-height:1.42}
+#guide p:first-child{margin-top:0}
+#guide b{color:white;margin-right:5px}
+#codes label{display:block;font-weight:700;margin:10px 0}
+#codes div{display:flex;gap:8px}
+#codes #code{flex:1;min-width:0;background:#08121b;color:white;border:1px solid #ffffff36;font:inherit;font-size:16px;cursor:text;padding:9px 14px;border-radius:8px}
+#settings #codeStatus{color:#a7f4ce}
+
+/* Flight results */
+#result{grid-template-columns:1.1fr 1fr;max-height:100%;color:var(--muted)}
+.metrics{display:flex;justify-content:space-between;gap:6px;font-size:14px;padding-bottom:15px;border-bottom:var(--rule)}
+.metrics strong{display:block;color:white;font:600 34px/1.2 var(--heading);white-space:nowrap}
+.metrics small{font-size:60%;font-weight:600}
+#result .flightTip{color:white;font-weight:700}
+#result :is(.awards,#starterTip){color:#ffbe8e}
+.receipt{background:#ffffff09;border-radius:10px;padding:14px 18px;font-size:15px;line-height:1.55}
+.payout,.receipt dl div{justify-content:space-between;gap:8px}
+.payout{color:#fff;font-weight:700;font-size:17px;padding-bottom:8px;border-bottom:var(--rule)}
+.payout span{font:600 30px/1 var(--heading);color:#a7f4ce}
+.receipt dl{margin:8px 0 0}
+.receipt dd{color:white;font-weight:700;font-variant-numeric:tabular-nums;margin:0}
+
+@media(max-width:790px),(max-height:540px){
+  #panel{--space:14px;font-size:14px}
+  .menuHead,.menuActions{padding:10px var(--space);gap:7px}
+  .menuHead h1{font-size:29px}
+  #tag{font-size:13px;margin-top:2px}
+  .menuBank{font-size:13px}.menuBank strong{font-size:17px}
+  #panel button,#closeMaps,#closeLog{min-height:38px;padding:0 10px;font-size:14px;gap:6px}
+  #panel button.primary{min-width:104px}
+  #panel kbd{display:none}
+  #settings,#result{padding:10px var(--space)}
+  #settings{grid-template-columns:140px 1fr;height:270px}
+  #categories{padding-right:10px}
+  #categories button{min-height:34px}
+  .setting{min-height:43px;padding-block:3px}
+  #panel .segments button{min-height:32px;padding:0 10px}
+  #settings p,#result p{font-size:14px;line-height:1.3;margin-top:8px}
+  .metrics{font-size:13px;padding-bottom:8px}
+  .metrics strong{font-size:28px}
+  .receipt{padding:9px 12px;font-size:14px;line-height:1.35}
+  .payout{font-size:15px;padding-bottom:6px}
+  .payout span{font-size:24px}
+  .receipt dl{margin-top:5px}
+}
+@media(max-width:690px),(max-height:370px){
+  #panel{--space:10px;border-radius:12px}
+  .menuHead,.menuActions{padding-block:6px;gap:5px}
+  .menuHead h1{font-size:25px}
+  .menuBank{flex-direction:column;align-items:end;gap:0;margin-right:4px}
+  #panel button{padding:0 9px;font-size:13px}
+  #panel button.primary{min-width:90px}
+  #panel .menuActions svg,#resultSettings svg{display:none}
+  #settings,#result{padding-block:7px}
+  #settings{grid-template-columns:119px 1fr}
+  #categories{padding-right:6px;gap:2px}
+  #categories button{min-height:32px;padding-inline:6px}
+  #panel .segments button{font-size:13px;padding:0 7px}
+  #settings p,#result p{font-size:13px;margin-top:6px}
+  #guide p{line-height:1.2;margin-top:4px}
+  .setting{min-height:39px;gap:4px}
+  .metrics strong{font-size:24px}
+  .receipt{padding:6px 9px;font-size:13px}
+}
+@media(max-width:520px){
+  #panel .menuActions button{font-size:12px;padding:0 5px;min-width:0}
+  #categories svg{display:none}
+  #settings{grid-template-columns:94px 1fr}
+}

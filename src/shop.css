@@ -1,12 +1,9 @@
 .tools #openShop{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;padding:0 12px}
 #openShop svg{stroke-width:1.75}
-#wallet,.bank strong,.payout{color:#a7f4ce;font-variant-numeric:tabular-nums}
+#wallet,.bank strong{color:#a7f4ce;font-variant-numeric:tabular-nums}
 #wallet{border-left:1px solid #fff4;padding-left:9px}
 #loadout{font-weight:700;font-size:13px;margin-top:3px}
 #loadout:empty{display:none}
-#menuShop{display:block;width:100%;margin-bottom:10px;padding:11px 15px;border-radius:7px;background:#193336;color:#a7f4ce;border:1px solid #8eebc440;font-weight:700}
-#menuShop:hover{background:#275050}
-.payout{display:flex;justify-content:space-between;font-size:19px;margin:12px 0 0;padding-top:10px;border-top:1px solid #ffffff25;font-weight:700}
 .shopping #hud,.shopping #shade{display:none}
 #shop{position:absolute;inset:0;display:grid;place-items:safe center;overflow:auto;background:radial-gradient(ellipse at 42% 44%,transparent 15%,#08111a33 65%,#060e16aa),linear-gradient(115deg,#67879a12,transparent 58%);padding:24px 4vw}
 #shopFrame{width:min(1120px,100%);min-width:0}

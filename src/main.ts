@@ -22,6 +22,7 @@ import {playback} from './playback'
 import {weather,setups,summitWind} from './conditions'
 import {mapId,mapName,approach,landmark,rightLine,olympus,region,rise,bends} from './course.ts'
 import {createShop} from './shop'
+import './menus.css'
 
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
@@ -177,7 +178,8 @@ function closeShop(trial:boolean){
   display=''
   draw(0)
   if(paused||p.mode==='end'){
-    el('menuShop').textContent='Suit shop · '+money(career.credits)
+    updateMenuBalance()
+    if(p.mode==='walk')el('tag').textContent=mapName+' · '+gear(p.suit).name
     el('menuShop').focus()
   }else resume()
 }
@@ -265,6 +267,7 @@ function settings(){
   input('stickGain').value=String(prefs.stickGain)
   input('stickGain').nextElementSibling!.textContent=Math.round(prefs.stickGain*100)+'%'
   input('motion').checked=prefs.steady;input('assist').checked=prefs.assist
+  input('gain').nextElementSibling!.textContent=Math.round(prefs.gain*100)+'%'
   input('gain').value=String(prefs.gain);input('invert').checked=prefs.invert;el('sense').hidden=!prefs.mouse
   el('sound').setAttribute('d',prefs.muted?'M16 9l6 6m-6 0 6-6':'M15 8q4 4 0 8m3-11q7 7 0 14')
   el('audio').setAttribute('aria-pressed',String(!prefs.muted))
@@ -291,18 +294,45 @@ function capture(){
   if(!wantsMouse()||!canvas.requestPointerLock||document.pointerLockElement===canvas)return
   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
 }
+let resultTitle='',resultDetails=''
+function updateMenuBalance(){
+  el('menuBalance').textContent=money(career.credits)
+  const ready=career.highest<0&&career.credits>=suits[0].price
+  el('menuShop').querySelector('span')!.textContent=ready?'First suit':'Suit shop'
+  const starter=el('starterTip')
+  if(starter)starter.hidden=!ready
+}
+function showMenu(results:boolean){
+  const ended=p.mode==='end'
+  el('result').hidden=el('resultSettings').hidden=el('watch').hidden=!results
+  el('settings').hidden=el('resume').hidden=results
+  el('restart').hidden=ended&&!results
+  el('restart').classList.toggle('primary',results)
+  el('restart').textContent=results?'Fly again':p.mode==='walk'?'Reset position':'Return to summit'
+  el('resume').querySelector('span')!.textContent=ended?'Back to results':'Resume'
+  el('menuShop').hidden=!ended&&p.mode!=='walk'
+  el('modalName').textContent=results?resultTitle:ended?'Settings':'Paused'
+  el('tag').textContent=results?resultDetails:mapName+' · '+gear(p.suit).name
+  updateMenuBalance()
+  if(!results){
+    settings()
+    input('code').value=''
+    el('codeStatus').textContent=''
+  }
+}
 function pause(){
   if(paused||p.mode==='end')return
-  paused=true;clear();release();settings();wind.update(p,true)
+  paused=true;clear();release();wind.update(p,true)
   el('hud').inert=true
-  el('shade').hidden=el('settings').hidden=el('resume').hidden=false
-  el('result').hidden=true;el('restart').classList.remove('primary')
-  input('code').value=''
-  el('codeStatus').textContent=''
-  el('menuShop').hidden=p.mode!=='walk'
-  el('menuShop').textContent='Suit shop · '+money(career.credits)
-  el('tag').textContent=mapName;el('modalName').textContent='Paused'
+  el('shade').hidden=false
+  showMenu(false)
   el('resume').focus()
+}
+function leaveSettings(){
+  if(p.mode==='end'){
+    showMenu(true)
+    el('resultSettings').focus()
+  }else resume()
 }
 function resume(){
   if(p.mode==='end')return
@@ -347,16 +377,11 @@ function finish(){
       catch{report.notes.push('Not enough storage for the ghost')}
     }
   }
-  el('menuShop').hidden=false
-  el('menuShop').textContent='Suit shop · '+money(career.credits)
-  el('result').hidden=false
   el('shade').hidden=impact.visible
-  el('settings').hidden=el('resume').hidden=true;el('restart').classList.add('primary')
-  el('tag').textContent=impact.visible?p.reason:p.line+(course.place?' · '+course.place.name:'')||gear(p.suit).name
-  el('modalName').textContent=impact.visible?'You died':p.reason
+  resultTitle=impact.visible?'You died':p.reason
+  resultDetails=[mapName,gear(p.suit).name,impact.visible?p.reason:p.line].filter(Boolean).join(' · ')
   const bend=bends.find(b=>p.z>b.z-550&&p.z<b.z+340)
   const tip=testFlight?'Practice over. Return to the summit to fly in your own suit.':
-    pay.starter?'Your first wingsuit is ready. Buy the Hand-me-down in the suit shop.':
     p.suit<0&&!deployed?(touch.active?'Tap Deploy when asked. Hold Brake just before landing.':
       'Press Space when asked. Hold S just before landing.'):
     landed?'Best landing · '+prefs.best.toLocaleString()+' m':
@@ -374,10 +399,15 @@ function finish(){
   const comparison=testFlight?'Practice':!landed?'Land to save your time':
     !previous?'First time with this suit':delta==='0.00'?'Matched best':
     improved?delta+' s faster':delta+' s behind best'
-  const time=p.split?'<br>'+landmark+' · '+p.split.toFixed(2)+' s · '+comparison+
-    (record?' · Overall best':'')+'<br>'+gear(p.suit).name+' · '+p.line:''
-  const notes=report?.notes.length?'<br>'+report.notes.join(' · '):''
-  const stats='<div class="summary"><strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.elapsed.toFixed(1)+' s</strong><br>Peak airspeed · '+Math.round(p.maxSpeed*3.6)+' km/h'+time+'<div class="flightTip">'+tip+notes+'</div><button id="watch">▶ Watch replay</button></div>'
+  const time=p.split?'<p>'+landmark+' · '+p.split.toFixed(2)+' s<br>'+comparison+
+    (record?' · Overall best':'')+'</p>':''
+  const notes=report?.notes.length?'<p class="awards">'+report.notes.join(' · ')+'</p>':''
+  const stats='<div class="summary"><div class="metrics">'+
+    '<div>Distance<strong>'+p.range.toLocaleString()+' <small>m</small></strong></div>'+
+    '<div>Flight time<strong>'+p.elapsed.toFixed(1)+' <small>s</small></strong></div>'+
+    '<div>Top speed<strong>'+Math.round(p.maxSpeed*3.6)+' <small>km/h</small></strong></div></div>'+
+    (pay.starter?'<p id="starterTip">You can now buy the Hand-me-down. Open First suit below.</p>':'')+
+    '<p class="flightTip">'+tip+'</p>'+time+notes+'</div>'
   const breakdown:[string,number][]=[
     ['Distance',pay.distance],['First parachute jump',pay.starter],['Safe landing',pay.landing],
     ['Right route',pay.notch],['Close passes',course.close],['Speed bonus',course.speed],
@@ -388,8 +418,9 @@ function finish(){
   const rows=breakdown.filter(([,amount],i)=>i===0||amount>0)
     .map(([label,amount])=>'<div><dt>'+label+'</dt><dd>+'+money(amount)+'</dd></div>').join('')
   el('result').innerHTML=stats+(testFlight?'<div class="receipt">Practice flight · No earnings</div>':
-    '<div class="receipt"><dl>'+rows+'</dl><div class="payout">Flight earnings <span>+'+money(earnings)+'</span></div>'+
-    (saved?'':'Saved for this session only')+'</div>')
+    '<div class="receipt"><div class="payout">Flight earnings <span>+'+money(earnings)+'</span></div>'+
+    '<dl>'+rows+'</dl>'+(saved?'':'Saved for this session only')+'</div>')
+  showMenu(true)
   el('watch').onclick=()=>{
     resetImpact()
     wind.reset()
@@ -422,6 +453,28 @@ function selectCategory(id:string){
     el(group).hidden=group!==id
   }
 }
+el('categories').onkeydown=e=>{
+  const index=categories.indexOf(e.target as HTMLButtonElement)
+  if(index<0)return
+  const next=e.key==='Home'?0:e.key==='End'?categories.length-1:
+    e.key==='ArrowDown'?(index+1)%categories.length:
+    e.key==='ArrowUp'?(index+categories.length-1)%categories.length:-1
+  if(next<0)return
+  e.preventDefault()
+  categories[next].focus()
+  categories[next].click()
+}
+el('panel').onkeydown=e=>{
+  if(e.key!=='Tab')return
+  const controls=Array.from(el('panel').querySelectorAll<HTMLElement>('button,input,[tabindex="0"]'))
+    .filter(item=>item.getClientRects().length)
+  const first=controls[0],last=controls[controls.length-1]
+  if(document.activeElement===(e.shiftKey?first:last)){
+    e.preventDefault()
+    const target=e.shiftKey?last:first
+    target.focus()
+  }
+}
 for(const button of categories)button.onclick=()=>selectCategory(button.getAttribute('aria-controls')!)
 el('codes').onsubmit=e=>{
   e.preventDefault()
@@ -435,12 +488,13 @@ el('codes').onsubmit=e=>{
   field.value=''
   const balance=money(career.credits)
   el('wallet').textContent=balance
-  el('menuShop').textContent='Suit shop · '+balance
+  updateMenuBalance()
   status.textContent='+'+money(award)+' · Balance '+balance+(saveCareer()?'':' · Session only')
 }
 el('menu').onclick=pause
 el('fps').onclick=()=>{selectCategory('displaySettings');pause()}
-el('resume').onclick=resume
+el('resultSettings').onclick=()=>{showMenu(false);el('resume').focus()}
+el('resume').onclick=leaveSettings
 el('openShop').onclick=el('menuShop').onclick=openShop
 el('audio').onclick=toggle;el('screen').onclick=fullscreen
 el('restart').onclick=()=>restart()
@@ -482,7 +536,7 @@ addEventListener('keydown',e=>{
   const k=e.code
   if(k==='KeyL'){openBook(p.mode==='walk'?'conditions':'routes');return}
   if(k==='KeyG'){openShop();return}
-  if(k==='Escape'){if(paused)resume();else pause();return}
+  if(k==='Escape'){if(!el('shade').hidden&&!el('settings').hidden)leaveSettings();else pause();return}
   if(k==='KeyR'){restart();return}
   if(k==='KeyM'){toggle();return}
   if(k==='KeyF'){fullscreen();return}

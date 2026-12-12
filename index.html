@@ -43,7 +43,7 @@
   <button id="rotate">Enter fullscreen</button>
 </aside>
 <dialog id="mapSelect" aria-labelledby="mapTitle">
-  <div><h2 id="mapTitle">Choose a mountain</h2><button id="closeMaps" aria-label="Close maps">×</button></div>
+  <div><h2 id="mapTitle">Choose a mountain</h2><button id="closeMaps" aria-label="Close maps">Back <kbd>Esc</kbd></button></div>
   <nav>
     <a id="olympus" href="?">
       <svg viewBox="0 0 300 108" aria-hidden="true">
@@ -96,7 +96,7 @@
         <button id="fps" title="Graphics settings"></button>
         <button id="audio" aria-label="Toggle sound" title="Sound (M)"><svg viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5z"/><path id="sound" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
         <button id="screen" aria-label="Fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
-        <button id="menu" title="Pause and settings (Esc)" aria-label="Pause and settings"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16M16 4v16"/></svg></button>
+        <button id="menu" title="Pause and settings (Esc)" aria-label="Pause and settings"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16M16 4v16"/></svg><span>Menu</span></button>
       </div>
     </header>
     <div id="bearing"><div id="ticks"></div></div>
@@ -154,16 +154,19 @@
   <div id="strike" hidden aria-hidden="true"></div>
   <div id="shade" hidden>
     <section id="panel" role="dialog" aria-modal="true" aria-labelledby="modalName">
-      <div class="eyebrow"><span class="dot"></span><span id="tag">Mount Olympus</span></div>
-      <h1 id="modalName">Paused</h1>
+      <div class="menuHead">
+        <div><h1 id="modalName">Paused</h1><div id="tag"></div></div>
+        <div class="menuBank">Balance <strong id="menuBalance"></strong></div>
+        <button id="resultSettings" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m5 0h8M3 17h9m5 0h4M8 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0m4 10a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg>Settings</button>
+      </div>
       <div id="result" hidden></div>
       <div id="settings">
         <nav id="categories" aria-label="Settings">
-          <button aria-controls="flightSettings" aria-pressed="true">Flight</button>
-          <button aria-controls="displaySettings" aria-pressed="false">Display</button>
-          <button aria-controls="audioSettings" aria-pressed="false">Audio</button>
-          <button aria-controls="guide" aria-pressed="false">Controls</button>
-          <button aria-controls="codes" aria-pressed="false">Codes</button>
+          <button aria-controls="flightSettings" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 12 4l9 15-9-4-9 4Z M12 15v5"/></svg>Flight</button>
+          <button aria-controls="displaySettings" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H3z M8 21h8m-4-4v4"/></svg>Display</button>
+          <button aria-controls="audioSettings" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z M16 9q3 3 0 6m2-9q6 6 0 12"/></svg>Sound</button>
+          <button aria-controls="guide" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>How to play</button>
+          <button aria-controls="codes" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5m8-10 5 5-5 5M14 4l-4 16"/></svg>Codes</button>
         </nav>
         <form id="codes" hidden>
           <label for="code">Cheat code</label>
@@ -172,11 +175,14 @@
         </form>
         <div id="flightSettings">
           <div class="setting">Steering <div class="segments" id="steer"><button>WASD</button><button>WASD + mouse</button></div></div>
-          <div class="setting" id="sense"><label for="gain">Sensitivity</label><input id="gain" type="range" min="0.3" max="2.1" step="0.1"><label><input id="invert" type="checkbox"> Invert Y</label></div>
+          <div id="sense">
+            <label class="setting">Mouse sensitivity<input id="gain" type="range" min="0.3" max="2.1" step="0.1"><output for="gain"></output></label>
+            <label class="setting">Invert vertical mouse movement <input id="invert" type="checkbox"></label>
+          </div>
           <label class="setting touchOnly">Stick sensitivity<input id="stickGain" type="range" min="0.6" max="1.5" step="0.05"><output for="stickGain"></output></label>
           <label class="setting touchOnly">Left-handed buttons <input id="swap" type="checkbox"></label>
-          <label class="setting">Auto deploy <input id="assist" type="checkbox"></label>
-          <p><span class="desktopOnly">Press Space</span><span class="touchOnly">Tap Deploy</span> to open your parachute. Auto deploy can help on the first jump and in the lower valley. Steer around rocks yourself.</p>
+          <label class="setting">Open parachute automatically <input id="assist" type="checkbox"></label>
+          <p><span class="desktopOnly">Press Space</span><span class="touchOnly">Tap Deploy</span> to open your parachute. Auto deploy only works in freefall or above the landing meadow.</p>
         </div>
         <div id="displaySettings" hidden>
           <div class="setting">Graphics <div class="segments" id="quality"><button>Low</button><button>Medium</button><button>High</button></div></div>
@@ -186,28 +192,34 @@
         </div>
         <div id="audioSettings" hidden>
           <label class="setting">Mute all <input id="muted" type="checkbox"></label>
-          <label class="setting">Master <input type="range" id="master" min="0" max="100"><output for="master"></output></label>
+          <label class="setting">Overall volume <input type="range" id="master" min="0" max="100"><output for="master"></output></label>
           <label class="setting">Wind <input type="range" id="windLevel" min="0" max="100"><output for="windLevel"></output></label>
           <label class="setting">Effects <input type="range" id="effectsLevel" min="0" max="100"><output for="effectsLevel"></output></label>
         </div>
         <div id="guide" hidden>
           <div class="touchOnly">
-            <p><b>Summit</b> · Drag the stick to walk. Swipe to look. Hold Run down the deck to take off automatically.</p>
-            <p><b>Flight</b> · Move the stick left or right to turn. Push up to dive or down to slow down. Hold Tuck for speed. Let go before a turn.</p>
-            <p><b>Parachute</b> · Tap Deploy. Steer with the stick, hold Dive for speed and hold Brake near the ground.</p>
+            <p><b>Take off</b> Swipe to look. Use the stick and Run to reach the edge.</p>
+            <p><b>Fly</b> Steer left or right. Push up to dive, down to slow. Hold Tuck for speed.</p>
+            <p><b>Land</b> Tap Deploy over grass. Release Dive and hold Brake near the ground.</p>
           </div>
           <div class="desktopOnly">
-          <p><b>Summit</b> · WASD to walk, drag to look. Hold Shift + W to run off the deck and launch.</p>
-          <p><b>Flight</b> · A / D to turn, W to dive, S to slow down. Hold Shift for speed. Let go before a turn.</p>
-          <p><b>Parachute</b> · Press Space to open. A / D to turn, W for a steep dive. Release W before landing, then hold S to brake.</p>
-          <p><b>Shortcuts</b> · R to return to the summit, L flight log, G shop, M mute, F fullscreen, Esc pause.</p>
+            <p><b>Take off</b> Walk with WASD. Drag to look. Hold Shift + W to run off the edge.</p>
+            <p><b>Fly</b> Turn with A / D. Dive with W and slow down with S. Hold Shift for speed.</p>
+            <p><b>Land</b> Press Space to open your parachute. Aim for grass. Release W and hold S just before landing.</p>
           </div>
-          <p><b>Turns</b> · Go left around the first rock for more room, or right for extra money. Fly between the next two rocks. Start each turn just before you pass a cliff.</p>
-          <p><b>Bonuses</b> · Fly 2,900 m down the valley in under 43 seconds. Fly close to the ground or a cliff for extra money. Land safely to keep your bonuses.</p>
+          <p><b>Turns</b> Release <span class="desktopOnly">Shift</span><span class="touchOnly">Tuck</span> before turns. The left gap is wider. The right pays more.</p>
+          <p><b>Bonuses</b> Reach 2,900 m in under 43 seconds or fly close to rocks. Land safely to keep the bonus.</p>
+          <p class="desktopOnly"><b>Shortcuts</b> Esc pause · R summit · L flight log · G shop · M mute · F fullscreen</p>
         </div>
       </div>
-      <div class="destinations"><button id="menuShop">Suit shop</button><button id="menuLog">Flight log</button><button id="menuMaps">Maps</button></div>
-      <div class="actions"><button id="resume">Resume</button><button id="restart">Return to summit</button></div>
+      <div class="menuActions">
+        <button id="menuShop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l1 13H3L4 8Zm4 2V7a4 4 0 0 1 8 0v3"/></svg><span>Suit shop</span></button>
+        <button id="menuLog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z M3 8h4m-4 8h4m3-8h5m-5 4h5"/></svg>Flight log</button>
+        <button id="menuMaps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-2 6 3 7-2v15l-7 2-6-3-7 2zM9 3v15m6-12v15"/></svg>Maps</button>
+        <button id="watch" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>Replay</button>
+        <button id="restart">Return to summit</button>
+        <button id="resume" class="primary"><span>Resume</span><kbd>Esc</kbd></button>
+      </div>
     </section>
   </div>
   <section id="shop" role="dialog" aria-modal="true" aria-labelledby="shopTitle" hidden>
@@ -241,7 +253,7 @@
   </section>
 </main>
 <dialog id="journal" aria-label="Flight log">
-  <header><h2>Flight log</h2><span id="logMap"></span><button id="closeLog" aria-label="Close flight log">×</button></header>
+  <header><h2>Flight log</h2><span id="logMap"></span><button id="closeLog" aria-label="Close flight log">Back <kbd>Esc</kbd></button></header>
   <nav><button data-page="conditions">Weather</button><button data-page="routes">Routes</button><button data-page="records">Records</button><button data-page="awards">Challenges</button></nav>
   <div id="book"></div>
 </dialog>
