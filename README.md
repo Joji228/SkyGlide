@@ -1,5 +1,7 @@
 # SkyGlide
 
+[![Play now](docs/play.svg)](https://joji228.github.io/SkyGlide/)
+
 Fly a wingsuit through Kestrel Pass. Take the wide west bowl or thread the east notch, then land in the meadow to save your best distance.
 
 <p>
@@ -7,9 +9,9 @@ Fly a wingsuit through Kestrel Pass. Take the wide west bowl or thread the east 
   <img src="docs/screenshots/west-bowl.jpg" alt="Banking past the rock face into the west bowl" width="49%">
 </p>
 
-## Play
+## Controls
 
-[Download the ZIP](https://github.com/Joji228/SkyGlide/archive/refs/heads/main.zip), extract it, and open `dist/index.html` in desktop Chrome or Edge with hardware acceleration enabled.
+Play in desktop Chrome or Edge with hardware acceleration enabled. For offline play, [download the ZIP](https://github.com/Joji228/SkyGlide/archive/refs/heads/main.zip), extract it and open `dist/index.html`.
 
 - **Summit** · Walk with **WASD**, hold **Shift** to run, drag to look around, and press **Space** at the edge.
 - **Flight** · Bank with **A/D** and release to roll level. Dive with **W** to gain airspeed, then flare with **S** to trade speed for lift.
