@@ -1,5 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="172" height="46" viewBox="0 0 172 46" role="img" aria-label="Play now">
-  <rect width="172" height="46" rx="8" fill="#ff682d"/>
-  <path fill="#101c27" d="M24 14v18l15-9z"/>
-  <text x="50" y="29" fill="#101c27" font-family="Arial,Helvetica,sans-serif" font-size="16" letter-spacing="1.2" font-weight="bold">PLAY NOW</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="204" height="54" viewBox="0 0 204 54" role="img" aria-label="Play now">
+  <rect x="1" y="1" width="202" height="52" rx="11" fill="#ff733b" stroke="#fd9457" stroke-width="2"/>
+  <circle cx="32" cy="27" r="15" fill="#0c1e2b"/>
+  <path fill="#ff8346" d="M28 19.5v15L40 27z"/>
+  <text x="60" y="33.5" fill="#0c1e2b" font-family="Arial, Helvetica, sans-serif" font-size="18" letter-spacing="1.2" font-weight="bold">PLAY NOW</text>
+  <path d="M172 32l11-11m-10 0h10v10" stroke="#0c1e2b" stroke-width="2.4" fill="none"/>
 </svg>

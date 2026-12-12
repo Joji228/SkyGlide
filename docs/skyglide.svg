@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="208" viewBox="0 0 1120 208" role="img" aria-labelledby="name">
+  <title id="name">SkyGlide — Kestrel Pass</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#081622"/><stop offset="1" stop-color="#203d50"/>
+    </linearGradient>
+    <linearGradient id="fire" x2="0" y2="1">
+      <stop stop-color="#ff9957"/><stop offset="1" stop-color="#ff5125"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="1120" height="208" rx="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path fill="url(#sky)" d="M0 0h1120v208H0z"/>
+    <circle cx="993" cy="90" r="44" fill="url(#fire)"/>
+    <path fill="#385a6e" d="M0 47l88 67 72-37 89 59 32-14 112 86H0zM1120 57l-100 66-60-38-85 57-26-21-115 87h386z"/>
+    <path fill="#7293a3" d="M113 101l47-24 89 59-85-39-5 10-11-10zM911 118l49-33 60 38-58-18-8 9-12-5z"/>
+    <path fill="#203747" d="M0 128l95-82 65 79 30-10 110 79 27-9 54 23H0zM1120 51l-71 41-89 66-45-24-111 74h316z"/>
+    <path fill="#b9d1db" d="M30 102l65-56 49 60-47-37-4 17-11-13-13 15-1-8zM1061 85l59-34v19l-26 13 3-9z"/>
+    <path fill="#0c1e2b" d="M0 111l61-12 57 43 35-5 121 71H0zM1120 87l-71 51-32-3-109 73h212z"/>
+    <path fill="#071721" d="M0 155l57 7 110 46H0zM1120 156l-118 52h118z"/>
+    <g transform="translate(297 48)">
+      <path fill="url(#fire)" d="M0 3l55 25 55-25-18 25-37 18-37-18zm24 38 31 14 31-14-31 34z"/>
+      <g transform="translate(138 1) skewX(-11)" fill="#f3f8fa" fill-rule="evenodd">
+        <path d="M49 0H10L0 10v23l9 9h22v13H0v15h38l10-10V36l-9-9H17V15h32z"/>
+        <path d="M56 0h17v27L90 0h19L86 34l11 18 11 18H87L73 44v26H56z"/>
+        <path d="M109 0h19l9 26 10-26h19l-21 43v27h-17V43z"/>
+        <path d="M218 0h-39l-10 10v50l10 10h39V28h-25v14h9v13h-16V15h32z"/>
+        <path d="M226 0h17v55h26v15h-43zM276 0h17v70h-17z"/>
+        <path d="M302 0h37l13 13v44l-13 13h-37zm17 15v40h12l4-4V19l-4-4z"/>
+        <path d="M360 0h45v15h-28v12h24v15h-24v13h28v15h-45z"/>
+      </g>
+    </g>
+    <path stroke="#86a4b7" d="M355 159h75m260 0h75"/>
+    <text x="563" y="165" text-anchor="middle" fill="#b8d3df" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="16" letter-spacing="6">KESTREL PASS</text>
+  </g>
+</svg>

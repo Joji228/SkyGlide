@@ -1,37 +1,46 @@
-# SkyGlide
-
-[![Play now](docs/play.svg)](https://joji228.github.io/SkyGlide/)
-
-Start with a parachute on Kestrel Pass. Earn your first wingsuit, then race down the west bowl or thread the east notch for a bigger payout.
-
-<p>
-  <img src="docs/screenshots/summit.jpg" alt="Phone controls on the summit launch deck" width="20%">
-  <img src="docs/screenshots/west-bowl.jpg" alt="Banking into the west bowl on desktop" width="77%">
+<p align="center">
+  <a href="https://joji228.github.io/SkyGlide/"><img src="docs/skyglide.svg" alt="SkyGlide — Kestrel Pass" width="100%"></a>
 </p>
+
+SkyGlide is a **GPT 6.3 Astra benchmark project**. The test is to build a playable wingsuit game from scratch in the browser, from the pilot’s stitched wing panels and wind physics to the mountain you fly down.
+
+<p align="center">
+  <a href="https://joji228.github.io/SkyGlide/"><img src="docs/play.svg" alt="Play SkyGlide now" width="194"></a>
+  &nbsp;
+  <a href="https://github.com/Joji228/SkyGlide/archive/refs/heads/main.zip"><img src="docs/download.svg" alt="Download ZIP for offline play" width="194"></a>
+</p>
+
+[![Apex banking over the west bowl toward Split Crag](docs/screenshots/west-bowl.jpg)](https://joji228.github.io/SkyGlide/)
+
+## Your first flight
+
+Start with a parachute on the **2,840 m summit**. Sprint off the deck, deploy when prompted and brake over the grassy ledge. Your first full deployment pays the $40 you need for the Hand-me-down wingsuit.
+
+Take the wide **west bowl** to learn the turns. Try the tighter **east notch** for extra cash, then line up between the spires at **Split Crag**. Skim the slopes or beat 56 seconds to the meadow. Land cleanly to keep the bonuses.
+
+<p align="center">
+  <img src="docs/screenshots/split-crag.jpg" width="49%" alt="Flying between the spires of Split Crag at 243 km/h">
+  <img src="docs/screenshots/shop.jpg" width="49%" alt="The gear shop showing the Kestrel suit and its dive upgrade">
+</p>
+
+**Four wingsuits · 15 upgrade levels · Five challenges**<br>
+Compare glide distances in the shop, tune your kit and pin a challenge to the flight display. Gear, earnings and personal records stay in your browser.
 
 ## Controls
 
-Open **Play now** in a WebGL 2 browser. On Android, use Chrome and rotate to landscape for a wider view. Touch controls also work in portrait.
-
-| Action | Phone or tablet | Keyboard and mouse |
+| Action | Keyboard and mouse | [Phone or tablet](docs/screenshots/summit.jpg) |
 | --- | --- | --- |
-| Walk, run, look | Joystick, hold Run, swipe the view | WASD, Shift, drag |
-| Run off the deck | Hold Run | Hold Shift + W |
-| Steer, dive, slow down | Stick sideways, up, down | A/D, W, S |
-| Open parachute | Tap Deploy | Space |
-| Brake for landing | Hold Brake | Hold S |
-| Shop, retry, settings | Shop or pause menu | G, R, Esc |
+| Walk and look | WASD and drag | Joystick and swipe |
+| Launch automatically | Hold Shift + W | Hold Run |
+| Bank, dive, flare | A/D, W, S | Stick sideways, up, down |
+| Deploy parachute | Space | Tap Deploy |
+| Brake for landing | Hold S | Hold Brake |
+| Shop, retry, pause | G, R, Esc | Shop or pause menu |
 
-Sprint to the edge to launch automatically. Walking stops at the edge. Your first full parachute deployment pays $40 for the Hand-me-down.
+Use a WebGL 2 browser. Phones start on Low graphics and support portrait and landscape. Pause to change quality, swap the joystick side, enable auto deploy or disable blood effects.
 
-Line up between the spires at **Split Crag**, beat 56 seconds to the meadow or push for the far bank. Land cleanly to keep the bonuses.
-
-Open the shop to pin a challenge or upgrade glide, sprint, dive, parachute opening and brakes. Each challenge pays once. Gear and records save in your browser.
-
-Phones start on Low graphics. Use the pause menu to change quality, swap the joystick side, enable auto deploy or turn off blood effects.
-
-For offline desktop play, [download the ZIP](https://github.com/Joji228/SkyGlide/archive/refs/heads/main.zip), extract it and open `dist/index.html`.
+**Offline on desktop** · Extract the ZIP and open `dist/index.html`.
 
 ## Development
 
-Built with TypeScript, Three.js and Vite. With Node.js 22.18+ installed, run `npm ci` followed by `npm run dev`. Use `npm test` to run the simulation tests and `npm run build` to rebuild the standalone game.
+Built with TypeScript, Three.js and Vite. With Node.js 22.18+ installed, run `npm ci` and `npm run dev`. Use `npm test` for the simulation suite and `npm run build` to rebuild the standalone game.
