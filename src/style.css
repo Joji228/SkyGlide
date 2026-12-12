@@ -35,7 +35,7 @@ button:focus-visible{outline:2px solid white;outline-offset:3px}
 #name{font:600 clamp(28px,2.4vw,47px)/1.08 var(--heading);letter-spacing:.4px}
 #alt{font-size:13px;font-weight:700;letter-spacing:1.55px;opacity:.89}
 #hint{bottom:var(--pad);left:50%;transform:translateX(-50%);gap:21px;white-space:nowrap;padding:11px 17px;font-size:14px}
-#hint:empty,#cue:empty,#stats:empty{display:none}
+#hint:empty,#stats:empty{display:none}
 #hint b{display:inline-flex;align-items:center;gap:7px;font-weight:500}
 kbd{font:700 12px Barlow;display:inline-grid;place-items:center;min-width:22px;height:23px;border:1px solid #ffffff96;box-shadow:0 1px 0 #fff6;padding:0 6px;border-radius:4px;background:#ffffff16}
 #hint.launch{background:#f45718e8;border-color:#ffb08a}
@@ -49,7 +49,8 @@ kbd{font:700 12px Barlow;display:inline-grid;place-items:center;min-width:22px;h
 #dial #speed{font-size:53px;margin-top:10px}
 #dial span{letter-spacing:2px;margin-top:2px}
 #dial small{margin-top:11px}
-#cue{position:absolute;top:17%;left:50%;transform:translateX(-50%);padding:9px 16px;background:#101921bc;border-left:3px solid var(--accent);font-weight:700;border-radius:4px}
+#cue{position:absolute;top:17%;left:50%;transform:translateX(-50%);padding:9px 16px;background:#101921e6;border-left:3px solid var(--accent);font-weight:700;border-radius:4px;white-space:nowrap;will-change:opacity;text-shadow:none}
+#cue:empty{opacity:0}
 #cue.landing{top:auto;bottom:calc(var(--pad) + 60px);white-space:nowrap}
 #shade,#load{display:grid;place-items:center;background:#08121b87;backdrop-filter:blur(7px);overflow:auto}
 #panel{width:min(490px,94vw);padding:32px;background:#111b23f5;border:1px solid #ffffff24;border-radius:16px;box-shadow:0 24px 80px #040a114d}
@@ -73,7 +74,7 @@ label{gap:6px}input{accent-color:var(--accent)}
 @media(max-width:540px){#fps{display:none}.brand{font-size:22px}.brand svg{width:31px}#hint{font-size:12px;gap:10px;padding:9px}#stats{gap:10px}#stats strong{font-size:27px}.segments button{padding:6px}#panel{padding:14px}.setting{font-size:13px}}
 #airflow{display:flex;align-items:center;gap:6px;margin-top:5px;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
 #airflow svg{width:17px;color:#81edec;filter:drop-shadow(0 1px 3px #14242b);margin-right:2px}
-#cue.urgent{background:#c7410bee;border-color:#ffc27b;color:white;box-shadow:0 6px 26px #14172042}
+#cue.urgent{background:#c7410bee;border-color:#ffc27b;color:white}
 #settings{margin-bottom:20px;min-height:228px}
 #categories{display:flex;gap:20px;margin-bottom:8px;border-bottom:1px solid #ffffff25}
 #categories button{color:#a5b7c5;padding:0 1px 10px;font-weight:700;border-bottom:3px solid transparent}

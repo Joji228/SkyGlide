@@ -534,9 +534,15 @@ async function start(){
   // dashed SVG stroke can otherwise stall compositing on the jump frame.
   el('stats').hidden=false
   el('arc').setAttribute('stroke-dashoffset','280')
+  // Paint an urgent cue behind the loader. On some GPUs the first alert
+  // otherwise stalls compositing precisely when clearance is low.
+  el('cue').classList.add('urgent')
+  el('cue').textContent='Space · Deploy parachute'
   await document.fonts.ready
   await new Promise(requestAnimationFrame)
   await new Promise(requestAnimationFrame)
+  el('cue').textContent=''
+  el('cue').classList.remove('urgent')
   el('stats').hidden=true
   el('load').hidden=true
   await new Promise(requestAnimationFrame)
