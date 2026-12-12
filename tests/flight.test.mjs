@@ -304,7 +304,8 @@ test('manual deployment stays in the hands of the player when assist is off',()=
 })
 test('an unsteered flight hits rock and an unbraked landing fails',()=>{
   const p=run(0)
-  assert.ok(['Terrain impact','Wing contact'].includes(p.reason));assert.ok(p.range>810&&p.range<900)
+  assert.ok(['Terrain impact','Wing contact'].includes(p.reason));assert.ok(p.range>=810&&p.range<900)
+  assert.ok(p.clear<6)
   assert.equal(run(.24,false).reason,'Hard landing')
 })
 test('flight outcomes agree for 30, 60, 120 and 180 Hz display frames',()=>{
@@ -348,9 +349,9 @@ test('the first jump can land on the upper shelf with assist or a manual pull',(
   }
 })
 test('a range of reaction times to the manual cue reaches the first landing',()=>{
-  for(const push of [0,1.85,4.65])for(const pitch of [-1,0,1]){
+  for(const push of [0,1.85,4.65,6.35,7.85])for(const pitch of [-1,0,1]){
     for(const delay of [0,.25,.5,.75,1]){
-      const p=Object.assign(new Pilot(),{suit:-1,push,z:-.42})
+      const p=Object.assign(new Pilot(),{suit:-1,push,z:-.42,slider:push>7?3:0})
       p.action()
       let cue=Infinity
       for(let n=0;n<3000&&!p.reason;n++){
@@ -359,8 +360,33 @@ test('a range of reaction times to the manual cue reaches the first landing',()=
         p.tick(0,p.mode==='fly'?pitch:p.clear<=22?-1:0,step,false)
       }
       assert.equal(p.reason,'Landed',JSON.stringify({push,pitch,delay,z:p.z}))
+      assert.ok(p.z<275)
     }
   }
+})
+test('a one-second delay after the diving canopy warning leaves time to flare',()=>{
+  for(const bank of [-.4,.24])for(let suit=0;suit<4;suit++){
+    const p=Object.assign(new Pilot(),{suit,push:6.3,z:-.5})
+    p.action()
+    let cue=Infinity
+    for(let i=0;i<15000&&!p.reason;i++){
+      if(p.brakeNow)cue=Math.min(cue,p.elapsed)
+      if(p.elapsed>=cue)assert.ok(p.brakeNow)
+      p.tick(route(i*step,bank),p.mode==='chute'?(p.elapsed>=cue+1?-1:1):0)
+    }
+    assert.ok(Number.isFinite(cue))
+    assert.equal(p.reason,'Landed')
+  }
+})
+test('crag guidance anticipates lateral drift without steering for the player',()=>{
+  const p=Object.assign(new Pilot(),{z:1400,heading:.15})
+  assert.match(p.cragHint(),/left/)
+  p.heading=-.15
+  assert.match(p.cragHint(),/right/)
+  p.x=120
+  assert.match(p.cragHint(),/between/)
+  p.roll=.6
+  assert.equal(p.cragHint(),'')
 })
 test('freefall responds to body position and missing the pull results in impact',()=>{
   const fall=(bank,pitch)=>{

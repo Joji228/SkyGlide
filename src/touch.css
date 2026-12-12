@@ -148,6 +148,10 @@ body{overscroll-behavior:none}
   .touch #modelName{font-size:20px}
 }
 @media(max-height:355px) and (orientation:landscape){
+  .touch #panel:has(#result:not([hidden])){padding:9px 14px}
+  .touch #panel #result{font-size:13px;line-height:1.2}
+  .touch .flightTip{margin-top:3px}
+  .touch #panel .payout{font-size:16px;margin-top:4px;padding-top:4px}
   .touch #dial{width:67px}
   .touch #place #alt{display:none}
   .touch #stats{gap:6px}

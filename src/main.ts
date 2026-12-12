@@ -15,6 +15,10 @@ import {createShop} from './shop'
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
 const prefs={quality:touchDevice?0:1,swap:false,stickGain:1,mouse:false,muted:false,gain:1,invert:false,steady:false,assist:false,blood:true,hints:true,master:.85,windLevel:.8,effectsLevel:.9,best:0,record:0}
+// Save two splits per suit. Switching gear should not make a personal
+// target unreachable. The original all-time record remains intact.
+const times=Array<number>(suits.length*2).fill(0)
+const routeIndex=(pilot:Pilot)=>pilot.suit*2+Number(pilot.line==='East notch')
 const levels=['master','windLevel','effectsLevel'] as const
 const qualityNames=['LOW','MEDIUM','HIGH']
 try{
@@ -23,13 +27,17 @@ try{
   if(Number.isFinite(saved.stickGain))prefs.stickGain=clamp(saved.stickGain,.6,1.5)
   if(Number.isFinite(saved.gain))prefs.gain=clamp(saved.gain,.3,2.1)
   if(Number.isFinite(saved.record)&&saved.record>0&&saved.record<300)prefs.record=saved.record
+  if(Array.isArray(saved.times))times.forEach((_,i)=>{
+    const time=saved.times[i]
+    if(Number.isFinite(time)&&time>0&&time<300)times[i]=time
+  })
   if(Number.isSafeInteger(saved.best)&&saved.best>=0)prefs.best=saved.best
   for(const name of levels)if(Number.isFinite(saved[name]))prefs[name]=clamp(saved[name])
   for(const name of ['mouse','muted','invert','steady','assist','blood','hints','swap'] as const){
     if(typeof saved[name]==='boolean')prefs[name]=saved[name]
   }
 }catch{}
-const save=()=>{try{localStorage.setItem('skyglide-1',JSON.stringify(prefs))}catch{}}
+const save=()=>{try{localStorage.setItem('skyglide-1',JSON.stringify({...prefs,times}))}catch{}}
 let rawCareer=null
 try{rawCareer=localStorage.getItem(saveKey)}catch{}
 const career=readCareer(rawCareer)
@@ -206,6 +214,9 @@ function finish(){
   const course=coursePay(p.split,p.progress,p.lowPay,landed)
   const record=landed&&!testFlight&&p.split>0&&(!prefs.record||p.split<prefs.record)
   if(record)prefs.record=p.split
+  const previous=times[routeIndex(p)]
+  const improved=landed&&!testFlight&&p.split>0&&(!previous||p.split<previous)
+  if(improved)times[routeIndex(p)]=p.split
   const earned=landed&&!testFlight&&p.suit>=0?collect(career,p):[]
   const earnings=pay.total+course.total+earned.reduce((sum,c)=>sum+c.prize,0)
   if(fatal(p)){
@@ -238,8 +249,13 @@ function finish(){
     p.opening>0?'Deploy earlier to give the parachute time to open.':
     p.range<1160?'Bank left into the bowl or slip through the notch on the right.':
     p.z>1900&&p.z<2510?'Line up with the gap between the two spires after the first ridge.':'Keep height for the pines. Deploy over open ground.'
-  const time=p.split?'<br>Meadow · '+p.split.toFixed(2)+' s'+(record?' · New best':prefs.record?' · Best '+prefs.record.toFixed(2)+' s':''):''
-  el('result').innerHTML='<strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.elapsed.toFixed(1)+' s</strong><br>Peak airspeed · '+Math.round(p.maxSpeed*3.6)+' km/h'+time+'<br><br>'+tip
+  const delta=previous?Math.abs(p.split-previous).toFixed(2):''
+  const comparison=testFlight?'Practice':!landed?'Land to save time':
+    !previous?'First time with this suit':delta==='0.00'?'Matched best':
+    improved?delta+' s faster':delta+' s behind best'
+  const time=p.split?'<br>Meadow · '+p.split.toFixed(2)+' s · '+comparison+
+    (record?' · Overall best':'')+'<br>'+gear(p.suit).name+' · '+p.line:''
+  el('result').innerHTML='<strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.elapsed.toFixed(1)+' s</strong><br>Peak airspeed · '+Math.round(p.maxSpeed*3.6)+' km/h'+time+'<div class="flightTip">'+tip+'</div>'
   if(!testFlight){
     const breakdown=['Distance '+money(pay.distance)]
     if(pay.starter)breakdown.push('First deployment '+money(pay.starter))
@@ -414,11 +430,12 @@ function courseHud(){
   const gap=target?Math.ceil(target.z-p.progress):0
   const time=p.split||p.elapsed
   const goal=p.split?'Meadow '+time.toFixed(2)+' s':deployed?'Deployed':time.toFixed(1)+' s'
-  el('target').textContent=deployed?'Land to bank bonuses':
+  el('target').textContent=deployed?(testFlight?'Practice':'Land to bank bonuses'):
     target?target.name+' · '+gap.toLocaleString()+' m':'Far bank reached'
-  el('timer').textContent=goal+(prefs.record&&!p.split&&!deployed?' / '+prefs.record.toFixed(1):'')
+  const best=p.line&&!testFlight?times[routeIndex(p)]:0
+  el('timer').textContent=goal+(best&&!p.split&&!deployed?' · Best '+best.toFixed(1):'')
   const near=el('near')
-  near.hidden=p.lowPay<1
+  near.hidden=testFlight||p.lowPay<1
   near.classList.toggle('scoring',p.skim>.015)
   near.textContent='Proximity +'+money(Math.floor(p.lowPay))
   const pinned=el('pinned'),challenge=challenges[career.pin]
@@ -464,7 +481,7 @@ function hud(){
         chute?'Steer with the stick':bare?'↑ Dive · ↓ Spread':'← → Bank · ↓ Flare'
     }else hint.innerHTML=walk?(autoWalk?'Taking off':p.edge?key('Shift + W','Run off the edge'):key('Shift + W','Run to launch')+key('W A S D','Walk')+key('Drag','Look')):
       chute?key('W','Dive')+key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S',bare?'Spread':'Flare')+key('A / D',bare?'Turn':'Bank')+(p.canDeploy?key('SPACE','Chute'):'')
-    el('phase').textContent=walk?'Summit · 01':chute?'Parachute':bare?'Freefall':gear(p.suit).name
+    el('phase').textContent=walk?'Summit · 01':chute?'Parachute':bare?'Freefall':testFlight?'Kestrel · Practice':gear(p.suit).name
     el('stats').hidden=walk
   }
   if(!changed&&elapsed<.075)return
@@ -485,16 +502,16 @@ function hud(){
   const deploy=touch.active?'Tap Deploy':'Space · Deploy parachute'
   const brake=touch.active?'Hold Brake':'Hold S to brake'
   const cue=walk?'':chute?(
-    p.clear<22+10*Math.max(0,p.trim)?brake:
+    p.brakeNow?brake:
     p.opening<.2?'Pilot chute':p.opening<.43?'Lines extending':p.opening<1?'Canopy inflating':''):
     bare?(p.y<freefallCue?(prefs.assist?'Auto deploy · '+altitude(freefallHeight)+' m ASL':deploy):
-      p.y<freefallCue+90?'Get ready to deploy':p.clock>2?'Aim for the upper ledge':''):
+      p.y<freefallCue+90?'Get ready to deploy':p.clock>1.3?(prefs.assist?'Aim for the upper ledge':'Wait for the orange deploy cue'):''):
     p.clock>4&&p.clear<48?'Low clearance':
     p.terrainAhead()?'Terrain ahead':
     p.y<=p.pullCue?(prefs.assist&&p.overMeadow?autoCue:deploy):
     p.y<p.pullCue+65?'Get ready to deploy':
-    p.clock>6&&p.clock<12?'Bowl on the left · Notch on the right':
-    p.z>1290&&p.z<1590?'Split Crag · Aim between the spires':''
+    !prefs.hints?'':
+    p.clock>6&&p.clock<12?'Bowl on the left · Notch on the right':p.cragHint()
   el('cue').classList.toggle('urgent',cue===deploy||cue==='Low clearance'||cue===brake)
   if(el('cue').textContent!==cue)el('cue').textContent=cue
 }

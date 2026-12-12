@@ -15,6 +15,7 @@ export class Pilot {
   suit=2;tuning=0
   boots=0;diveKit=0;slider=0;brakes=0
   throughGap=false
+  brakeNow=false
   x=0;z=startZ;y=1650;yaw=0;heading=0
   elapsed=0;split=0;lowPay=0;skim=0;progress=0
   stride=0;motion=0;clock=0;speed=0;sink=0;roll=0;lift=0;range=0;clear=0;opening=0
@@ -31,11 +32,23 @@ export class Pilot {
   // Give steep dives more warning. At normal glide speed this leaves
   // about half a second between the manual cue and the assisted pull.
   get pullCue(){return Math.max(autoHeight+10,this.sink*3.5)}
+  // A diving canopy covers ~25 m in one second. Reserve space to flare
+  // after the reaction interval, even when the brake is not immediate.
+  get brakeHeight(){return 22+18*Math.max(0,this.trim)}
   get overMeadow(){return this.z>2760}
   get sprintSpeed(){return sprintSpeed(this.boots)}
   get stepLength(){return mix(.78,1.32,this.run)+.35*smooth(4,7.85,this.push)}
   get stance(){return mix(.51,.305,this.run)-.052*smooth(4,7.85,this.push)}
   get spring(){return this.run*smooth(-2.6,-1.15,this.z)*(1-smooth(-1.15,-.52,this.z))}
+  // Coach the approach, never override the player's steering. Project the
+  // current ground track only while level enough to hold that course.
+  cragHint(){
+    if(this.z<1210||this.z>1840||Math.cos(this.heading)<.75||Math.abs(this.roll)>.32)return ''
+    const crossing=this.x+(2220-this.z)*Math.tan(this.heading)
+    if(crossing< -60)return 'Split Crag · Ease right'
+    if(crossing>74)return 'Split Crag · Ease left'
+    return this.z<1560?'Split Crag · Aim between the spires':''
+  }
   // Advisory only. Project the current glide over the terrain at HUD frequency.
   terrainAhead(){
     if(this.mode!=='fly'||this.clock<4)return false
@@ -136,6 +149,12 @@ export class Pilot {
     this.y-=this.sink*dt
     const bed=ground(this.x,this.z)
     this.clear=this.y-Math.max(lakeLevel,bed)
+    if(chute){
+      // Avoid flashing the prompt off as the pilot releases the dive.
+      // Clear it if the pilot flies over the edge of a shelf.
+      if(this.clear>43)this.brakeNow=false
+      else if(this.clear<this.brakeHeight)this.brakeNow=true
+    }
     if(!chute)this.range=Math.floor(Math.hypot(this.x-this.launchX,this.z))
     if(!chute&&this.suit>=0){
       // Only new ground down the valley earns money. Circling a slope or

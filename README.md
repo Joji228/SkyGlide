@@ -24,7 +24,7 @@ Take the wide **west bowl** to learn the turns. Try the tighter **east notch** f
 </p>
 
 **Four wingsuits · 15 upgrade levels · Five challenges**<br>
-Compare glide distances in the shop, tune your kit and pin a challenge to the flight display. Gear, earnings and personal records stay in your browser.
+Compare glide distances in the shop, tune your kit and pin a challenge to the flight display. Each suit has a separate meadow time to beat on each route. Gear, earnings and records stay in your browser.
 
 ## Controls
 
@@ -44,3 +44,5 @@ Use a WebGL 2 browser. Phones start on Low graphics and support portrait and lan
 ## Development
 
 Built with TypeScript, Three.js and Vite. With Node.js 22.18+ installed, run `npm ci` and `npm run dev`. Use `npm test` for the simulation suite and `npm run build` to rebuild the standalone game.
+
+[Read the performance and gameplay audit](docs/playtest.md) for measured frame times, flight balance and repeatable tests.

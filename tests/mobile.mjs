@@ -42,8 +42,8 @@ try{
     }),ids)
     assert.deepEqual(missed,[],'Unreachable controls at '+JSON.stringify(page.viewportSize())+': '+missed)
   }
-  if(mode==='route'){
-    await page.addInitScript(()=>localStorage.setItem('skyglide-career-1',JSON.stringify({highest:0,equipped:0,credits:0,tuning:0})))
+  if(mode==='route'||mode==='crag'){
+    await page.addInitScript(()=>localStorage.setItem('skyglide-career-1',JSON.stringify({highest:0,equipped:0,credits:0,tuning:0,pin:0})))
   }
   if(mode==='online'){
     const response=await page.goto('https://joji228.github.io/SkyGlide/')
@@ -96,6 +96,18 @@ try{
     console.log('West bowl, touch only',result)
     assert.equal(result[0],'Landed')
     assert.ok(result[1]>3000&&result[2]>450)
+  }else if(mode==='crag'){
+    for(const [w,h] of [[320,568],[390,844],[568,320],[844,390]]){
+      await resize(w,h)
+      await page.evaluate(()=>study.run(-.4,49))
+      await visibleButtons(controls.concat('padAction'))
+      await shot('crag-'+w)
+      await page.evaluate(()=>study.run(-.4,115))
+      await shot('result-'+w)
+      await visibleButtons(['menuShop','retry','restart'])
+      await page.reload()
+      await wait(()=>!!window.study,16000)
+    }
   }else if(mode==='views'){
     for(const [w,h] of [[390,844],[844,390],[740,360],[568,320],[320,568],[375,667],[768,1024]]){
       await resize(w,h)

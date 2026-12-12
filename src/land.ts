@@ -62,10 +62,10 @@ export function elevation(x:number,z:number){
   y+=wall*(420+rough*86+noise(x*.0014,z*.0017)*175+210*ridges(x/850,z/920))
   const back=smooth(24,56,Math.max(ax,-z*.9))*(1-smooth(0,200,z))
   y+=back*(47+rough*46)
-  // Extend the small shelf under the launch to allow for reaction time
-  // between the first deployment cue and the player's pull.
-  if(z>80&&z<310&&ax<98){
-    const shelf=smooth(80,105,z)*(1-smooth(223,310,z))*(1-smooth(31,98,ax))
+  // Leave room for a diving exit, an immediate pull and the longer
+  // forward travel of the faster-opening canopy.
+  if(z>80&&z<362&&ax<98){
+    const shelf=smooth(80,105,z)*(1-smooth(275,362,z))*(1-smooth(31,98,ax))
     y=mix(y,1219-.025*(z-110)+noise(x/30,z/24)*1.8,shelf)
   }
   const radius=Math.max(ax,z-4750,-z)
@@ -130,7 +130,7 @@ for(let i=0;i<66100;i++){
   if(y>1420 || z<50 || (z>2770&&Math.abs(x)<265) || noise(x/90,z/110)+roll()*.81<.15)continue
   if(Math.abs(ground(x+4,z)-y)>4||Math.abs(ground(x,z+4)-y)>4)continue
   const h=(8+roll()*15)*(1-.44*smooth(1100,1420,y)),t={x,z,y,h}
-  if(z>80&&z<236&&Math.abs(x)<34)continue
+  if(z>80&&z<290&&Math.abs(x)<36)continue
   trees.push(t)
   const id=key(x,z)
   if(!cells.has(id))cells.set(id,[])

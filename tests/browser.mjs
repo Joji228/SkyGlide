@@ -447,6 +447,15 @@ if(arg==='audit'){
   assert.equal(await page.locator('#cue').textContent(),'')
   assert.equal(await page.locator('#hint').textContent(),'')
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('skyglide-1')).best===study.pilot.range),true)
+  const firstTime=await page.evaluate(()=>study.pilot.split)
+  await page.evaluate(()=>study.run(-.4,126))
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage['skyglide-1']).times.slice(0,2)),
+    [await page.evaluate(()=>study.pilot.split),firstTime])
+  await page.reload()
+  await page.waitForFunction(()=>window.study)
+  await page.evaluate(()=>study.run(.24,126))
+  assert.match(await page.locator('#result').innerText(),/Matched best/)
+  await view('route-result')
   console.log('PASS saved preferences, paused redraw, HUD layout, mouse release, landing record')
 }
 if(arg==='smoke'){
