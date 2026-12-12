@@ -393,7 +393,7 @@ if(arg==='controls'){
   await view('all-parts')
   await page.reload()
   await page.waitForFunction(()=>window.study)
-  assert.equal(await page.locator('#wallet').textContent(),'$1,330')
+  assert.equal(await page.locator('#wallet').textContent(),'$5,070')
   assert.ok(await page.evaluate(()=>['tuning','boots','diveKit','slider','brakes','pitchKit'].every(k=>study.pilot[k]===5)))
   console.log('PASS steering reset, invalid code, two awards, all 30 upgrades and persistence')
 }

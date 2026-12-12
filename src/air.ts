@@ -117,9 +117,9 @@ export function canopy(p:Pilot,turn:number,pitch:number,dt:number){
 // The suits have similar behavior on exit. At speed, pressure leaks and
 // the inflated wing's profile and induced drag determine usable range.
 const profiles=[
-  {loss:143,drag:.0715,roll:.85,trim:.88,streamline:.14,profile:.018,induced:0},
-  {loss:132,drag:.0704,roll:1.42,trim:1.22,streamline:.22,profile:.002,induced:0},
-  {loss:125,drag:.069,roll:1.12,trim:1.1,streamline:.29,profile:-.006,induced:.025},
+  {loss:143,drag:.0715,roll:.85,trim:.88,streamline:.14,profile:.013,induced:.016},
+  {loss:132,drag:.0704,roll:1.42,trim:1.22,streamline:.22,profile:-.005,induced:.029},
+  {loss:125,drag:.069,roll:1.12,trim:1.1,streamline:.29,profile:-.012,induced:.057},
   {loss:111,drag:.065,roll:.96,trim:1.16,streamline:.38,profile:-.028,induced:.113}
 ]
 export function fly(p:Pilot,turn:number,pitch:number,dt:number){

@@ -203,7 +203,7 @@ export class Pilot {
       // waiting under the parachute cannot accumulate extra distance.
       const advance=Math.max(0,this.z-this.progress)
       if(this.progress<archZ&&this.z>=archZ&&archContact(this.x,this.y,this.z)===2)this.underArch=true
-      if(this.progress<2220&&this.z>=2220&&Math.abs(this.x)<78&&this.clear<100)this.throughGap=true
+      if(this.progress<2220&&this.z>=2220&&Math.abs(this.x)<78&&this.clear<120)this.throughGap=true
       this.progress=Math.max(this.progress,this.z)
       this.skim=this.z>300&&advance>0?smooth(39,54,this.airspeed)*this.proximity():0
       this.lowPay+=advance*this.skim*.56

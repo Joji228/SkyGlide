@@ -1,39 +1,33 @@
-# SkyGlide playtest · Mount Olympus and Kestrel Pass
+# SkyGlide playtest · Flight and gear balance
 
-**12 December 2026** · [Mount Olympus](https://joji228.github.io/SkyGlide/) · [Kestrel Pass](https://joji228.github.io/SkyGlide/?map=kestrel) · [Controls](../README.md#controls)
+**12 December 2026** · [Mount Olympus](https://joji228.github.io/SkyGlide/) · [Kestrel Pass](https://joji228.github.io/SkyGlide/?map=kestrel) · [Cima Rossa](https://joji228.github.io/SkyGlide/?map=dolomites) · [Controls](../README.md#controls)
 
 ## Flight length
 
 The target is at least 90 seconds in a wingsuit before opening the parachute. The reference flights start with a sprint and take the left route around the first rock. The simulation runs at 1.53× during the main glide, previously 1.18×. It slows below 300 m altitude and returns to real time as the parachute opens. Times exclude the run-up and parachute descent.
 
-| Stock suit | Olympus distance | Olympus glide | Kestrel distance | Kestrel glide |
-| --- | ---: | ---: | ---: | ---: |
-| Hand-me-down | 7.1 km | 99 s | 7.5 km | 104 s |
-| Ridge | 8.0 km | 101 s | 8.4 km | 105 s |
-| Kestrel | 8.9 km | 103 s | 9.2 km | 106 s |
-| Apex | 12.7 km | 118 s | 12.5 km | 116 s |
+| Stock suit | Olympus | Kestrel Pass | Cima Rossa |
+| --- | ---: | ---: | ---: |
+| Hand-me-down | 7.43 km · 102 s | 7.79 km · 107 s | 7.91 km · 108 s |
+| Ridge | 8.76 km · 107 s | 9.05 km · 110 s | 9.16 km · 111 s |
+| Kestrel | 9.71 km · 108 s | 9.82 km · 109 s | 10.18 km · 113 s |
+| Apex | 12.66 km · 118 s | 12.47 km · 116 s | 12.83 km · 119 s |
 
-Both mountains now have ten valley turns after the first pair of rocks. Kestrel’s first five are 920–1,070 m apart. Reach 2,900 m in under 43 seconds for the speed bonus or under 35 seconds for the “Against time” challenge. The 12,400 m goal rewards a long glide across the lake or toward the coast.
+All three mountains have ten valley turns after the first pair of rocks. Kestrel’s first five are 920–1,070 m apart. Reach 2,900 m in under 43 seconds for the speed bonus or under 35 seconds for the “Against time” challenge. The 12,400 m goal rewards a long glide across the lake or toward the coast.
 
 ## Controls and progression
 
-In 32 tests the pilot stopped steering at 2,340 m. All 32 hit the first ridge ahead. These tests cover both mountains, both approaches and all four suits with stock and fully upgraded gear. Another 68 tests released the controls partway through later turns on the left route. Each pilot hit terrain or trees within 35 seconds. With steering, every tested equipment tier has a route to a clean landing.
+The left route timing test varies two opening key holds independently by ±100 ms in 50 ms steps. The pilot then reads turn hints every 350 ms. Each column covers the same 400 attempts per mountain across four suits, with every upgrade set to level 0, 1, 2 or 5. The figures measure sensitivity to these inputs. They cannot predict human success or retention.
 
-On Olympus the opening parachute lesson took about 19 seconds and paid $88. A scripted career alternated routes, bought suits first and reached Apex after four clean landings in 5 min 57 s of airtime. By flight 14 the pilot had earned $22,408 against a total gear cost of $21,230. The simulation excludes menu time, failed attempts, practice and cheat codes.
+| Clean landings | Before | After |
+| --- | ---: | ---: |
+| Mount Olympus | 293 | 387 |
+| Kestrel Pass | 276 | 374 |
+| Cima Rossa | 276 | 400 |
 
-| Olympus test | Landings |
-| --- | ---: |
-| First freefall, varying body position, launch, gear and reaction time | 900 / 900 |
-| Canopy dive until the brake cue, between zero and one second of delay | 40 / 40 |
-| Starter suit, Muses bowl, two opening key holds | 20 / 25 |
-| Starter suit, Skala notch, two opening key holds | 2 / 25 |
-| Skala notch with one steering correction when prompted | 19 / 25 |
+On Cima Rossa with no upgrades, Ridge improved from 18 to 25 landings out of 25, and Kestrel from 14 to 25. Steering is still required. Tests also check the narrower right route, every upgrade level, and the consequences of releasing the controls before each ridge.
 
-The key tests vary each opening hold independently by up to 100 ms of simulation time. After the spires the test pilot reads the bend hints every 350 ms and steers with full key presses. The correction test reads the hint at 1,280 m and allows a half-second steering input. The right notch demands active steering. These scripted results measure sensitivity. Human retention remains unmeasured.
-
-A separate test applied full left or right steering 310 ms after each turn hint appeared and released the key with the same delay. All 32 combinations of mountain, suit, gear and approach landed. The pilot used a scripted opening and started following hints at 2,350 m.
-
-Chrome tests checked the two-way map switch, separate flight records, shared gear and credits, and that each receipt adds up to the change in the wallet. In full flights with simulated phone touches, the starter suit landed after 7.01 km on Olympus and 7.35 km on Kestrel. Physical phones and tablets may perform differently.
+Crashing pays $100 per km. Landing pays $150 per km plus bonuses. Three impacts at 819 m earn $243, enough for Ridge and Seam tape after buying the starter suit. All 30 upgrades together cost $14,930, down from $18,670. The four suits cost $2,560 in total. Practice pays nothing.
 
 ## Graphics
 
@@ -59,6 +53,7 @@ After `npm ci`, run `npm test` and `npm run build`. The browser checks require C
 | Command | Coverage |
 | --- | --- |
 | `node --experimental-strip-types tests/balance.mjs` | Olympus timing sweep, controls and career |
+| `node --experimental-strip-types tests/balance.mjs dolomites audit` | Cima Rossa controls and gear sweep. Substitute `olympus` or `kestrel` for the other mountains. |
 | `node --experimental-strip-types tests/balance.mjs kestrel` | Kestrel Pass timing sweep, controls and career |
 | `node tests/browser.mjs maps` | Both mountains, records, gear and itemized earnings |
 | `node tests/browser.mjs bench-pace` | Olympus rendering across three presets |

@@ -351,7 +351,7 @@ function finish(){
   const landed=p.reason==='Landed'
   const first=p.suit<0&&career.highest<0&&career.credits<suits[0].price
   const deployed=p.opening===1
-  const pay=reward(p.suit<0&&!deployed?0:p.range,landed,p.line,first&&deployed)
+  const pay=reward(p.range,landed,p.line,first&&deployed)
   const course=coursePay(p.split,p.progress,p.lowPay,landed)
   const record=landed&&!testFlight&&p.split>0&&(!prefs.record||p.split<prefs.record)
   if(record)prefs.record=p.split

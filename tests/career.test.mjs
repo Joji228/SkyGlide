@@ -28,22 +28,22 @@ test('one deployment funds the patched suit and older players retain their kit',
 })
 test('practice aside, distance pays even on impact, with clean landing bonuses',()=>{
   assert.equal(reward(0,false,'').total,0)
-  assert.equal(reward(819,false,'').total,40)
-  assert.equal(reward(3200,false,rightLine).total,160)
-  assert.equal(reward(3200,true,'West bowl').total,470)
-  assert.equal(reward(3200,true,rightLine).total,570)
+  assert.equal(reward(819,false,'').total,81)
+  assert.equal(reward(3200,false,rightLine).total,320)
+  assert.equal(reward(3200,true,'West bowl').total,630)
+  assert.equal(reward(3200,true,rightLine).total,730)
 })
 
 test('a clean first jump buys both starter items and repeat short jumps pay less per minute',()=>{
   const c=readCareer(null)
   const first=reward(62,true,'',true)
-  assert.deepEqual(first,{distance:6,landing:40,notch:0,starter:40,total:86})
+  assert.deepEqual(first,{distance:9,landing:40,notch:0,starter:40,total:89})
   c.credits=first.total
   assert.ok(chooseSuit(c,0))
   assert.ok(tune(c))
-  assert.equal(c.credits,6)
+  assert.equal(c.credits,9)
   const repeat=reward(62,true,'')
-  assert.equal(repeat.total,46)
+  assert.equal(repeat.total,49)
   // Representative upper shelf and full valley runs, in seconds.
   assert.ok(repeat.total/17<reward(3367,true,'West bowl').total/80)
   assert.ok(repeat.total/17<reward(3400,true,rightLine).total/80)
@@ -51,25 +51,37 @@ test('a clean first jump buys both starter items and repeat short jumps pay less
 
 test('bonuses ramp up after the pass and reach full value at 2 km before deployment',()=>{
   assert.deepEqual(reward(900,true,rightLine),
-    {distance:90,landing:40,notch:0,starter:0,total:130})
+    {distance:135,landing:40,notch:0,starter:0,total:175})
   assert.deepEqual(reward(1450,true,rightLine),
-    {distance:145,landing:95,notch:50,starter:0,total:290})
+    {distance:217,landing:95,notch:50,starter:0,total:362})
   assert.deepEqual(reward(1999,true,rightLine),
-    {distance:199,landing:149,notch:99,starter:0,total:447})
+    {distance:299,landing:149,notch:99,starter:0,total:547})
   assert.deepEqual(reward(2000,true,rightLine),
-    {distance:200,landing:150,notch:100,starter:0,total:450})
-  assert.equal(reward(2000,true,'West bowl').total,350)
-  assert.equal(reward(2000,false,rightLine).total,100)
+    {distance:300,landing:150,notch:100,starter:0,total:550})
+  assert.equal(reward(2000,true,'West bowl').total,450)
+  assert.equal(reward(2000,false,rightLine).total,200)
   for(const range of [-1,NaN,Infinity])assert.equal(reward(range,false,'').total,0)
 })
 
-test('a rookie can reach Ridge with five attempts at the first rock face',()=>{
+test('a rookie can buy Ridge and a glide upgrade in three attempts at the first rock face',()=>{
   const c=readCareer(null)
   c.credits=reward(0,false,'',true).total
   assert.ok(chooseSuit(c,0))
-  for(let i=0;i<5;i++)c.credits+=reward(819,false,'').total
+  for(let i=0;i<3;i++)c.credits+=reward(819,false,'').total
   assert.ok(chooseSuit(c,1))
-  assert.equal(c.credits,0)
+  assert.ok(tune(c))
+  assert.equal(c.credits,3)
+})
+
+test('repeated crashes fund the full upgrade tree while safe arrivals always pay more',()=>{
+  const cost=tracks.flatMap(track=>track.items).reduce((sum,item)=>sum+item.price,0)
+  assert.equal(cost,14930)
+  assert.ok(reward(2200,false,'').total*4>=suits[2].price)
+  for(const distance of [0,80,900,2200,3200,9000,12400]){
+    const crash=reward(distance,false,rightLine)
+    assert.equal(crash.total,Math.floor(distance/10))
+    assert.ok(reward(distance,true,rightLine).total>=crash.total*1.5+40)
+  }
 })
 
 test('suits unlock in sequence, cannot overdraw and only charge once',()=>{

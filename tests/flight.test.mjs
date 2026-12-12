@@ -218,7 +218,7 @@ test('rock warning gives time to turn, and the chute prompt follows deployment a
     if(n===240)assert.equal(p.canDeploy,true)
     if(!first&&p.terrainAhead())first=p.clock
   }
-  assert.ok(first>17&&p.clock-first>=3)
+  assert.ok(first>0&&p.clock-first>=3&&p.clock-first<=4.1)
   assert.equal(p.canDeploy,false)
   for(const bank of [-.4,.24]){
     const clear=start()
@@ -278,8 +278,15 @@ test('a running launch unlocks different destinations and matches the shop estim
     if(!tuning)assert.equal(pay.place.name,destinations[suit].name)
     if(tuning===0)runs.push(p)
   }
-  assert.ok(runs[3].range-runs[0].range>1800)
-  assert.ok(runs[0].split-runs[3].split>10)
+  // Keep the first split competitive while preserving a reason to buy
+  // each suit, especially Apex for the last stretch.
+  for(let i=1;i<runs.length;i++){
+    assert.ok(runs[i].range-runs[i-1].range>700)
+    assert.ok(runs[i-1].split-runs[i].split>2)
+  }
+  const advantage=runs[0].split-runs[3].split
+  assert.ok(advantage>9&&advantage<10)
+  assert.ok(runs[3].range-runs[2].range>2000)
   assert.ok(runs[0].lowPay>0)
 })
 test('the manual pull prompt leaves time to respond on both approaches',()=>{

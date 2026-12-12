@@ -10,28 +10,28 @@ export const suits=[
 export const gear=(i:number)=>i===-1?rig:suits[i]
 export const upgrades=[
   {name:'Seam tape',price:40,description:'Seal exposed stitching to reduce drag.'},
-  {name:'Flush zippers',price:180,description:'Smooth the airflow over your arms and legs.'},
-  {name:'Low-profile rig',price:380,description:'Tuck the harness closer to your back.'},
-  {name:'Sealed vents',price:690,description:'Reduce leakage at the inlets.'},
-  {name:'Race fairing',price:990,description:'Smooth the airflow past your pack.'}
+  {name:'Flush zippers',price:140,description:'Smooth the airflow over your arms and legs.'},
+  {name:'Low-profile rig',price:300,description:'Tuck the harness closer to your back.'},
+  {name:'Sealed vents',price:550,description:'Reduce leakage at the inlets.'},
+  {name:'Race fairing',price:790,description:'Smooth the airflow past your pack.'}
 ]
 export const tracks=[
   {key:'tuning',name:'Glide',effect:'Less drag at cruising speed',items:upgrades},
   {key:'boots',name:'Sprint',effect:'Faster takeoff from the deck',items:[
-    {name:'Grip soles',price:100},{name:'Light boots',price:300},{name:'Carbon plates',price:650},
-    {name:'Race spikes',price:860},{name:'Spring soles',price:1120}]},
+    {name:'Grip soles',price:80},{name:'Light boots',price:240},{name:'Carbon plates',price:520},
+    {name:'Race spikes',price:690},{name:'Spring soles',price:900}]},
   {key:'diveKit',name:'Dive',effect:'Less resistance in a full dive',items:[
-    {name:'Streamlined cuffs',price:160},{name:'Race sleeves',price:420},{name:'Airfoil grippers',price:850},
-    {name:'Flush grips',price:1050},{name:'Speed panels',price:1360}]},
+    {name:'Streamlined cuffs',price:130},{name:'Race sleeves',price:340},{name:'Airfoil grippers',price:680},
+    {name:'Flush grips',price:840},{name:'Speed panels',price:1090}]},
   {key:'slider',name:'Opening',effect:'Faster parachute inflation',items:[
-    {name:'Pilot chute',price:140},{name:'Mesh slider',price:380},{name:'Light canopy',price:790},
-    {name:'Split slider',price:980},{name:'Vented cells',price:1280}]},
+    {name:'Pilot chute',price:110},{name:'Mesh slider',price:300},{name:'Light canopy',price:630},
+    {name:'Split slider',price:780},{name:'Vented cells',price:1020}]},
   {key:'brakes',name:'Brakes',effect:'Softer touchdown under full brake',items:[
-    {name:'Brake toggles',price:120},{name:'Trim lines',price:320},{name:'Flare canopy',price:710},
-    {name:'Deep flaps',price:930},{name:'Split brakes',price:1200}]},
+    {name:'Brake toggles',price:100},{name:'Trim lines',price:260},{name:'Flare canopy',price:570},
+    {name:'Deep flaps',price:740},{name:'Split brakes',price:960}]},
   {key:'pitchKit',name:'Pitch',effect:'Quicker dives and pullouts',items:[
-    {name:'Arm grips',price:90},{name:'Stiff ribs',price:250},{name:'Hip straps',price:490},
-    {name:'Trim tabs',price:760},{name:'Flex spars',price:1080}]}
+    {name:'Arm grips',price:70},{name:'Stiff ribs',price:200},{name:'Hip straps',price:390},
+    {name:'Trim tabs',price:610},{name:'Flex spars',price:860}]}
 ] as const
 export type Track=typeof tracks[number]
 export const testSuit=2
@@ -45,7 +45,7 @@ export function equipment(c:Career):Equipment{
 }
 type Flight={throughGap:boolean;progress:number;split:number;lowPay:number;line:string}
 export const challenges=[
-  {name:gapName,goal:'At 2,220 m, fly between the rocks less than 100 m above the ground.',hint:'Stay below 100 m in the gap',prize:180,
+  {name:gapName,goal:'At 2,220 m, fly between the rocks less than 120 m above the ground.',hint:'Stay below 120 m in the gap',prize:180,
     done:(f:Flight)=>f.throughGap},
   {name:'Right turn',goal:'Go right at the first rock and reach '+landmark+' in your suit.',hint:'Go right, then reach '+landmark,prize:230,
     done:(f:Flight)=>f.line===rightLine&&f.split>0},
@@ -110,7 +110,7 @@ export function reward(range:number,landed:boolean,line:string,firstCanopy=false
   // Use the range frozen at deployment. Gliding under the canopy cannot
   // turn a short practice jump into a long-distance payout.
   const meters=valid(Math.floor(range),Number.MAX_SAFE_INTEGER)
-  const distance=Math.floor(meters/(landed?10:20))
+  const distance=Math.floor(meters*(landed?15:10)/100)
   // Scale both bonuses from the pass at 900 m to full pay at 2 km.
   const beyondPass=landed?Math.max(0,Math.min(meters,2000)-900):0
   const landing=landed?40+Math.floor(beyondPass/10):0
@@ -123,26 +123,26 @@ export const money=(n:number)=>'$'+n.toLocaleString('en-US')
 // Reference distances from banked left-bowl runs, in metres before
 // deployment. Show the real equipment trade-off before spending credits.
 const reference=dolomites?[
-  [7570,7660,7760,7860,7940,8020],
-  [8470,8600,8730,8880,9020,9140],
-  [9340,9490,9670,9840,10020,10200],
+  [7920,8000,8090,8190,8300,8420],
+  [9160,9300,9460,9630,9810,9990],
+  [10180,10340,10520,10700,10880,11070],
   [12830,13150,13530,13910,14290,14720]
 ]:olympus?[
-  [7090,7170,7250,7350,7450,7560],
-  [8010,8150,8290,8430,8570,8720],
-  [8910,9040,9180,9350,9540,9740],
+  [7430,7520,7630,7740,7850,7960],
+  [8760,8900,9030,9170,9330,9520],
+  [9710,9920,10140,10340,10530,10740],
   [12670,12980,13420,13910,14320,14810]
 ]:[
-  [7460,7550,7650,7740,7840,7940],
-  [8370,8490,8610,8740,8880,9020],
-  [9190,9310,9430,9540,9680,9840],
+  [7790,7890,7990,8100,8200,8310],
+  [9050,9180,9310,9430,9550,9690],
+  [9820,9970,10140,10330,10530,10710],
   [12470,12710,13010,13340,13650,13980]
 ]
 export const estimate=(suit:number,tuning:number)=>reference[suit][tuning]
 export const destinations=[
   {name:landmark,z:2900,bonus:0},
-  {name:dolomites?'Passo Verde':olympus?'Litochoro':'River bend',z:7800,bonus:25},
-  {name:dolomites?'Valle Bianca':olympus?'Pieria plain':'Lake approach',z:8700,bonus:75},
+  {name:dolomites?'Passo Verde':olympus?'Litochoro':'River bend',z:8100,bonus:25},
+  {name:dolomites?'Valle Bianca':olympus?'Pieria plain':'Lake approach',z:9400,bonus:75},
   {name:dolomites?'Orchards':olympus?'Aegean coast':'Far bank',z:12400,bonus:180}
 ]
 export function coursePay(split:number,progress:number,lowPay:number,landed:boolean){

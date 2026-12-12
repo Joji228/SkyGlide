@@ -60,7 +60,10 @@ function upper(x:number,z:number){
         const r=Math.hypot((ledge-center)/width,(z-peak-.35*(x-center))/135)
         return (1-smooth(.09,1.55,r))*(.92+.08*noise(x/26,z/40))
       }
-      y+=500*shoulder(-163,2160,88)+455*shoulder(187,2280,89)
+      // Recess the two inside faces, leaving room to finish the return
+      // turn at lower altitude. The outer line still runs into rock.
+      const setback=dolomites?37:22
+      y+=500*shoulder(-163-setback,2160,88)+455*shoulder(187+setback,2280,89)
       y+=60*bell((z-2220-.16*x)/82)*bell(x/96)
     }
   }
@@ -124,7 +127,10 @@ function basinFloor(x:number,z:number,y:number){
   if(z<=4020||z>=6730||ax>=410)return raw
   const rim=22*noise(x/53,z/61)+8*noise(x/23,z/35)
   const point=bell((x-92)/122)
-  const near=4225+265*point+rim+54*noise(x/138,3)
+  // Extend the west beach for mid-range wings. Leave the river mouth
+  // and open water across the middle of the lake intact.
+  const beachEnd=4490+rim-60*smooth(95,180,ax)
+  const near=mix(4225+265*point+rim+54*noise(x/138,3),beachEnd,1-smooth(112,180,ax))
   const shore=smooth(4020,4150,z)*(1-smooth(near,near+100,z))
   // A low tongue of grass on the right gives pilots rounding the
   // headland a visible place to aim before they commit to the crossing.
@@ -164,7 +170,8 @@ function promontory(x:number,z:number,rough:number){
     // Keep the nose of each spur, but taper the downstream shoulder
     // so the next opening comes into view as the pilot rounds the rock.
     const lower=bend.z>=6400
-    const foot=lower?72+.48*Math.hypot(28,along):(olympus||dolomites?61:50)+.078*Math.abs(along)
+    const shelf=dolomites&&bend.z<=10230?26:0
+    const foot=shelf+(lower?72+.48*Math.hypot(28,along):(olympus||dolomites?61:50)+.078*Math.abs(along))
     const toe=foot+(lower ? .24 : .34)*Math.max(0,along-42)
       +smooth(55,230,Math.abs(along))*(16*rough+21*noise(z/108,bend.z))
     if(inland<toe||inland>1460)continue

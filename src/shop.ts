@@ -96,7 +96,7 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
     get('partsCount').textContent=installed(career)+'/'+capacity
     get('shopNote').textContent=goals?'Land to collect each reward once. All challenges are active, even without a pin.':
       parts?'Upgrades work on all your suits. Practice flights use no upgrades.':
-      'First parachute jump +$40. Land to double distance pay and keep bonuses.'
+      'Earn $100 per km even on impact. Land for $150 per km plus bonuses.'
     const item=parts?track.items[level]:gear(selected)
     const owned=!parts&&selected<=career.highest
     const locked=parts?career.highest<0:selected>career.highest+1

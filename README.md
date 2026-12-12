@@ -24,7 +24,7 @@ Your first jump is a short parachute lesson. Sprint off the deck, deploy when pr
 
 In a wingsuit, go left around the first rock for more room or take the narrow gap on the right for extra cash. Look for an optional stone arch on the right. Rejoin the valley between the next two rocks. Turn left on Olympus and Cima Rossa or right on Kestrel. Start each turn just before you pass the cliff.
 
-Fly 2,900 m down the valley in under 43 seconds for a speed bonus. Fly close to the ground or a cliff for extra money. Land safely to keep your bonuses. A clean glide with the starter wingsuit lasts about 100 seconds.
+You keep **$100 per km** even if you crash. Land safely for **$150 per km** plus bonuses. Fly 2,900 m down the valley in under 43 seconds for a speed bonus, or fly close to the ground or a cliff for extra money. A clean glide with the starter wingsuit lasts about 100 seconds.
 
 <p align="center">
   <img src="docs/screenshots/kestrel-lake.jpg" width="49%" alt="Approaching the glacial lake on Kestrel Pass">
