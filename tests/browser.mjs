@@ -35,6 +35,24 @@ if(!hosted&&arg!=='shop'&&arg!=='freefall'){
   })
 }
 const site='https://joji228.github.io/SkyGlide/'
+const sprint=async (shot,production=false)=>{
+  await page.keyboard.down('Shift')
+  await page.keyboard.down('w')
+  if(shot)await shot()
+  if(production)await page.waitForSelector('#stats:not([hidden])')
+  else await page.waitForFunction(()=>study.pilot.mode==='fly',null,{timeout:5000})
+  await page.keyboard.up('w')
+  await page.keyboard.up('Shift')
+}
+const atSummit=async()=>{
+  await page.waitForTimeout(200)
+  assert.deepEqual(await page.evaluate(()=>{
+    const {mode,x,z,walkZ,walkX,clock}=study.pilot
+    return [mode,x,z,walkZ,walkX,clock]
+  }),['walk',0,-12,0,0,0])
+  assert.equal(await page.locator('#retry').count(),0)
+  assert.ok(await page.locator('#openShop').isVisible())
+}
 if(hosted){
   const response=await page.goto(site)
   assert.equal(response.status(),200)
@@ -52,6 +70,9 @@ if(hosted){
   await page.locator('#openShop').click({timeout:5000})
   await page.locator('#exitShop').click()
   await page.keyboard.press('r')
+  await page.waitForTimeout(450)
+  assert.ok(await page.locator('#openShop').isVisible())
+  await sprint(null,true)
   await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>60,null,{timeout:6000})
   console.log('PASS public URL, cheat code, shop and live launch')
 }
@@ -65,8 +86,7 @@ const view=async name=>{
   console.log(name,await page.evaluate(()=>[study.fps,study.pilot.mode,study.info.calls,study.info.triangles]))
 }
 if(arg==='audio'){
-  await page.keyboard.press('r')
-  await page.waitForFunction(()=>study.pilot.mode==='fly')
+  await sprint()
   const sample=async()=>{
     await page.waitForTimeout(460)
     return page.evaluate(()=>window.rms())
@@ -92,8 +112,7 @@ if(arg==='freefall'){
   const key=k=>page.keyboard.press(k)
   const click=id=>page.locator('#'+id).click()
   const tab=name=>page.locator('[aria-controls='+name+'Settings]').click()
-  await key('r')
-  await page.waitForFunction(()=>study.pilot.mode==='fly')
+  await sprint()
   await view('fall-jump')
   await page.waitForFunction(()=>study.pilot.clock>4)
   await view('fall')
@@ -135,13 +154,15 @@ if(arg==='freefall'){
   await key('m')
   await page.evaluate(()=>study.freefall(15))
   await view('impact')
-  await page.locator('#retry').waitFor({state:'visible',timeout:4000})
+  await page.locator('#restart').waitFor({state:'visible',timeout:4000})
   await view('fatal')
   assert.equal(await page.locator('#modalName').textContent(),'You died')
   await click('menuShop')
   await view('after-crash')
   await click('exitShop')
-  await click('retry')
+  await click('restart')
+  await atSummit()
+  await sprint()
   await page.waitForFunction(()=>study.pilot.canDeploy)
   await key('Space')
   await page.waitForFunction(()=>study.pilot.opening===1)
@@ -169,12 +190,14 @@ if(arg==='shop'||hosted){
   await click('suit2')
   await view('shop-kestrel')
   await click('trial')
-  await page.waitForFunction(()=>study.pilot.mode==='fly')
+  await atSummit()
+  await sprint()
   assert.equal((await pilot()).suit,2)
   await page.evaluate(()=>{study.pilot.y=0})
   await page.waitForFunction(()=>study.pilot.mode==='end')
   assert.equal(await career(),null)
-  await click('retry')
+  await click('restart')
+  await atSummit()
   assert.equal((await pilot()).suit,-1)
   await page.evaluate(()=>study.freefall(24,9.7))
   assert.equal((await pilot()).reason,'Landed')
@@ -195,7 +218,8 @@ if(arg==='shop'||hosted){
   assert.equal((await career()).pin,0)
   await view('shop-challenges')
   await key('Escape')
-  await click('retry')
+  await click('restart')
+  await atSummit()
   assert.equal((await pilot()).tuning,1)
   await page.evaluate(()=>study.run(-.4,110))
   assert.equal((await pilot()).reason,'Landed')
@@ -232,7 +256,8 @@ if(arg==='shop'||hosted){
   for(let i=0;i<8;i++)await click('suit'+(i%4))
   assert.deepEqual(await page.evaluate(()=>({...study.memory})),before)
   await click('exitShop')
-  await click('retry')
+  await click('restart')
+  await atSummit()
   await page.evaluate(()=>study.run(-.4,110))
   assert.equal((await pilot()).reason,'Landed')
   for(const field of ['boots','diveKit','slider','brakes','pitchKit'])assert.equal((await pilot())[field],1)
@@ -312,7 +337,7 @@ if(arg==='controls'){
     console.log(key,result)
     assert.ok(result[0]&&result[1]==='fly'&&Math.abs(result[2])<.08)
   }
-  await page.evaluate(()=>study.restart(false))
+  await page.evaluate(()=>study.restart())
   await page.keyboard.press('Escape')
   await page.click('[aria-controls="codes"]')
   const field=page.locator('#code')
@@ -345,7 +370,7 @@ if(arg==='gait'){
   const audit=await page.evaluate(()=>{
     const results=[],shots=[]
     for(let suit=-1;suit<=3;suit++){
-      study.restart(false)
+      study.restart()
       const p=study.pilot
       p.suit=suit;p.boots=suit===3?5:0
       let previous,peak=0,where='',low=1
@@ -383,7 +408,7 @@ if(arg==='handling'){
   const shots=await page.evaluate(()=>{
     const poses=[]
     for(const run of [false,true]){
-      study.restart(false)
+      study.restart()
       const p=study.pilot
       for(let i=0;i<130;i++)p.move(1,0,0,1/120,run)
       for(let i=0;i<4;i++){
@@ -391,7 +416,7 @@ if(arg==='handling'){
         poses.push([(run?'run':'walk')+i,study.portrait(Math.PI*.5,.04,3.8)])
       }
     }
-    study.restart(false)
+    study.restart()
     const runner=study.pilot
     for(let i=0;i<400&&!runner.move(1,0,0,1/120,true);i++){}
     if(!runner.edge)throw Error('Runner missed the edge')
@@ -427,7 +452,7 @@ if(arg==='portraits'){
   await page.setViewportSize({width:840,height:840})
   const portraits=await page.evaluate(()=>{
     const poses=[]
-    study.setQuality(2);study.restart(false)
+    study.setQuality(2);study.restart()
     const add=(name,...args)=>poses.push([name,study.portrait(...args)])
     add('rear',0,.08,3.35);add('visor',2.93,.035,3.45);add('side',1.64,.1,3.5)
     add('front',2.5,-.05,3.6)
@@ -449,14 +474,14 @@ if(arg==='views'){
   await page.keyboard.up('w')
   await page.keyboard.up('Shift')
   await page.keyboard.press('r')
-  await view('run-up')
-  await page.waitForFunction(()=>study.pilot.mode==='fly')
+  await atSummit()
+  await sprint(()=>view('run-up'))
   await view('jump')
   for(const time of [12,17,23,25,45,65,70,75,80,85]){
     await page.evaluate(t=>study.run(-.4,t),time)
     await view('flight'+time)
   }
-  await page.evaluate(()=>study.restart(false))
+  await page.evaluate(()=>study.restart())
   await page.keyboard.press('Escape')
   await view('pause')
 }
@@ -517,7 +542,9 @@ if(arg==='audit'){
   })
   assert.deepEqual(frozen.slice(0,2),[768,450])
   assert.ok(frozen[2]>10&&frozen[3])
-  await page.locator('#retry').click()
+  await page.locator('#restart').click()
+  await atSummit()
+  await sprint()
   await page.waitForFunction(()=>study.pilot.mode==='fly'&&!document.querySelector('#hint').textContent.includes('Chute'))
   await page.waitForFunction(()=>document.querySelector('#hint').textContent.includes('Chute'))
   for(const width of [1280,1024,960,900,640,480]){
@@ -547,7 +574,8 @@ if(arg==='audit'){
   const time=await page.evaluate(()=>study.pilot.clock)
   await page.waitForTimeout(150)
   assert.equal(await page.evaluate(()=>study.pilot.clock),time)
-  await page.locator('#retry').click()
+  await page.locator('#restart').click()
+  await atSummit()
   await page.evaluate(()=>study.run(.24,126))
   assert.equal(await page.locator('#modalName').textContent(),'Landed')
   assert.ok(await page.evaluate(()=>JSON.parse(localStorage['skyglide-1']).record===study.pilot.split&&study.pilot.split>0))
@@ -604,19 +632,21 @@ if(arg==='smoke'){
   assert.equal(await page.getByText('High',{exact:true}).getAttribute('aria-pressed'),'true')
   const before=await page.evaluate(()=>({...study.memory}))
   for(let i=0;i<20;i++){
-    await key('r');await page.waitForFunction(()=>study.pilot.mode==='fly')
-    assert.equal(await page.evaluate(()=>study.pilot.mode),'fly')
+    await page.evaluate(()=>study.run(0,4))
+    await key('r')
+    await atSummit()
   }
   const after=await page.evaluate(()=>({...study.memory}))
   console.log('GPU resources',before,after)
   assert.ok(after.geometries<=before.geometries+4&&after.textures<=before.textures+1)
   await page.evaluate(()=>study.run(0,27))
   assert.equal(await page.evaluate(()=>study.pilot.mode),'end')
-  await page.locator('#retry').click()
+  await page.locator('#restart').click()
+  await atSummit()
   await page.evaluate(()=>study.run(.24,126))
   assert.equal(await page.evaluate(()=>study.pilot.reason),'Landed')
   await page.locator('#restart').click()
-  assert.equal(await page.evaluate(()=>study.pilot.z),-12)
+  await atSummit()
   console.log('PASS walk, jump, bank, pause, presets, saved settings, chute, 20 restarts, contact, landing, summit')
 }
 if(arg.startsWith('bench')){
@@ -629,7 +659,7 @@ if(arg.startsWith('bench')){
         study.setQuality(quality)
         const canvas=document.querySelector('canvas')
         if(canvas.width!==(quality===0?1440:1920)||canvas.height!==(quality===0?810:1080))throw Error('Incorrect canvas size')
-        if(seconds<0)study.restart(false)
+        if(seconds<0)study.restart()
         else study.run(-.4,seconds)
         await new Promise(resolve=>setTimeout(resolve,900))
         const data=[]

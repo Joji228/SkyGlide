@@ -14,7 +14,7 @@
 | Starter, east with a correction | 19/25 landed | A single tap toward the gap when prompted can save a run. The game leaves steering to the player. |
 | Touch-only west bowl | 3,102 m · $730 | A simulated phone completed a manual flight including banking, deploying and braking. |
 
-**Method.** The freefall sweep combines three body positions, two starting positions, six equipment states from stock through level five and five delays each for pulling and braking. Steering tests vary the duration of both key holds independently by up to 100 ms of simulation time. The correction test reads the hint at 1,280 m down the valley and allows a half-second input. These deterministic cases measure sensitivity. They do not predict the percentage of humans who will succeed.
+**Method.** The freefall sweep combines three body positions, two summit approaches (sprint immediately or walk for four seconds first), six equipment states from stock through level five and five delays each for pulling and braking. Steering tests vary the duration of both key holds independently by up to 100 ms of simulation time. The correction test reads the hint at 1,280 m down the valley and allows a half-second input. These deterministic cases measure sensitivity. They do not predict the percentage of humans who will succeed.
 
 The initial audit found an immediate pull after a dive could carry the canopy into trees. The landing shelf now extends farther down the valley. The brake prompt also appears earlier during steep canopy dives and stays visible through the flare. The physics suite checks energy, wind, wing pressure, bank reversals, canopy inflation, terrain and tree contact, and matching outcomes at 30, 60, 120 and 180 Hz.
 

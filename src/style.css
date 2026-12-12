@@ -65,8 +65,8 @@ label{gap:6px}input{accent-color:var(--accent)}
 .flightTip{margin-top:12px}
 #result strong{font:600 38px var(--heading);margin-right:22px}
 .actions{gap:8px}.actions button{background:#283540;border-radius:7px;padding:13px 10px;flex:auto;font-weight:700;font-size:15px}
-#resume,#retry.primary{background:#f7591c}
-#resume:hover,#retry.primary:hover{background:#ec480d}
+#resume,#restart.primary{background:#f7591c}
+#resume:hover,#restart.primary:hover{background:#ec480d}
 /* Keep the underlying HUD in the paint pass during warm-up. */
 #load{background:#14212afe;align-content:center;gap:14px;letter-spacing:2px}
 #load strong{font:italic 700 48px var(--heading);color:var(--accent)}

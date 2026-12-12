@@ -72,7 +72,7 @@ function equippedPilot(trial=false){
 let p=equippedPilot(),paused=false,view=0,tilt=.168,mouseX=0,mouseY=0,drag=false
 let testFlight=false,returnToPause=false
 let clock=0,acc=0,last=0,fps=0,lastFps=0,frames=0,display='',elapsed=0
-let scripted=0,autoWalk=false
+let scripted=0
 let takeoffZ=0,takeoffYaw=0
 let syncGPU=false
 const gl=renderer.getContext(),pixel=new Uint8Array(4)
@@ -97,7 +97,7 @@ function openShop(){
   shop.open()
 }
 function closeShop(trial:boolean){
-  if(trial){restart(true,true);return}
+  if(trial){restart(true);return}
   paused=returnToPause
   if(p.mode==='walk'){
     testFlight=false
@@ -188,7 +188,7 @@ function pause(){
   paused=true;clear();release();settings();wind.update(p,true)
   el('hud').inert=true
   el('shade').hidden=el('settings').hidden=el('resume').hidden=false
-  el('result').hidden=true;el('retry').classList.remove('primary')
+  el('result').hidden=true;el('restart').classList.remove('primary')
   input('code').value=''
   el('codeStatus').textContent=''
   el('menuShop').hidden=p.mode!=='walk'
@@ -202,9 +202,9 @@ function resume(){
   el('hud').inert=false
   capture()
 }
-function restart(quick:boolean,trial=false){
-  resetImpact();release();testFlight=trial;p=equippedPilot(trial);wind.reset();if(quick)p.z=-4.5
-  tilt=quick?.22:.168;view=0;elapsed=0;display='';scripted=0;autoWalk=quick;resume()
+function restart(trial=false){
+  resetImpact();release();testFlight=trial;p=equippedPilot(trial);wind.reset()
+  tilt=.168;view=0;elapsed=0;display='';scripted=0;resume()
   Object.assign(prior,p)
 }
 function finish(){
@@ -237,10 +237,10 @@ function finish(){
   el('menuShop').textContent='Suit shop · '+money(career.credits)
   el('result').hidden=false
   el('shade').hidden=impact.visible
-  el('settings').hidden=el('resume').hidden=true;el('retry').classList.add('primary')
+  el('settings').hidden=el('resume').hidden=true;el('restart').classList.add('primary')
   el('tag').textContent=impact.visible?p.reason:p.line+(course.place?' · '+course.place.name:'')||gear(p.suit).name
   el('modalName').textContent=impact.visible?'You died':p.reason
-  const tip=testFlight?'Kestrel test complete. Retry with your equipped suit.':
+  const tip=testFlight?'Kestrel test complete. Return to the summit with your equipped suit.':
     pay.starter?'Your first wingsuit is ready. Buy the Hand-me-down in the suit shop.':
     p.suit<0&&!deployed?(touch.active?'Tap Deploy at the prompt. Hold Brake near the ground.':
       'Press Space when the deployment prompt appears. Hold S near the ground to brake.'):
@@ -270,13 +270,13 @@ function finish(){
     for(const c of earned)breakdown.push('✓ '+c.name+' +'+money(c.prize))
     el('result').innerHTML+='<div class="payout">Flight earnings <span>+'+money(earnings)+'</span></div>'+breakdown.join(' · ')+(saved?'':'<br>Saved for this session only')
   }
-  if(!impact.visible)el('retry').focus()
+  if(!impact.visible)el('restart').focus()
 }
 function launch(){
   const walking=p.mode==='walk'
   if(walking){takeoffZ=p.z;takeoffYaw=wrap(p.yaw)}
   p.action()
-  if(walking&&p.mode==='fly'){autoWalk=false;clear(true);capture();elapsed=0}
+  if(walking&&p.mode==='fly'){clear(true);capture();elapsed=0}
 }
 function toggle(){prefs.muted=!prefs.muted;settings();if(!prefs.muted)wind.start();save()}
 function fullscreen(){
@@ -312,7 +312,7 @@ el('fps').onclick=()=>{selectCategory('displaySettings');pause()}
 el('resume').onclick=resume
 el('openShop').onclick=el('menuShop').onclick=openShop
 el('audio').onclick=toggle;el('screen').onclick=fullscreen
-el('retry').onclick=()=>restart(true);el('restart').onclick=()=>restart(false)
+el('restart').onclick=()=>restart()
 for(const id of ['steer','quality'])Array.from(el(id).children).forEach((b,i)=>b.addEventListener('click',()=>{
   if(id==='quality')setQuality(i)
   else {prefs.mouse=i===1;save();settings()}
@@ -344,7 +344,7 @@ addEventListener('keydown',e=>{
   const k=e.code
   if(k==='KeyG'){openShop();return}
   if(k==='Escape'){if(paused)resume();else pause();return}
-  if(k==='KeyR'){restart(true);return}
+  if(k==='KeyR'){restart();return}
   if(k==='KeyM'){toggle();return}
   if(k==='KeyF'){fullscreen();return}
   if(paused||p.mode==='end')return
@@ -389,9 +389,9 @@ function update(){
   if(p.mode==='walk'){
     view+=(down('ArrowRight')-down('ArrowLeft'))*step*1.95
     tilt=clamp(tilt+(down('ArrowDown')-down('ArrowUp'))*step,-.22,1.08)
-    const forward=autoWalk||(touch.run&&!x&&!y)?1:y
-    const run=autoWalk||touch.run||keys.has('ShiftLeft')||keys.has('ShiftRight')
-    if(p.move(forward,autoWalk?0:x,autoWalk?0:view,step,run))launch()
+    const forward=touch.run&&!x&&!y?1:y
+    const run=touch.run||keys.has('ShiftLeft')||keys.has('ShiftRight')
+    if(p.move(forward,x,view,step,run))launch()
   }else{
     mouseX*=.977;mouseY*=.977
     // Keep scripted bank transitions on the exact step used by the route tests.
@@ -501,9 +501,8 @@ function hud(){
     display=state
     if(touch.active)touch.phase(p)
     el('hud').classList.toggle('airborne',!walk)
-    el('openShop').hidden=!walk||autoWalk
+    el('openShop').hidden=!walk
     el('course').hidden=walk||bare
-    el('touchPad').hidden=walk&&autoWalk
     el('wallet').textContent=money(career.credits)
     el('airflow').hidden=walk
     el('loadout').textContent=testFlight?'Kestrel · Test flight':!walk?'':bare?
@@ -513,9 +512,9 @@ function hud(){
     el('cue').classList.toggle('landing',chute)
     hint.classList.toggle('launch',state==='edge')
     if(touch.active){
-      hint.textContent=walk?(autoWalk?'Taking off':p.edge?'Hold Run to launch':'Hold Run to launch · Swipe to look'):
+      hint.textContent=walk?(p.edge?'Hold Run to launch':'Hold Run to launch · Swipe to look'):
         chute?'Steer with the stick':bare?'↑ Dive · ↓ Spread':'← → Bank · ↓ Flare'
-    }else hint.innerHTML=walk?(autoWalk?'Taking off':p.edge?key('Shift + W','Run off the edge'):key('Shift + W','Run to launch')+key('W A S D','Walk')+key('Drag','Look')):
+    }else hint.innerHTML=walk?(p.edge?key('Shift + W','Run off the edge'):key('Shift + W','Run to launch')+key('W A S D','Walk')+key('Drag','Look')):
       chute?key('W','Dive')+key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S',bare?'Spread':'Flare')+key('A / D',bare?'Turn':'Bank')+(p.canDeploy?key('SPACE','Chute'):'')
     el('phase').textContent=walk?'Summit · 01':chute?'Parachute':bare?'Freefall':testFlight?'Kestrel · Practice':gear(p.suit).name
     el('stats').hidden=walk
@@ -560,7 +559,7 @@ function draw(dt:number){
     renderer.render(scene,camera)
     if(!impact.playing&&el('shade').hidden){
       el('shade').hidden=false
-      el('retry').focus()
+      el('restart').focus()
     }
     return
   }
@@ -623,13 +622,13 @@ function exposeTestControls(){
       return canvas.toDataURL('image/jpeg',.965)
     },
     run(bank:number,seconds:number){
-      restart(true);scripted=bank;p.z=-.62;p.push=p.sprintSpeed;launch()
+      restart();scripted=bank;p.z=-.62;p.push=p.sprintSpeed;launch()
       for(let i=0;i<Math.round(seconds/step)&&p.mode!=='end';i++)update()
       view=p.heading;tilt=.49;last=performance.now()
       if(p.mode==='end')draw(0)
     },
     freefall(seconds:number,deployAt=Infinity,brake=true){
-      restart(true);p.z=-.62;launch()
+      restart();p.z=-.62;launch()
       for(let i=0;i<Math.round(seconds/step)&&p.mode!=='end';i++){
         if(p.mode==='fly'&&p.clock>=deployAt)launch()
         if(brake&&p.mode==='chute'&&p.clear<=22)keys.add('KeyS')
@@ -638,7 +637,7 @@ function exposeTestControls(){
       last=performance.now()
       draw(.01)
     },
-    walk(){restart(false);autoWalk=true;scripted=-.4}
+    walk(){restart();keys.add('KeyW');keys.add('ShiftLeft');scripted=-.4}
   }})
 }
 // Upload the meshes and compile the materials that are hidden on the summit.

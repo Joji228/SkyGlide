@@ -35,7 +35,7 @@ Each upgrade has five levels. Tune glide, sprint speed, dive drag, parachute ope
 | Bank, dive, flare | A/D, W, S | Stick sideways, up, down |
 | Deploy parachute | Space | Tap Deploy |
 | Brake for landing | Hold S | Hold Brake |
-| Shop, retry, pause | G, R, Esc | Shop or pause menu |
+| Shop, return to summit, pause | G, R, Esc | Shop or pause menu |
 
 Use a WebGL 2 browser. Phones start on Low graphics and support portrait and landscape. Pause to change quality, swap the joystick side, enable auto deploy or disable blood effects.
 

@@ -42,6 +42,16 @@ try{
     }),ids)
     assert.deepEqual(missed,[],'Unreachable controls at '+JSON.stringify(page.viewportSize())+': '+missed)
   }
+  const fromSummit=async(production=false)=>{
+    await tap('restart')
+    await page.waitForTimeout(300)
+    await visibleButtons(['stick','padHold','openShop'])
+    assert.equal(await find('retry').count(),0)
+    if(!production)assert.ok(await page.evaluate(()=>study.pilot.mode==='walk'&&study.pilot.z===-12&&study.pilot.walkZ===0))
+    await send('touchStart',await pointer('padHold'))
+    await wait(()=>!document.getElementById('stats').hidden)
+    await release()
+  }
   if(mode==='route'||mode==='crag'){
     await page.addInitScript(()=>localStorage.setItem('skyglide-career-1',JSON.stringify({highest:0,equipped:0,credits:0,tuning:0,pin:0})))
   }
@@ -51,9 +61,9 @@ try{
     await find('load').waitFor({state:'hidden',timeout:20000})
     assert.equal(await page.evaluate(()=>typeof window.study),'undefined')
     await tap('openShop');await tap('exitShop')
-    await tap('menu');await tap('retry')
+    await tap('menu');await fromSummit(true)
     await wait(()=>Number(document.getElementById('speed').textContent)>60)
-    console.log('PASS production URL, shop, quick retry, launch and acceleration')
+    console.log('PASS production URL, shop, summit, launch and acceleration')
   }
   await page.goto(base+'#test')
   await wait(()=>!!window.study,20000)
@@ -73,7 +83,7 @@ try{
     // Bank into the west bowl using actual thumb input. No auto-deploy
     // or scripted simulation steps. Only read state for event timing.
     await resize(844,390)
-    await tap('menu');await tap('retry')
+    await tap('menu');await fromSummit()
     await wait(()=>study.pilot.mode==='fly')
     const stick=await pointer('stick')
     for(const [start,dir,duration] of [[12,-1,1.75],[19,1,2.1]]){
@@ -104,14 +114,14 @@ try{
       await shot('crag-'+w)
       await page.evaluate(()=>study.run(-.4,115))
       await shot('result-'+w)
-      await visibleButtons(['menuShop','retry','restart'])
+      await visibleButtons(['menuShop','restart'])
       await page.reload()
       await wait(()=>!!window.study,16000)
     }
   }else if(mode==='views'){
     for(const [w,h] of [[390,844],[844,390],[740,360],[568,320],[320,568],[375,667],[768,1024]]){
       await resize(w,h)
-      await page.evaluate(()=>study.restart(false))
+      await page.evaluate(()=>study.restart())
       await find('openShop').waitFor({state:'visible'})
       await visibleButtons(controls.concat('openShop'))
       const id=w+'x'+h
@@ -179,7 +189,7 @@ try{
     await tap('menuShop')
     assert.equal(await find('suit0').getAttribute('aria-pressed'),'true')
     await tap('purchase')
-    await tap('exitShop');await tap('retry')
+    await tap('exitShop');await fromSummit()
     assert.equal(await page.evaluate(()=>study.pilot.suit),0)
     await resize(844,390)
     await wait(()=>study.pilot.clock>3)
