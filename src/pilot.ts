@@ -495,7 +495,7 @@ export function avatar(scene:T.Scene){
     }),transparent:true,depthWrite:false})
   const shadow=mesh(scene,new T.PlaneGeometry(1.11,1.11),shade,0,0,0)
   shadow.rotation.x=-Math.PI/2;shadow.castShadow=false
-  return (p:Pilot & {impactTime?:number},time:number,tilt=.17)=>{
+  return (p:Pilot & {impactTime?:number},time:number,tilt=.17,helmetEye?:T.Vector3)=>{
     rack.dress(root,p.suit,p.suit<0?0:p.paint)
     const impact=p.impactTime??0,collapse=smooth(0,.37,impact)
     const recoil=Math.sin(Math.PI*smooth(0,.34,impact))+.21*Math.sin(Math.PI*smooth(.34,.61,impact))
@@ -593,6 +593,9 @@ export function avatar(scene:T.Scene){
     }
     shape(reach*(1-collapse),p,time,open,collapse)
     chute(p,time)
+    // Sample the visor after posing. Leave the hands, suit and risers in view.
+    head.visible=!helmetEye
+    if(helmetEye)head.localToWorld(helmetEye.set(0,.15,-.09))
     return limbs
   }
 }

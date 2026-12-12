@@ -41,7 +41,8 @@ for(const [id,mountain] of Object.entries(mountains)){
   else url.searchParams.set('map',id)
   card.setAttribute('href',url.href)
 }
-const prefs={quality:touchDevice?0:1,swap:false,stickGain:1,mouse:false,muted:false,gain:1,invert:false,steady:false,assist:false,blood:true,hints:true,master:.85,windLevel:.8,effectsLevel:.9,best:0,record:0}
+const cameraView=el('cameraView') as HTMLSelectElement
+const prefs={quality:touchDevice?0:1,camera:0,swap:false,stickGain:1,mouse:false,muted:false,gain:1,invert:false,steady:false,assist:false,blood:true,hints:true,master:.85,windLevel:.8,effectsLevel:.9,best:0,record:0}
 // Save two splits per suit. Switching gear should not make a personal
 // target unreachable. The original all-time record remains intact.
 const times=Array<number>(suits.length*2).fill(0)
@@ -56,6 +57,7 @@ try{
   Object.assign(records,shared.records||{kestrel:{best:shared.best,record:shared.record,times:shared.times}})
   const saved={...shared,best:0,record:0,times:[],...records[mapId]}
   if([0,1,2].includes(saved.quality))prefs.quality=saved.quality
+  if(Number.isInteger(saved.camera)&&saved.camera>=0&&saved.camera<cameraView.length)prefs.camera=saved.camera
   if(Number.isFinite(saved.stickGain))prefs.stickGain=clamp(saved.stickGain,.6,1.5)
   if(Number.isFinite(saved.gain))prefs.gain=clamp(saved.gain,.3,2.1)
   if(Number.isFinite(saved.record)&&saved.record>0&&saved.record<300)prefs.record=saved.record
@@ -255,7 +257,14 @@ function setQuality(q:number){
   prefs.quality=q;resize();settings();save()
   el('fps').textContent=qualityNames[q]
 }
+function syncCamera(){
+  cameraView.selectedIndex=prefs.camera
+  const cameraLabel='Change camera (C) · '+cameraView.options[prefs.camera].text
+  el('cameraButton').title=cameraLabel
+  el('cameraButton').setAttribute('aria-label',cameraLabel)
+}
 function settings(){
+  syncCamera()
   for(const [id,value] of [['quality',prefs.quality],['steer',Number(prefs.mouse)]] as const){
     Array.from(el(id).children).forEach((btn,i)=>btn.setAttribute('aria-pressed',String(value===i)))
   }
@@ -512,7 +521,7 @@ el('categories').onkeydown=e=>{
 }
 el('panel').onkeydown=e=>{
   if(e.key!=='Tab')return
-  const controls=Array.from(el('panel').querySelectorAll<HTMLElement>('button,input,[tabindex="0"]'))
+  const controls=Array.from(el('panel').querySelectorAll<HTMLElement>('button,input,select,[tabindex="0"]'))
     .filter(item=>item.getClientRects().length)
   const first=controls[0],last=controls[controls.length-1]
   if(document.activeElement===(e.shiftKey?first:last)){
@@ -565,6 +574,22 @@ el('codes').onsubmit=e=>{
   status.textContent='+'+money(award)+' · Balance '+balance+(saveCareer()?'':' · Session only')
 }
 el('menu').onclick=pause
+let cameraTimer=0
+function setCamera(index:number){
+  prefs.camera=index
+  syncCamera();save()
+  const notice=el('cameraNotice')
+  if(paused||p.mode==='end'){notice.hidden=true;return}
+  notice.textContent=cameraView.options[index].text
+  notice.hidden=false
+  clearTimeout(cameraTimer)
+  cameraTimer=window.setTimeout(()=>notice.hidden=true,1250)
+}
+function cycleCamera(){
+  if(!paused&&p.mode!=='end')setCamera((prefs.camera+1)%cameraView.length)
+}
+cameraView.onchange=()=>setCamera(cameraView.selectedIndex)
+el('cameraButton').onclick=cycleCamera
 el('fps').onclick=()=>{selectCategory('displaySettings');pause()}
 el('resultSettings').onclick=()=>{showMenu(false);el('resume').focus()}
 el('resume').onclick=leaveSettings
@@ -600,6 +625,7 @@ addEventListener('keydown',e=>{
     return
   }
   if(!el('shop').hidden)return
+  if(e.target===cameraView&&e.code!=='Escape')return
   if(e.target===input('code')&&e.code!=='Escape'){
     if(e.repeat&&e.code==='Enter')e.preventDefault()
     return
@@ -614,6 +640,7 @@ addEventListener('keydown',e=>{
   if(k==='KeyM'){toggle();return}
   if(k==='KeyF'){fullscreen();return}
   if(paused||p.mode==='end')return
+  if(k==='KeyC'){cycleCamera();return}
   if(p.mode==='walk'){
     if(k==='Tab'&&captured){e.preventDefault();release();return}
     if(k==='KeyW'||k==='KeyA'||k==='KeyS'||k==='KeyD')capture()
@@ -671,7 +698,15 @@ function update(){
     if(p.mode==='end')finish()
   }
 }
-function cameraRig(dt:number,p:Pilot,angle=0){
+// Live chase views share an aim point and ease along the same boom. Cut to
+// the visor instead of moving the camera through the pilot's body.
+const chaseZoom=[0,.54,1]
+let zoom=chaseZoom[prefs.camera]??0
+function cameraRig(dt:number,p:Pilot,time:number,replayAngle?:number){
+  const live=replayAngle===undefined,first=live&&prefs.camera===3
+  const targetZoom=live&&!first?chaseZoom[prefs.camera]:0
+  if(live)zoom=first||prefs.steady||Math.abs(zoom-targetZoom)<.001?targetZoom:damp(zoom,targetZoom,12,dt)
+  const close=live?zoom:0
   const walk=p.mode==='walk'
   // Pull the camera back as the lines extend, before the canopy reaches full height.
   const f=walk?0:smooth(0,1.9,p.clock),chute=smooth(.025,.66,p.opening)
@@ -685,35 +720,48 @@ function cameraRig(dt:number,p:Pilot,angle=0){
   }
   const bank=prefs.steady?0:p.roll
   const tremor=prefs.steady||walk?0:glide*smooth(62,95,p.airspeed)*(.0014+.001*Math.abs(p.buffet))
-  const yaw=view+bank*(.085+.045*glide)+tremor*Math.sin(38*p.clock)+(angle===1?.54*Math.sin(.28*p.elapsed):0)
-  const pitch=angle===2?1.26:tilt+tremor*Math.sin(31*p.clock)
-  dir.set(Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
+  const yaw=view+bank*(.085+.045*glide)*(first?.32:1-.55*close)+tremor*Math.sin(38*p.clock)+(replayAngle===1?.54*Math.sin(.28*p.elapsed):0)
+  const pitch=replayAngle===2?1.26:tilt+tremor*Math.sin(31*p.clock)-
+    (first?f*(1-chute)*.13:close*mix(.048,.175,f)*(1-chute))
+  model(p,time,tilt,first?eye:undefined)
   // On tall screens leave space for the banked wing tips and the canopy.
   const portrait=clamp((.88-camera.aspect)*2)
   const sprint=prefs.steady?0:3.5*smooth(1.9,7.85,p.push)*(1-f)
-  const fov=59+sprint+f*(prefs.steady?6:clamp((p.airspeed-15)*.335,1,21)+2*p.tuck)-chute*6+portrait*7
-  const span=Math.max(11.85,4.7/(camera.aspect*Math.tan(fov*Math.PI/360))+2.7)
-  const length=mix(mix(3.77,4.14,f)+portrait*.63,Math.min(span,24),chute)+.4*glide+(angle===1?8:angle===2?25:0)
-  aim.set(p.x,p.y+(walk?1:0)+mix(.47,.67,f)+.54*glide+chute*1.52,-p.z)
-  eye.copy(aim).addScaledVector(dir,-length)
-  if(angle||walk||p.clock<3||p.clear<60){
-    const blocked=(d:number)=>aim.y-dir.y*d<surface(aim.x-dir.x*d,-aim.z+dir.z*d)+.19
-    for(let i=1;i<=9;i++){
-      let hi=length*i/9,lo=length*(i-1)/9
-      if(!blocked(hi))continue
-      for(let j=0;j<6;j++){
-        const mid=(hi+lo)/2
-        if(blocked(mid))hi=mid
-        else lo=mid
-      }
-      eye.copy(aim).addScaledVector(dir,-Math.max(.5,lo))
-      break
-    }
+  const fov=first?74+sprint+(prefs.steady?0:8*smooth(22,85,p.airspeed)):
+    59+sprint+f*(prefs.steady?6:clamp((p.airspeed-15)*.335,1,21)+2*p.tuck)-chute*6+portrait*7
+  if(first){
+    // Let the visor follow the exit and harness swing without copying the
+    // helmet's full roll or head-turn animation into the horizon.
+    if(prefs.steady&&walk)eye.set(p.x,p.y+1.68,-p.z)
+    if(walk||p.clear<4)eye.y=Math.max(eye.y,surface(eye.x,-eye.z)+.24)
+  }else{
+    dir.set(Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
+    const span=Math.max(11.85,4.7/(camera.aspect*Math.tan(fov*Math.PI/360))+2.7)
+    const distance=mix(3.77-1.26*close,4.14-1.65*close,f)+portrait*.63
+    const length=mix(distance,Math.min(span,24)-close*6.8,chute)
+      +(.4-.48*close)*glide+(replayAngle===1?8:replayAngle===2?25:0)
+    const height=(walk?1:0)+mix(.47-.32*close,.67-.28*close,f)+(.54-.43*close)*glide+(1.52-.81*close)*chute
+    aim.set(p.x,p.y+height,-p.z)
+    eye.copy(aim).addScaledVector(dir,-length)
+    if(replayAngle||walk||p.clock<3||p.clear<60)avoidTerrain(length)
   }
   camera.position.copy(eye)
-  camera.rotation.order='YXZ'
-  camera.rotation.set(-pitch,-yaw,-bank*(.19-.045*glide),'YXZ')
+  camera.rotation.set(-pitch,-yaw,-bank*(first?.38:.19-.045*glide),'YXZ')
   if(Math.abs(camera.fov-fov)>.02){camera.fov=fov;camera.updateProjectionMatrix()}
+}
+function avoidTerrain(length:number){
+  const blocked=(d:number)=>aim.y-dir.y*d<surface(aim.x-dir.x*d,-aim.z+dir.z*d)+.19
+  for(let i=1;i<=9;i++){
+    let hi=length*i/9,lo=length*(i-1)/9
+    if(!blocked(hi))continue
+    for(let j=0;j<6;j++){
+      const mid=(hi+lo)/2
+      if(blocked(mid))hi=mid
+      else lo=mid
+    }
+    eye.copy(aim).addScaledVector(dir,-Math.max(.5,lo))
+    break
+  }
 }
 const ticks=el('ticks')
 let bearing=-999
@@ -853,9 +901,8 @@ function hud(){
 function drawReplay(sample:Pilot,dt:number,angle:number,playing:boolean){
   wind.update(sample,!playing||prefs.muted)
   if(!dt){view=sample.heading;tilt=.46}
-  cameraRig(dt,sample,angle)
+  cameraRig(dt,sample,sample.elapsed,angle)
   ghost(sample,track,false)
-  model(sample,sample.elapsed,tilt)
   deck(sample.elapsed,Math.hypot(sample.x,sample.z),sample.weather)
   animateScenery(sample,sample.elapsed)
   world(camera,prefs.quality,false,sample.elapsed,sample.weather)
@@ -889,7 +936,7 @@ function draw(dt:number){
     const push=1-smooth(0,.42,pose.clock)
     pose.z+=takeoffZ*push;pose.yaw+=takeoffYaw*push
   }
-  cameraRig(dt,pose);model(pose,clock,tilt);deck(clock,Math.hypot(p.x,p.z),p.weather)
+  cameraRig(dt,pose,clock);deck(clock,Math.hypot(p.x,p.z),p.weather)
   world(camera,prefs.quality,walk,clock,p.weather)
   renderer.shadowMap.autoUpdate=walk||p.clock<2
   renderer.render(scene,camera)
@@ -921,6 +968,7 @@ function exposeTestControls(){
   Object.assign(window,{study:{
     get pilot(){return p},get info(){return renderer.info.render},get fps(){return fps},
     get memory(){return renderer.info.memory},
+    get camera(){return camera},
     setQuality,restart,resume,launch,draw,
     sync(enabled:boolean){syncGPU=enabled},
     joints(){
@@ -965,7 +1013,7 @@ function warmUp(){
     else{
       sample.mode='chute';sample.opening=1;sample.z=8060;sample.y=72;sample.clock=104
     }
-    model(sample,0);cameraRig(.5,sample);world(camera,prefs.quality,false)
+    cameraRig(.5,sample,0,0);world(camera,prefs.quality,false)
     renderer.shadowMap.autoUpdate=false
     renderer.render(scene,camera)
   }

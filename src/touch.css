@@ -131,6 +131,8 @@ body{overscroll-behavior:none}
 }
 @media(max-width:680px) and (orientation:landscape){
   .touch .brand em{display:none}
+  /* Keep the longest parachute prompt clear of the four flight buttons. */
+  .touch #cue,.touch #cue.landing{left:min(50%,calc(100% - var(--right) - 300px))}
 }
 #touchPad[data-mode=walk] #padHold{top:auto;bottom:0;left:auto;right:0;width:var(--action);background:#ed581aeb;font-size:14px}
 .swapped #touchPad[data-mode=walk] #padHold{left:0;right:auto}
