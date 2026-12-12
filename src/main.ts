@@ -471,21 +471,24 @@ function cameraRig(dt:number,p:Pilot){
   const walk=p.mode==='walk'
   // Pull the camera back as the lines extend, before the canopy reaches full height.
   const f=walk?0:smooth(0,1.9,p.clock),chute=smooth(.03,.54,p.opening)
+  // Leave the valley floor visible over the pilot's shoulders. Ease into
+  // this framing after launch, independently of cliffs passing underneath.
+  const glide=walk||p.suit<0?0:smooth(2,7,p.clock)*(1-chute)
   if(!walk){
     view+=wrap(p.heading-view)*(1-Math.exp(-dt*9))
-    const target=mix(.23+Math.atan2(p.sink,p.speed)*.63+.058*p.trim,.42+.45*p.canopyPitch,chute)
+    const target=mix(.23+Math.atan2(p.sink,p.speed)*.63+.058*p.trim,.42+.45*p.canopyPitch,chute)+.081*glide
     tilt=damp(tilt,target,4,dt)
   }
   const bank=prefs.steady?0:p.roll
-  const yaw=view+bank*.085
+  const yaw=view+bank*(.085+.045*glide)
   dir.set(Math.sin(yaw)*Math.cos(tilt),-Math.sin(tilt),-Math.cos(yaw)*Math.cos(tilt))
   // On tall screens leave space for the banked wing tips and the canopy.
   const portrait=clamp((.88-camera.aspect)*2)
   const sprint=prefs.steady?0:3.5*smooth(1.9,7.85,p.push)*(1-f)
   const fov=59+sprint+f*(prefs.steady?6:clamp((p.airspeed-15)*.335,1,21)+2*p.tuck)-chute*6+portrait*7
   const span=Math.max(12.29,4.2/(camera.aspect*Math.tan(fov*Math.PI/360))+2.7)
-  const length=mix(mix(3.77,4.14,f)+portrait*.63,Math.min(span,24),chute)
-  aim.set(p.x,p.y+(walk?1:0)+mix(.47,.67,f)+chute*1.52,-p.z)
+  const length=mix(mix(3.77,4.14,f)+portrait*.63,Math.min(span,24),chute)+.4*glide
+  aim.set(p.x,p.y+(walk?1:0)+mix(.47,.67,f)+.54*glide+chute*1.52,-p.z)
   eye.copy(aim).addScaledVector(dir,-length)
   if(walk||p.clock<3||p.clear<60){
     const blocked=(d:number)=>aim.y-dir.y*d<surface(aim.x-dir.x*d,-aim.z+dir.z*d)+.19
@@ -503,7 +506,7 @@ function cameraRig(dt:number,p:Pilot){
   }
   camera.position.copy(eye)
   camera.rotation.order='YXZ'
-  camera.rotation.set(-tilt,-yaw,-bank*.19,'YXZ')
+  camera.rotation.set(-tilt,-yaw,-bank*(.19-.045*glide),'YXZ')
   if(Math.abs(camera.fov-fov)>.02){camera.fov=fov;camera.updateProjectionMatrix()}
 }
 const ticks=el('ticks')

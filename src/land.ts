@@ -115,7 +115,9 @@ function basinFloor(x:number,z:number,y:number){
   const point=bell((x-92)/122)
   const near=4225+265*point+rim+54*noise(x/138,3)
   const shore=smooth(4020,4150,z)*(1-smooth(near,near+100,z))
-  const inlet=5080-170*bell((x-166)/105)+rim+74*noise(x/130,30)
+  // A low tongue of grass on the right gives pilots rounding the
+  // headland a visible place to aim before they commit to the crossing.
+  const inlet=5080-298*bell((x-121)/88)+rim+74*noise(x/130,30)
   const farBank=smooth(inlet-151,inlet,z)*(1-smooth(6260,6730,z))
   const width=196+38*noise(z/150,3)+rim*.45
   const beach=2.4+noise(x/85,z/100)*1.6+.58*noise(x/37,z/41)
@@ -148,10 +150,12 @@ function promontory(x:number,z:number,rough:number){
     if(along< -1050)break
     if(along>1050)continue
     const inland=(bend.x-x)*Math.sign(bend.x)
-    // Broaden the foot of the pass on the way out of each lower
-    // turn so that there is flat ground for the parachute approach.
-    const toe=bend.z<6400?(olympus?61:50)+.078*Math.abs(along):
-      72+.48*Math.hypot(28,along)
+    // Keep the nose of each spur, but taper the downstream shoulder
+    // so the next opening comes into view as the pilot rounds the rock.
+    const lower=bend.z>=6400
+    const foot=lower?72+.48*Math.hypot(28,along):(olympus?61:50)+.078*Math.abs(along)
+    const toe=foot+(lower ? .24 : .34)*Math.max(0,along-42)
+      +smooth(55,230,Math.abs(along))*(16*rough+21*noise(z/108,bend.z))
     if(inland<toe||inland>1460)continue
     const edge=inland+smooth(toe,toe+95,inland)*(noise(x/95,z/77)*16+rough*20)
     const crest=along-(edge-155)*.28*Math.sin(bend.z*.005)-rough*58
@@ -159,8 +163,18 @@ function promontory(x:number,z:number,rough:number){
     const crown=bell(crest/width)
     const foothills=bell((crest+95)/440)
     const relief=1+rough*.12+.092*noise(x/80,z/133)+.07*noise(x/200,z/220)
-    const mass=smooth(toe,toe+98,edge)*(1-smooth(500,1460,inland))
-    peak=Math.max(peak,bend.height*mass*(.86*crown+.14*foothills)*relief*(1-smooth(760,1050,Math.abs(along))))
+    // Let the higher, faster suits see past the top of the near wall.
+    // At the lake these slopes descend into a broken, shallow shoreline.
+    const lake=!olympus&&bend.z===12340
+    const slope=142+(lake?325:lower?125:72)*smooth(60,300,Math.abs(along))
+    // At the Narrows the two overlapping faces can read as one solid
+    // wall from above. Recess the upper cliff, retaining the low crag.
+    const narrows=!olympus&&bend.z===5210
+    const face=narrows ? .31*smooth(toe,toe+119,edge)+.69*smooth(toe+50,toe+slope+145,edge) :
+      smooth(toe,toe+slope,edge)
+    const mass=face*(1-smooth(500,1460,inland))
+    const reach=lake?1-smooth(295,660,-along):1
+    peak=Math.max(peak,bend.height*mass*(.86*crown+.14*foothills)*relief*reach*(1-smooth(760,1050,Math.abs(along))))
   }
   return peak
 }
@@ -188,7 +202,7 @@ export function elevation(x:number,z:number){
     bell((rock-center)/width)*bell((z-peak-.46*localX)/length)
   const spurs=olympus?
     430*finger(-238,3230,77,278)+495*finger(382,4110,97,252)+360*finger(-276,5240,92,274)+345*finger(313,5890,83,319):
-    525*finger(236,3510,74,325)+450*finger(-307,4240,87,283)+486*finger(346,5030,103,298)+332*finger(-245,5780,73,230)
+    295*finger(236,3510,97,325)+450*finger(-307,4240,87,283)+486*finger(346,5030,103,298)+332*finger(-245,5780,73,230)
   const flank=wall*(212+ridge*100+erosion*1.1)+ramp*(366+ridge*300+erosion)
   const channel=olympus?smooth(8,110,river):1
   let y=floor-145*smooth(2580,3780,z)*(1-smooth(4590,6590,z))+(1-out)*((erosion*.57+spurs+flank)*channel-36*(1-channel))
@@ -235,7 +249,7 @@ export function elevation(x:number,z:number){
   const crest=Math.max(outer,bluff)
   const rockFace=promontory(x,z,rough)
   const cut=olympus?smooth(12,65,river):
-    1-smooth(6950,7050,z)*(1-smooth(20,88,river-57*smooth(10200,10900,z)))
+    1-smooth(6950,7050,z)*(1-smooth(20,224,river-57*smooth(10200,10900,z)))
   y+=(Math.max(crest,rockFace)+.12*Math.min(crest,rockFace))*cut
   if(olympus&&z>6830&&z<7830){
     // A broad terrace above the fields supports the village on level rock.

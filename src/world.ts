@@ -1,4 +1,4 @@
-import {olympus,launchHeight} from './course.ts'
+import {olympus,launchHeight,bends} from './course.ts'
 import * as T from 'three'
 import {east,north,nx,nz,heights,rng,trees,mix,smooth,lakeLevel,gorge} from './land.ts'
 import {treesGeometry} from './models'
@@ -36,13 +36,19 @@ function forestShade(){
   return tex
 }
 
+// Bake only the current valley's bends into the terrain shader. Kestrel's
+// gravel track stays in the pass down to the near shore of Glacier Lake.
+const valley=olympus?gorge:[gorge[0],...bends.filter(b=>b.z<11000)]
 const common=`
   const bool greece=${olympus};
   const float summit=${launchHeight.toFixed(1)};
-  float gorge(float d){
+  float valleyX(float d){
     float shift=0.;
-    ${gorge.slice(1).map((b,i)=>`shift+=(${b.x-gorge[i].x}.0)*smoothstep(${gorge[i].z}.0,${b.z}.0,d);`).join('\n    ')}
-    return shift+48.*sin(d*.0042)+18.*sin(d*.012)-391.*smoothstep(5850.,6980.,d);}
+    ${valley.slice(1).map((b,i)=>`shift+=(${b.x-valley[i].x}.0)*smoothstep(${valley[i].z}.0,${b.z}.0,d);`).join('\n    ')}
+    return shift;
+  }
+  float gorge(float d){
+    return valleyX(d)+48.*sin(d*.0042)+18.*sin(d*.012)-391.*smoothstep(5850.,6980.,d);}
   uniform sampler2D grain;
   uniform vec3 sunlight;
   uniform float details;
@@ -190,6 +196,18 @@ const landFrag=common+`
       float aa=max(.8,dist*.0012);
       col=mix(col,vec3(.835,.73,.533),.81*(1.-smoothstep(1.7-aa,1.7+aa,path))*min(1.,4./aa));
     }
+    if(!greece&&d>2100.&&d<10600.&&abs(pos.x)<390.){
+      float track=valleyX(d)+24.*sin(d*.008)+8.*sin(d*.022);
+      float path=abs(pos.x-track);
+      float clearing=smoothstep(2100.,2610.,d)*(1.-smoothstep(10200.,10600.,d));
+      clearing*=smoothstep(.51,.89,norm.y);
+      float verge=1.-smoothstep(10.,49.+37.*b,path+14.*(m-.5));
+      col=mix(col,vec3(.62,.60,.325)*(.79+.44*m),.69*clearing*verge);
+      float aa=max(.85,dist*.0017);
+      float width=3.7+1.6*m;
+      float gravel=(1.-smoothstep(width-aa,width+aa,path))*min(1.,width/aa);
+      col=mix(col,vec3(.82,.745,.594)*(.86+.27*patches),clearing*gravel);
+    }
     if(dist<950.){
       float veins=fb(vec2(pos.x*.29+pos.z*.11,pos.y*.91+pos.x*.19+pos.z*.076+m*3.));
       veins=mix(fb(p*.17),veins,max(.05,stone));
@@ -227,7 +245,7 @@ const landFrag=common+`
     #endif
     // Local haze separates overlapping cliffs in the tight turns.
     float valleyMist=smoothstep(2300.,3100.,d)*(1.-smoothstep(10200.,13800.,d));
-    float depth=dist*.000177+max(0.,1100.-pos.y)*.000067+.23*valleyMist*smoothstep(100.,1400.,dist);
+    float depth=dist*.000177+max(0.,1100.-pos.y)*.000067+.30*valleyMist*smoothstep(60.,980.,dist);
     vec3 mist=mix(vec3(.41,.609,.76),horizon(dir),smoothstep(400.,8500.,dist));
     col=mix(col,mist,1.-exp(-depth));
     col+=vec3(.18,.108,.042)*pow(max(0.,dot(dir,sunlight)),6.);

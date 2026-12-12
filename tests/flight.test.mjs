@@ -409,6 +409,21 @@ test('glide speeds up after launch but opens and lands at normal speed',()=>{
   for(let n=0;n<8*120;n++)rig.tick(0,0)
   assert.equal(rig.pace,1)
 })
+test('the next opening is visible from the inside approach 200 m before each bend',()=>{
+  // Sample a sightline from a mid-height glide, offset toward the rock,
+  // to the lower part of the next gap. No turn prompts or steering script.
+  for(let i=0;i<bends.length-1;i++){
+    const b=bends[i],next=bends[i+1]
+    const x=b.x-35*Math.sign(b.x),z=b.z-200
+    const y=ground(b.x,b.z)+450
+    const target=ground(next.x,next.z)+90
+    for(let d=0;d<next.z-z;d+=4){
+      const t=d/(next.z-z)
+      const clearance=y+(target-y)*t-ground(x+(next.x-x)*t,z+d)
+      assert.ok(clearance>0,`Bend at ${b.z} m hides the opening at ${next.z} m`)
+    }
+  }
+})
 test('guidance changes sides between bends and quiets down on a good line',()=>{
   const p=start()
   for(const b of bends){

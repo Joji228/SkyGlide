@@ -110,6 +110,11 @@ label{gap:6px}input{accent-color:var(--accent)}
 #target,#timer{padding:7px 10px;background:#0e1a25b8}
 #target{border-radius:6px 0 0 6px;border-left:3px solid var(--accent)}
 #timer{border-radius:0 6px 6px 0;color:#ffbe8e}
+@media(max-width:1060px){
+  body:not(.touch) #course{grid-template-columns:auto;justify-items:start;gap:3px;font-size:12px}
+  body:not(.touch) #course>*{grid-column:1;border-radius:4px;padding:4px 7px}
+  body:not(.touch) #cue{font-size:14px;padding:7px 10px}
+}
 #near,#pinned{grid-column:span 2;justify-self:start;color:#c0f5dd;background:#0a2522c7;padding:5px 9px;border-radius:4px}
 #pinned{color:#ffdaae;background:#1a1b22c7}
 #near.scoring,#pinned.scoring{background:#a7f4ce;color:#0c3329;text-shadow:none}
