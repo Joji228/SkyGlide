@@ -7,7 +7,7 @@ import {membranes,type Limb} from './fabric'
 import {canopy} from './canopy'
 import {Wardrobe,patch,ripstop} from './textile'
 import {clamp,surface,mix,smooth,rng} from './land'
-import {wrap,type Pilot} from './sim'
+import type {Pilot} from './sim'
 
 const ink=0x141d2a, carbon=0x232e3b, slate=0x465564, trim=0xe6e7dc
 const blaze=0xff5214, orange=0xff8421, rubber=0x0d1117, buckle=0x8999a2
@@ -486,7 +486,7 @@ export function avatar(scene:T.Scene){
     }),transparent:true,depthWrite:false})
   const shadow=mesh(scene,new T.PlaneGeometry(1.11,1.11),shade,0,0,0)
   shadow.rotation.x=-Math.PI/2;shadow.castShadow=false
-  return (p:Pilot & {impactTime?:number},time:number,view=p.yaw,tilt=.17)=>{
+  return (p:Pilot & {impactTime?:number},time:number,tilt=.17)=>{
     rack.dress(root,p.suit)
     const impact=p.impactTime??0,collapse=smooth(0,.37,impact)
     const recoil=Math.sin(Math.PI*smooth(0,.34,impact))+.21*Math.sin(Math.PI*smooth(.34,.61,impact))
@@ -526,7 +526,7 @@ export function avatar(scene:T.Scene){
     body.rotation.set(-.047-.062*speed-.13*run-.009*breath-glide*pitchDown+.21*attack-.19*spring-.44*leap
       +open*(.16-.37*p.canopyPitch),
       -(.08+.06*run)*cycle-.038*twist,-roll*.94+.028*cycle+.68*shift,'ZXY')
-    const look=walk?clamp(wrap(p.yaw-view),-.85,.85):0
+    const look=p.headYaw*(walk?1:1-smooth(0,.36,p.clock))
     head.rotation.set(.051+.86*glide+.012*breath+.22*leap+.11*spring-(walk?.6*(tilt-.17):0),
       look-.31*roll+.062*Math.sin(time*.96),roll*.18,'YXZ')
     pack.scale.z=1-.24*smooth(.08,.36,p.opening)

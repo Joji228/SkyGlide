@@ -16,7 +16,7 @@ export class Pilot {
   boots=0;diveKit=0;slider=0;brakes=0
   throughGap=false
   brakeNow=false
-  x=0;z=startZ;y=1650;yaw=0;heading=0
+  x=0;z=startZ;y=1650;yaw=0;heading=0;headYaw=0
   elapsed=0;split=0;lowPay=0;skim=0;progress=0
   stride=0;motion=0;clock=0;speed=0;sink=0;roll=0;lift=0;range=0;clear=0;opening=0
   walkX=0;walkZ=0;run=0;push=0
@@ -87,6 +87,11 @@ export class Pilot {
     this.run=damp(this.run,smooth(1.85,4.4,speed),12,dt)
     this.y=damp(this.y,footing(this.x,this.z),24,dt)
     if(speed>.08)this.yaw+=wrap(Math.atan2(this.walkX,this.walkZ)-this.yaw)*(1-Math.exp(-15*dt))
+    // The sideways component of the view passes smoothly through zero
+    // at a face-on view, where a wrapped angle would flip from +π to -π.
+    const gaze=.85*Math.sin(this.yaw-view)
+    const next=damp(this.headYaw,gaze,13,dt)
+    this.headYaw+=clamp(next-this.headYaw,-3.8*dt,3.8*dt)
     this.stride+=speed*dt*Math.PI/this.stepLength
     // Walking and side-stepping stop safely. A positive sprint command
     // also lets a player who already walked to the lip run straight off.

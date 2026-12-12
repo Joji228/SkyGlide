@@ -77,7 +77,7 @@ let takeoffZ=0,takeoffYaw=0
 let syncGPU=false
 const gl=renderer.getContext(),pixel=new Uint8Array(4)
 const prior=new Pilot(),pose=new Pilot()
-const interpolated=['x','y','z','yaw','heading','roll','stride','motion','clock','opening','run','trim','left','right','tail','travel','rollRate','buffet','canopyPitch','canopyRoll'] as const
+const interpolated=['x','y','z','yaw','headYaw','heading','roll','stride','motion','clock','opening','run','trim','left','right','tail','travel','rollRate','buffet','canopyPitch','canopyRoll'] as const
 const keys=new Set<string>()
 const aim=new T.Vector3(),eye=new T.Vector3(),dir=new T.Vector3()
 const touch=touchControls(canvas,()=>p,launch,()=>{
@@ -518,7 +518,7 @@ function hud(){
 function draw(dt:number){
   if(impact.visible){
     impact.draw(dt,camera,prefs.steady)
-    model(impact.pose,clock,view,tilt)
+    model(impact.pose,clock,tilt)
     world(camera,prefs.quality,false,clock)
     renderer.shadowMap.autoUpdate=false
     renderer.render(scene,camera)
@@ -540,7 +540,7 @@ function draw(dt:number){
     const push=1-smooth(0,.42,pose.clock)
     pose.z+=takeoffZ*push;pose.yaw+=takeoffYaw*push
   }
-  cameraRig(dt,pose);model(pose,clock,view,tilt);deck(clock,Math.hypot(p.x,p.z))
+  cameraRig(dt,pose);model(pose,clock,tilt);deck(clock,Math.hypot(p.x,p.z))
   world(camera,prefs.quality,walk,clock)
   renderer.shadowMap.autoUpdate=walk||p.clock<2
   renderer.render(scene,camera)

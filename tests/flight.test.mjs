@@ -23,6 +23,28 @@ function run(bank,brake=true,rate=120,suit=2,tuning=0) {
   }
   return p
 }
+test('the head follows both camera orbit directions smoothly across a face-on view',()=>{
+  for(const direction of [-1,1]){
+    const p=new Pilot()
+    for(let i=0;i<=720;i++){
+      const before=p.headYaw
+      p.move(0,0,direction*i*Math.PI/180,step)
+      assert.ok(Math.abs(p.headYaw-before)<.017)
+      if(i%360===90)assert.ok(direction*p.headYaw<-.8)
+      if(i%360===270)assert.ok(direction*p.headYaw>.8)
+      if(i%360===180)assert.ok(Math.abs(p.headYaw)<.16)
+    }
+    // Even a very fast swipe should not snap between the two extremes.
+    for(const angle of [Math.PI/2,-Math.PI/2,Math.PI]){
+      for(let i=0;i<120;i++){
+        const before=p.headYaw
+        p.move(0,0,angle,step)
+        assert.ok(Math.abs(p.headYaw-before)<.032)
+      }
+    }
+    assert.ok(Math.abs(p.headYaw)<.001)
+  }
+})
 test('walking can stop at the edge, a forward sprint triggers takeoff',()=>{
   const p=new Pilot()
   p.action();assert.equal(p.mode,'walk')
