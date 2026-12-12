@@ -1,5 +1,6 @@
+import {armSpan,legSpan} from './launch.ts'
 import type {Pilot} from './sim.ts'
-import {brakeSink,diveReduction,openingTime} from './gear.ts'
+import {brakeSink,diveReduction,openingTime,pitchResponse} from './gear.ts'
 import {clamp,mix,noise,smooth,surface} from './land.ts'
 
 // Simulation units are metres, seconds and radians. X is east, Z is down
@@ -106,7 +107,7 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const density=1.225*Math.exp(-(p.y+1190)/9500)
   const q=.5*density*u*u
   const gamma=Math.atan2(down,horizontal)
-  const reach=smooth(.26,1.65,p.clock)
+  const reach=armSpan(p.clock)
   // Ram air fills the cells as pressure builds. Twisting the suit unloads
   // the inside arm. The fabric holds pressure briefly on unloading.
   const fill=reach*q/(q+suit.loss)
@@ -114,7 +115,7 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const response=1-Math.exp(-dt*8)
   p.left+=response*(clamp(fill*(1+bias))-p.left)
   p.right+=response*(clamp(fill*(1-bias))-p.right)
-  p.tail+=(1-Math.exp(-dt*5.5))*(fill*smooth(.42,1.46,p.clock)*(1-.18*Math.max(0,p.trim))-p.tail)
+  p.tail+=(1-Math.exp(-dt*5.5))*(fill*legSpan(p.clock)*(1-.18*Math.max(0,p.trim))-p.tail)
   const pressure=.36*(p.left+p.right)+.28*p.tail
   const authority=smooth(32,900,q)*reach
   // Roll torque comes from differential load. Aerodynamic damping grows
@@ -127,7 +128,10 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const resistance=7.6+clamp(u/65)*2.5
   p.rollRate+=dt*suit.roll*(34*suit.roll*(bank-p.roll)-resistance*p.rollRate)
   p.roll+=p.rollRate*dt
-  p.trimRate+=dt*suit.trim*(34*suit.trim*(pitch-p.trim)-(8.8+1.4*authority)*p.trimRate)
+  // Scale spring and damping together so faster pitch response doesn't
+  // increase the final angle or introduce extra oscillation.
+  const responseRate=suit.trim*pitchResponse(p.pitchKit)
+  p.trimRate+=dt*responseRate*(34*responseRate*(pitch-p.trim)-(8.8+1.4*authority)*p.trimRate)
   p.trim+=dt*p.trimRate
 
   // A simplified lift/drag polar. Neutral posture damps steep excursions,

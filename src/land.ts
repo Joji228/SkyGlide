@@ -21,8 +21,14 @@ function ridges(x:number,z:number){
   }
   return s
 }
-const bed=[[0,1650],[12,1330],[100,1210],[360,1080],[730,970],[900,915],[1260,665],[1620,510],[1990,400],[2290,325],[2600,124],[2900,0],[4600,0],[6000,320]]
+const bed=[[0,1650],[12,1330],[100,1210],[360,1080],[730,970],[900,915],[1260,665],[1620,510],[1990,400],[2290,325],[2600,124],[2900,0],[4600,0],[6000,320],[6880,710]]
 const bell=(v:number)=>Math.exp(-v*v)
+function riverOffset(x:number,z:number){
+  return Math.abs(x+193.5-43*Math.sin(z*.011)-12*Math.sin(z*.022))
+}
+function riverWidth(z:number){
+  return 10+smooth(3710,4220,z)*36*(1-smooth(5030,5630,z))+2.6*Math.sin(.041*z)
+}
 export function elevation(x:number,z:number){
   const ax=Math.abs(x)
   if(z<=0 && ax<24 && z>=-28){
@@ -72,14 +78,28 @@ export function elevation(x:number,z:number){
   const far=smooth(800,3720,radius)
   const high=1690+noise(x/2450,z/2300)*445+ridges(x/2160+4,z/2080)*830
     +610*smooth(2400,6000,radius)+rough*49
-  const basin=smooth(4140+noise(x/140,70)*120,4520,z)*(1-smooth(5000,6900,z))
+  const basin=smooth(4110+noise(x/97,70)*132,4520,z)*(1-smooth(5000,6900,z))
   const spur=bell((z-6300)/860)*bell(x/1300)
   const raw=mix(y,high,far)-basin*70*bell((x+220)/900)-spur*360
-  // Two gently sloping beaches, separated by the open lake.
-  if(z<=4020||z>=6260||ax>=295)return raw
-  const shore=smooth(4020,4150,z)*(1-smooth(4290,4420,z))
-  const farBank=smooth(4900,5080,z)*(1-smooth(6010,6260,z))
-  return mix(raw,2.4+noise(x/85,z/100)*1.6,(shore+farBank)*(1-smooth(160,295,ax)))
+  // A low gravel spit under the east approach, a deeper inlet at the
+  // river mouth, and a long runout for fast glides on the far bank.
+  if(z<=4020||z>=6730||ax>=410)return raw
+  const rim=22*noise(x/53,z/61)+8*noise(x/23,z/35)
+  const point=bell((x-92)/122)
+  const near=4225+265*point+rim+54*noise(x/138,3)
+  const shore=smooth(4020,4150,z)*(1-smooth(near,near+100,z))
+  const inlet=5080-170*bell((x-166)/105)+rim+74*noise(x/130,30)
+  const farBank=smooth(inlet-151,inlet,z)*(1-smooth(6260,6730,z))
+  const width=196+38*noise(z/150,3)+rim*.45
+  const beach=2.4+noise(x/85,z/100)*1.6+.58*noise(x/37,z/41)
+  const edge=(shore+farBank)*(1-smooth(width,width+116,ax))
+  const coves=smooth(160,280,ax)*(1-smooth(328,410,ax))*smooth(4131,4270,z)*(1-smooth(5000,5250,z))
+  const bedHeight=mix(raw,beach,edge)+coves*(28*noise(x/67,z/83)+13*noise(x/36,z/39))
+  // Keep the stream below the gravel banks, including at the two
+  // junctions with the lake. Ease back into the valley at its source.
+  if(x> -65||x< -335)return bedHeight
+  const channel=(1-smooth(5,38,riverOffset(x,z)-riverWidth(z)))*smooth(4020,4160,z)*(1-smooth(6190,6520,z))
+  return mix(bedHeight,Math.min(bedHeight,-.7+.0031*Math.max(0,z-5050)),channel)
 }
 function axis(ranges:number[][]){
   const a=[ranges[0][0]]
@@ -112,8 +132,7 @@ export const surface=(x:number,z:number)=>Math.max(lakeLevel,ground(x,z))
 export function isWater(x:number,z:number,bed=ground(x,z)){
   if(bed<lakeLevel)return true
   if(z<=2830||Math.abs(x)>=510||bed>=12)return false
-  const river=Math.abs(x+193.5-43*Math.sin(z*.011)-12*Math.sin(z*.022))
-  return river<10+smooth(3710,4220,z)*46
+  return riverOffset(x,z)<riverWidth(z)
 }
 
 export type Tree={x:number,z:number,y:number,h:number}
@@ -131,6 +150,7 @@ for(let i=0;i<66100;i++){
   if(Math.abs(ground(x+4,z)-y)>4||Math.abs(ground(x,z+4)-y)>4)continue
   const h=(8+roll()*15)*(1-.44*smooth(1100,1420,y)),t={x,z,y,h}
   if(z>80&&z<290&&Math.abs(x)<36)continue
+  if(z>4000&&isWater(x,z,y))continue
   trees.push(t)
   const id=key(x,z)
   if(!cells.has(id))cells.set(id,[])

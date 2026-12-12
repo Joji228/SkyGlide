@@ -80,7 +80,13 @@
           <button aria-controls="displaySettings" aria-pressed="false">Display</button>
           <button aria-controls="audioSettings" aria-pressed="false">Audio</button>
           <button aria-controls="guide" aria-pressed="false">Controls</button>
+          <button aria-controls="codes" aria-pressed="false">Codes</button>
         </nav>
+        <form id="codes" hidden>
+          <label for="code">Cheat code</label>
+          <div><input id="code" type="text" maxlength="32" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Enter code"><button type="submit" class="primary">Apply</button></div>
+          <p role="status" id="codeStatus"></p>
+        </form>
         <div id="flightSettings">
           <div class="setting">Steering <div class="segments" id="steer"><button>WASD</button><button>WASD + mouse</button></div></div>
           <div class="setting" id="sense"><label for="gain">Sensitivity</label><input id="gain" type="range" min="0.3" max="2.1" step="0.1"><label><input id="invert" type="checkbox"> Invert Y</label></div>

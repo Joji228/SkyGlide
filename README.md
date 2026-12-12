@@ -20,11 +20,11 @@ Take the wide **west bowl** to learn the turns. Try the tighter **east notch** f
 
 <p align="center">
   <img src="docs/screenshots/split-crag.jpg" width="49%" alt="Flying between the spires of Split Crag at 243 km/h">
-  <img src="docs/screenshots/shop.jpg" width="49%" alt="The gear shop showing the Kestrel suit and its dive upgrade">
+  <img src="docs/screenshots/shop.jpg" width="49%" alt="The gear shop showing the Apex suit and its dive upgrade">
 </p>
 
-**Four wingsuits · 15 upgrade levels · Five challenges**<br>
-Compare glide distances in the shop, tune your kit and pin a challenge to the flight display. Each suit has a separate meadow time to beat on each route. Gear, earnings and records stay in your browser.
+**Four wingsuits · 30 upgrade levels · Five challenges**<br>
+Each upgrade has five levels. Tune glide, sprint speed, dive drag, parachute opening, brakes and pitch response. Compare distances in the shop and pin a challenge to the flight display. Each suit has a separate meadow time to beat on each route. Gear, earnings and records stay in your browser.
 
 ## Controls
 
@@ -38,6 +38,13 @@ Compare glide distances in the shop, tune your kit and pin a challenge to the fl
 | Shop, retry, pause | G, R, Esc | Shop or pause menu |
 
 Use a WebGL 2 browser. Phones start on Low graphics and support portrait and landscape. Pause to change quality, swap the joystick side, enable auto deploy or disable blood effects.
+
+<details>
+<summary>Want to try upgrades right away?</summary>
+
+Pause, open **Codes**, enter `joji` and press **Apply**. Each entry adds $10,000 to your in-game balance. Buy the Hand-me-down suit first to unlock upgrades.
+
+</details>
 
 **Offline on desktop** · Extract the ZIP and open `dist/index.html`.
 

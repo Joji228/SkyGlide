@@ -10,18 +10,27 @@ export const gear=(i:number)=>i===-1?rig:suits[i]
 export const upgrades=[
   {name:'Seam tape',price:40,description:'Seal exposed stitching to reduce drag.'},
   {name:'Flush zippers',price:180,description:'Smooth the airflow over your arms and legs.'},
-  {name:'Low-profile rig',price:380,description:'Tuck the harness closer to your back.'}
+  {name:'Low-profile rig',price:380,description:'Tuck the harness closer to your back.'},
+  {name:'Sealed vents',price:690,description:'Reduce leakage at the inlets.'},
+  {name:'Race fairing',price:990,description:'Smooth the airflow past your pack.'}
 ]
 export const tracks=[
   {key:'tuning',name:'Glide',effect:'Less drag at cruising speed',items:upgrades},
   {key:'boots',name:'Sprint',effect:'Faster takeoff from the deck',items:[
-    {name:'Grip soles',price:100},{name:'Light boots',price:300},{name:'Carbon plates',price:650}]},
+    {name:'Grip soles',price:100},{name:'Light boots',price:300},{name:'Carbon plates',price:650},
+    {name:'Race spikes',price:860},{name:'Spring soles',price:1120}]},
   {key:'diveKit',name:'Dive',effect:'Less resistance in a full dive',items:[
-    {name:'Streamlined cuffs',price:160},{name:'Race sleeves',price:420},{name:'Airfoil grippers',price:850}]},
+    {name:'Streamlined cuffs',price:160},{name:'Race sleeves',price:420},{name:'Airfoil grippers',price:850},
+    {name:'Flush grips',price:1050},{name:'Speed panels',price:1360}]},
   {key:'slider',name:'Opening',effect:'Faster parachute inflation',items:[
-    {name:'Pilot chute',price:140},{name:'Mesh slider',price:380},{name:'Light canopy',price:790}]},
+    {name:'Pilot chute',price:140},{name:'Mesh slider',price:380},{name:'Light canopy',price:790},
+    {name:'Split slider',price:980},{name:'Vented cells',price:1280}]},
   {key:'brakes',name:'Brakes',effect:'Softer touchdown under full brake',items:[
-    {name:'Brake toggles',price:120},{name:'Trim lines',price:320},{name:'Flare canopy',price:710}]}
+    {name:'Brake toggles',price:120},{name:'Trim lines',price:320},{name:'Flare canopy',price:710},
+    {name:'Deep flaps',price:930},{name:'Split brakes',price:1200}]},
+  {key:'pitchKit',name:'Pitch',effect:'Quicker dives and pullouts',items:[
+    {name:'Arm grips',price:90},{name:'Stiff ribs',price:250},{name:'Hip straps',price:490},
+    {name:'Trim tabs',price:760},{name:'Flex spars',price:1080}]}
 ] as const
 export type Track=typeof tracks[number]
 export const testSuit=2
@@ -30,8 +39,8 @@ export type Career=Equipment & {credits:number;highest:number;equipped:number;ba
 export const installed=(c:Career)=>tracks.reduce((sum,t)=>sum+c[t.key],0)
 export const capacity=tracks.reduce((sum,t)=>sum+t.items.length,0)
 export function equipment(c:Career):Equipment{
-  const {tuning,boots,diveKit,slider,brakes}=c
-  return {tuning,boots,diveKit,slider,brakes}
+  const {tuning,boots,diveKit,slider,brakes,pitchKit}=c
+  return {tuning,boots,diveKit,slider,brakes,pitchKit}
 }
 type Flight={throughGap:boolean;progress:number;split:number;lowPay:number;line:string}
 export const challenges=[
@@ -64,13 +73,19 @@ export function readCareer(raw:string|null):Career{
   const equipped=highest<0||data?.equipped===-1?-1:valid(data?.equipped,highest)
   const badges=highest<0?0:valid(data?.badges,(1<<challenges.length)-1)
   const pin=data.pin??-1
-  const level=(key:Track['key'])=>highest<0?0:valid(data?.[key],3)
+  const level=(key:Track['key'])=>highest<0?0:valid(data?.[key],5)
   return {
     credits:valid(data?.credits,Number.MAX_SAFE_INTEGER),
     highest,equipped,badges,
     pin:Number.isInteger(pin)&&pin>=0&&pin<challenges.length&&!(badges&(1<<pin))?pin:-1,
-    tuning:level('tuning'),boots:level('boots'),diveKit:level('diveKit'),slider:level('slider'),brakes:level('brakes')
+    tuning:level('tuning'),boots:level('boots'),diveKit:level('diveKit'),slider:level('slider'),brakes:level('brakes'),pitchKit:level('pitchKit')
   }
+}
+export function redeem(c:Career,code:string){
+  const award=10000
+  if(code.trim()!=='joji'||!Number.isSafeInteger(c.credits+award))return 0
+  c.credits+=award
+  return award
 }
 export function chooseSuit(c:Career,index:number){
   const suit=gear(index)
@@ -107,10 +122,10 @@ export const money=(n:number)=>'$'+n.toLocaleString('en-US')
 // Reference distances from neutral west-bowl runs, in metres before
 // deployment. Show the real equipment trade-off before spending credits.
 const reference=[
-  [3090,3120,3150,3190],
-  [3410,3460,3510,3560],
-  [3740,3790,3850,3900],
-  [5070,5180,5290,5410]
+  [3090,3120,3150,3190,3220,3260],
+  [3420,3460,3510,3560,3610,3660],
+  [3740,3790,3850,3900,3960,4020],
+  [5070,5180,5290,5410,5540,5680]
 ]
 export const estimate=(suit:number,tuning:number)=>reference[suit][tuning]
 export const destinations=[

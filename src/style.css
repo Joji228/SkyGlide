@@ -120,3 +120,12 @@ label{gap:6px}input{accent-color:var(--accent)}
 @media(orientation:landscape) and (max-height:355px){
   .touch #course{top:calc(var(--top) + 115px)}
 }
+#codes{padding:10px 0}
+#codes label{display:block;font-weight:700;margin-bottom:8px}
+#codes div{display:flex;gap:8px}
+#code{flex:1;min-width:0;background:#08121b;color:white;border:1px solid #ffffff36;font:inherit;font-size:16px}
+#code:focus{outline:2px solid var(--accent)}
+#code,#codes button{padding:11px 14px;border-radius:8px}
+#codes button{font-weight:700;background:var(--accent);color:white}
+#settings #codeStatus{min-height:1.45em;color:#a7f4ce}
+@media(max-width:420px){#categories{justify-content:space-between;gap:4px}#categories button{font-size:clamp(11px,3.55vw,14px)}}

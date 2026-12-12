@@ -6,7 +6,7 @@ import {avatar} from './pilot'
 import {Pilot,autoHeight,freefallHeight,freefallCue,damp,step,wrap} from './sim'
 import {clamp,surface,mix,smooth} from './land'
 import {Wind} from './wind'
-import {readCareer,reward,coursePay,destinations,suits,gear,money,saveKey,testSuit,capacity,installed,equipment,challenges,collect} from './career'
+import {readCareer,redeem,reward,coursePay,destinations,suits,gear,money,saveKey,testSuit,capacity,installed,equipment,challenges,collect} from './career'
 import {Impact,fatal} from './impact'
 import {touchControls,touchDevice} from './touch'
 import './touch.css'
@@ -91,6 +91,7 @@ const shop=createShop(renderer,hero,model,career,saveCareer,closeShop,()=>{
 function openShop(){
   if(impact.playing||!el('shop').hidden||p.mode!=='walk'&&p.mode!=='end')return
   resetImpact()
+  el('codeStatus').textContent=''
   returnToPause=paused
   paused=true;clear();release();wind.update(p,true)
   shop.open()
@@ -132,7 +133,7 @@ resize()
 addEventListener('resize',resize)
 screen.orientation?.addEventListener('change',()=>touch.reset())
 if(!document.fullscreenEnabled)el('screen').hidden=true
-function clear(keepStick=false){keys.clear();touch.reset(keepStick);drag=false;mouseX=mouseY=0;acc=0}
+function clear(keepStick=false){releaseSteering();touch.reset(keepStick);acc=0}
 function setQuality(q:number){
   if(q===prefs.quality)return
   prefs.quality=q;resize();settings();save()
@@ -188,6 +189,8 @@ function pause(){
   el('hud').inert=true
   el('shade').hidden=el('settings').hidden=el('resume').hidden=false
   el('result').hidden=true;el('retry').classList.remove('primary')
+  input('code').value=''
+  el('codeStatus').textContent=''
   el('menuShop').hidden=p.mode!=='walk'
   el('menuShop').textContent='Suit shop · '+money(career.credits)
   el('tag').textContent='Kestrel Pass';el('modalName').textContent='Paused'
@@ -289,6 +292,21 @@ function selectCategory(id:string){
   }
 }
 for(const button of categories)button.onclick=()=>selectCategory(button.getAttribute('aria-controls')!)
+el('codes').onsubmit=e=>{
+  e.preventDefault()
+  const field=input('code'),status=el('codeStatus')
+  const award=redeem(career,field.value)
+  if(!award){
+    status.textContent='Unknown code. Try again.'
+    field.select()
+    return
+  }
+  field.value=''
+  const balance=money(career.credits)
+  el('wallet').textContent=balance
+  el('menuShop').textContent='Suit shop · '+balance
+  status.textContent='+'+money(award)+' · Balance '+balance+(saveCareer()?'':' · Session only')
+}
 el('menu').onclick=pause
 el('fps').onclick=()=>{selectCategory('displaySettings');pause()}
 el('resume').onclick=resume
@@ -315,8 +333,13 @@ addEventListener('blur',pause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
+  if(e.ctrlKey||e.altKey||e.metaKey)return
   if(!el('shop').hidden)return
+  if(e.target===input('code')&&e.code!=='Escape'){
+    if(e.repeat&&e.code==='Enter')e.preventDefault()
+    return
+  }
+  if(e.repeat)return
   if(!prefs.muted)wind.start()
   const k=e.code
   if(k==='KeyG'){openShop();return}
@@ -328,16 +351,29 @@ addEventListener('keydown',e=>{
   if(k==='Space'){e.preventDefault();if(p.canDeploy)launch();return}
   keys.add(k)
 })
+// A native context menu can consume keyup and pointerup. Neutralise
+// steering even when the secondary button was pressed during a drag.
+function releaseSteering(){
+  keys.clear();drag=false;mouseX=mouseY=0
+}
+el('game').oncontextmenu=e=>{
+  if(paused||p.mode==='end')return
+  e.preventDefault()
+  releaseSteering()
+}
 canvas.onpointerdown=e=>{
   if(e.pointerType==='touch'||paused||p.mode==='end')return
+  if(e.button!==0){releaseSteering();return}
   if(!prefs.muted)wind.start()
   drag=true
   if(document.pointerLockElement!==canvas)canvas.setPointerCapture(e.pointerId)
   capture()
 }
-canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=false}
+canvas.onpointerup=canvas.onlostpointercapture=()=>{drag=false}
+canvas.onpointercancel=e=>{if(e.pointerType!=='touch')releaseSteering()}
 addEventListener('mousemove',e=>{
-  if(paused||(!drag&&document.pointerLockElement!==canvas))return
+  if(!(e.buttons&1))drag=false
+  if(paused||e.buttons&2||(!drag&&document.pointerLockElement!==canvas))return
   const dx=e.movementX*prefs.gain,dy=e.movementY*prefs.gain*(prefs.invert?-1:1)
   if(p.mode==='walk'){view+=dx*.004;tilt=clamp(tilt+dy*.004,-.22,1.08)}
   else if(prefs.mouse){
@@ -573,6 +609,9 @@ function exposeTestControls(){
     get memory(){return renderer.info.memory},
     setQuality,restart,resume,launch,draw,
     sync(enabled:boolean){syncGPU=enabled},
+    joints(){
+      return model(p,clock).flatMap(({hip,knee,boot})=>[hip,knee,boot])
+    },
     portrait(yaw:number,elevation:number,distance:number){
       // Controlled viewing angles for checking attachments and seams.
       camera.position.set(p.x+distance*Math.sin(yaw)*Math.cos(elevation),

@@ -13,7 +13,7 @@ export const wrap=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v))
 export class Pilot {
   mode:Mode='walk'
   suit=2;tuning=0
-  boots=0;diveKit=0;slider=0;brakes=0
+  boots=0;diveKit=0;slider=0;brakes=0;pitchKit=0
   throughGap=false
   brakeNow=false
   x=0;z=startZ;y=1650;yaw=0;heading=0;headYaw=0
@@ -37,9 +37,9 @@ export class Pilot {
   get brakeHeight(){return 22+18*Math.max(0,this.trim)}
   get overMeadow(){return this.z>2760}
   get sprintSpeed(){return sprintSpeed(this.boots)}
-  get stepLength(){return mix(.78,1.32,this.run)+.35*smooth(4,7.85,this.push)}
-  get stance(){return mix(.51,.305,this.run)-.052*smooth(4,7.85,this.push)}
-  get spring(){return this.run*smooth(-2.6,-1.15,this.z)*(1-smooth(-1.15,-.52,this.z))}
+  get stepLength(){return mix(.78,1.32,this.run)+.47*smooth(4,8.85,this.push)}
+  get stance(){return mix(.51,.265,this.run)-.072*smooth(4,8.85,this.push)}
+  get spring(){return this.run*smooth(-2.75,-1.42,this.z)*(1-smooth(-1.42,-.64,this.z))}
   // Coach the approach, never override the player's steering. Project the
   // current ground track only while level enough to hold that course.
   cragHint(){

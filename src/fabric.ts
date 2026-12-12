@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {mesh} from './models'
-import {mix,smooth} from './land'
+import {clamp,mix,smooth} from './land'
 import {Wardrobe,patch,ripstop,tear} from './textile'
 import type {Pilot} from './sim'
 
@@ -234,8 +234,10 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
     // Pressure and load come from the same cells that produce lift. Use
     // distance through the air for wave phase so fabric slows with the flow.
     const phase=p.travel*.76,press=p.tail*(1-collapse)
-    const tension=smooth(12,65,p.airspeed)*spread
-    const ripple=tension*(.009+.011*Math.abs(p.buffet)+.006*Math.abs(p.trimRate))*(p.suit===0?1.32:1)
+    // Loose fabric catches the initial airflow before the cells stiffen.
+    const tension=smooth(8,38,p.airspeed)*spread
+    const billow=spread*(1-press)*(1-smooth(1.6,3,p.clock))
+    const ripple=tension*(.009+.027*billow+.011*Math.abs(p.buffet)+.006*Math.abs(p.trimRate))*(p.suit===0?1.32:1)
     const load=Math.min(1.7,p.lift)
     const ridge=p.suit===1,apex=p.suit===3,surplus=p.suit===0
     const length=apex?.18:ridge?-.08:surplus?-.035:0
@@ -254,6 +256,7 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
       const flight=spread*(1-open)
       const fold=1-flight,reach=mix(.88,.58,flight)
       const shoulder=limbs[k].arm.position
+      const hip=limbs[k].hip.position
       for(let i=0;i<=50;i++){
         const u=i/50
         if(u<.5)point.lerpVectors(shoulder,elbow,2*u)
@@ -276,7 +279,10 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
         const baseY=mix(.48,mid.y,v)
         const baseZ=mix(.014,mid.z,v)
         const strength=1-smooth(0,.41,v),leg=smooth(.48,.98,v)
-        const slack=fold*arc,crease=3*v+.7*(1-collapse)*Math.sin(clock*2.7+v)
+        // Gather each folded side against its own thigh and calf.
+        // A straight wrist-to-ankle seam cuts across a bent knee.
+        const gather=fold*smooth(.19,.57,v)
+        const slack=fold*arc*(1-.64*gather),crease=3*v+.7*(1-collapse)*Math.sin(clock*2.7+v)
         const sin=Math.sin(crease),cos=Math.cos(crease)
         const drape=fold*(1-open)*smooth(0,.18,v)*(1-smooth(.22,.69,v))
         const tuck=.075*slack*(1-smooth(.24,.6,v))
@@ -290,16 +296,23 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
           x=mix(x,mix(mid.x,ankle.x,u)+sign*.048*arc,leg)
           y=mix(y,mix(mid.y,ankle.y,u),leg)
           z=mix(z,mix(mid.z,ankle.z,u),leg)
+          if(gather>0){
+            const along=(v-.30)*.76+u*.465
+            const thigh=clamp(along*2),shin=clamp(along*2-1)
+            x=mix(x,mix(mix(hip.x,mid.x,thigh),ankle.x,shin)+sign*(.105-.044*shin+.013*curve),gather)
+            y=mix(y,mix(mix(hip.y,mid.y,thigh),ankle.y,shin),gather)
+            z=mix(z,mix(mix(hip.z,mid.z,thigh),ankle.z,shin),gather)
+          }
           const pleat=slack?col.sin*cos+col.cos*sin:0
           x+=sign*(.044*slack*(1+.68*pleat)+.025*pressure*arc)*col.width
           // Keep the fabric under the folded sleeve. Let the gripper hang
           // vertically from the outside of the palm as the pilot walks.
           x-=sign*.048*drape
           x+=sign*.076*pressure*(scoop-v)*curve
-          y-=.13*slack*curve
+          y-=.10*slack*curve*(1-gather)
           z+=.098*pressure*arc*(1-.38*v)*col.bulge+slack*(.049+.051*pleat)-tuck
           z+=arc*pressure*((load-1)*.042-twist*u)*col.load
-          z+=flutter*col.flutter
+          z+=(flutter+.08*billow*arc*curve)*col.flutter
           const thick=Math.sqrt(curve*arc)*(.012+.067*pressure+(.007+.012*pressure)*rib)
           edge.write(k?i:50-i,j,x,y,z,thick)
         }
@@ -310,17 +323,21 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
       const v=j/24,arc=squash(v)
       const wash=ripple*(Math.sin(phase-10*v)+.45*Math.sin(phase*1.28-14*v))
       const trailing=v*v*tension*(wash+.062*p.trim+.022*(load-1))
-      const leg=smooth(0,.55,v),below=smooth(.43,1,v)
+      const folded=1-spread
+      const leg=mix(smooth(0,.55,v),clamp(v*2),folded)
+      const below=mix(smooth(.43,1,v),clamp(v*2-1),folded)
       const crease=v*1.1+Math.sin(clock*2)*.38*(1-collapse)
       const sin=Math.sin(crease),cos=Math.cos(crease)
       const a=knees[0],b=knees[1],l=ankles[0],r=ankles[1]
       for(let i=0;i<=60;i++){
         const {u,c,rib}=tailCols[i]
         const x=mix(mix((u-.5)*.24,mix(a.x,b.x,u),leg),mix(l.x,r.x,u),below)
-        const y=mix(.015,mix(l.y,r.y,u),v)-(.009+(.065+length*.54)*press)*c*v-.056*(1-press)*arc-.065*press*v
+        const hem=mix(l.y,r.y,u)
+        const tucked=mix(mix(.015,mix(a.y,b.y,u),leg),hem,below)
+        const y=mix(mix(.015,hem,v),tucked,folded)-(.009+(.065+length*.54)*press)*c*v-.056*(1-press)*arc-.065*press*v
         const pleat=tailCols[i].sin*cos+tailCols[i].cos*sin
         const z=mix(mix(.035,mix(a.z,b.z,u),leg),mix(l.z,r.z,u),below)
-          +.078*arc+.032*press*arc+.069*(1-press)*c*(1+.48*pleat)-.036*press*v*v
+          +(.078-.034*folded+.032*press+.06*billow)*arc+.069*(1-press)*c*(1+.48*pleat)-.036*press*v*v
           +c*(trailing+arc*wash*.75+(u-.5)*tension*.045*p.rollRate)
         tail.write(i,j,x,y,z,Math.sqrt(c*arc)*(.016+press*(.049+.021*rib)))
       }

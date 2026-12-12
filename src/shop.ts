@@ -1,12 +1,13 @@
 import * as T from 'three'
 import {Pilot} from './sim'
 import {chooseSuit,estimate,gear,money,rig,suits,testSuit,tune,tracks,installed,capacity,challenges,type Career,type Track} from './career'
-import {brakeSink,diveReduction,openingTime,sprintSpeed} from './gear'
+import {brakeSink,diveReduction,openingTime,pitchResponse,sprintSpeed} from './gear'
 import './shop.css'
 
 const get=(id:string)=>document.getElementById(id)!
 const button=(id:string)=>get(id) as HTMLButtonElement
 const symbols={
+  pitchKit:'M2 14l20-8-7 12-4-5z M3 9V4m0 0 4 2 M3 4l-2 4',
   tuning:'M2 5l10 4 10-4-4 9-6 5-6-5z M12 9v10 M3 9l9 5 9-5',
   boots:'M4 3h7l1 7 4 4 5 1v5H3v-6l2-4z M4 17h17 M10 10l3-1 M12 13l3-1',
   diveKit:'M3 4l9 7 9-7 M3 11l9 7 9-7',
@@ -15,6 +16,7 @@ const symbols={
 }
 function performanceStat(key:Track['key'],level:number,suit:number){
   switch(key){
+    case 'pitchKit':return Math.round(pitchResponse(level)*100)+'% response'
     case 'tuning':return estimate(suit,level).toLocaleString()+' m'
     case 'boots':return (sprintSpeed(level)*3.6).toFixed(1)+' km/h'
     case 'diveKit':return Math.round(100*(1-diveReduction(level)))+'% drag'
@@ -46,14 +48,14 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
     const canopy=key==='slider'||key==='brakes',running=key==='boots'
     preview.mode=canopy?'chute':running?'walk':'fly'
     preview.opening=canopy?1:0
-    preview.trim=key==='brakes'?-1:key==='diveKit'?.9:0
+    preview.trim=key==='brakes'?-1:key==='pitchKit'?-.75:key==='diveKit'?.9:0
     preview.canopyPitch=preview.trim<0?-.17:0
     preview.motion=preview.run=running?1:0
     preview.push=running?6:0
     preview.stride=1.98
     preview.left=preview.right=preview.tail=canopy||running?0:.93
-    angle=running?1.24:canopy?.34:key==='diveKit'?.81:0
-    tilt=running?.08:canopy?.27:key==='diveKit'?.62:1.19
+    angle=running?1.24:canopy?.34:key==='pitchKit'?1.36:key==='diveKit'?.81:0
+    tilt=running?.08:canopy?.27:key==='pitchKit'?.31:key==='diveKit'?.62:1.19
   }
   function render(){
     if(shop.hidden)return
@@ -130,7 +132,7 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
         row.id='part'+i
         row.setAttribute('aria-pressed',String(i===upgrade))
         row.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+symbols[t.key]+'"/></svg>'+
-          '<span>'+t.name+'<small>'+(next?.name??'Fully upgraded')+'</small></span><span class="levels" aria-label="Level '+rank+' of 3">'+
+          '<span>'+t.name+'<small>'+(next?.name??'Fully upgraded')+'</small></span><span class="levels" aria-label="Level '+rank+' of '+t.items.length+'">'+
           t.items.map((_,n)=>'<i class="'+(n<rank?'filled':'')+'"></i>').join('')+'</span><b>'+(next?money(next.price):'Max')+'</b>'
         row.onclick=()=>{upgrade=i;resetView();frame();render();button('part'+i).focus({preventScroll:true})}
         list.append(row)

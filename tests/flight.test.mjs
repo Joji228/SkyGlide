@@ -104,7 +104,7 @@ test('ram pressure, airspeed and asymmetric roll respond gradually to input',()=
 })
 test('sprint builds over multiple strides and each boot level improves the exit',()=>{
   let previous=0
-  for(let boots=0;boots<=3;boots++){
+  for(let boots=0;boots<=5;boots++){
     const p=Object.assign(new Pilot(),{boots})
     let mid=0
     for(let i=0;i<400;i++){
@@ -121,7 +121,7 @@ test('sprint builds over multiple strides and each boot level improves the exit'
 })
 test('dive, inflation and brake improvements have measurable independent effects',()=>{
   let speed=0,opening=0,sink=Infinity
-  for(let rank=0;rank<=3;rank++){
+  for(let rank=0;rank<=5;rank++){
     const p=Object.assign(start(),{diveKit:rank})
     for(let i=0;i<1590;i++)p.tick(0,i>=1200?1:0)
     assert.ok(p.airspeed>speed)
@@ -245,7 +245,7 @@ test('every suit and tuning step adds real displacement on both standard routes'
     const previousSuit=[]
     for(let suit=0;suit<4;suit++){
       let previousTune=0
-      for(let tuning=0;tuning<=3;tuning++){
+      for(let tuning=0;tuning<=5;tuning++){
         const p=run(bank,true,120,suit,tuning)
         const label=`suit ${suit}, tuning ${tuning}, bank ${bank}`
         assert.equal(p.reason,'Landed',label)
@@ -259,7 +259,7 @@ test('every suit and tuning step adds real displacement on both standard routes'
 test('a running launch unlocks different destinations and matches the shop estimate',async()=>{
   const {estimate,coursePay}=await import('../src/career.ts')
   const runs=[]
-  for(let suit=0;suit<4;suit++)for(let tuning=0;tuning<=3;tuning++){
+  for(let suit=0;suit<4;suit++)for(let tuning=0;tuning<=5;tuning++){
     const p=Object.assign(new Pilot(),{suit,tuning})
     let launched=false
     for(let i=0;i<400&&!launched;i++)launched=p.move(1,0,0,step,true)
@@ -458,11 +458,38 @@ test('a canopy dive builds speed and a timely brake recovers on either route',()
 })
 test('aggressive alternating controls stay finite and bounded',()=>{
   for(let j=1;j<=16;j++){
-    const p=start()
+    const rank=[0,2,4,5][Math.floor((j-1)/4)]
+    const p=Object.assign(start(),{suit:j%4,tuning:rank,boots:rank,brakes:rank,diveKit:rank,slider:rank,pitchKit:rank})
     for(let i=0;i<18000&&p.mode!=='end';i++){
       p.tick(Math.sin(i*.009*j),Math.cos(i*.003*j))
       assert.ok(p.speed>0&&p.y<=1652&&Number.isFinite(p.clear))
     }
     assert.equal(p.mode,'end')
+  }
+})
+test('each pitch level reduces dive and pullout delay without changing full travel',()=>{
+  let last=Infinity
+  for(let rank=0;rank<=5;rank++){
+    const p=Object.assign(start(),{pitchKit:rank})
+    for(let i=0;i<1200;i++)p.tick(0,0)
+    let time=0
+    for(const dir of [1,-1]){
+      while(dir*p.trim<.8&&time<300){p.tick(0,dir);time++}
+      for(let i=0;i<150;i++)p.tick(0,dir)
+      assert.ok(Math.abs(p.trim-dir)<.02)
+    }
+    assert.ok(time<last&&time<300)
+    last=time
+  }
+})
+test('every equipment tier has usable landing zones on both routes',()=>{
+  for(let suit=0;suit<4;suit++)for(const bank of [-.4,.24]){
+    for(let tuning=0;tuning<=5;tuning++)for(const rank of new Set([0,tuning])){
+      const p=Object.assign(new Pilot(),{suit,tuning,boots:rank,brakes:rank,diveKit:rank,slider:rank,pitchKit:rank})
+      for(let i=0;i<400&&!p.move(1,0,0,step,true);i++){}
+      p.action()
+      for(let i=0;i<16000&&!p.reason;i++)p.tick(route(i*step,bank),p.mode==='chute'&&p.clear<=20?-1:0)
+      assert.equal(p.reason,'Landed',JSON.stringify({suit,bank,tuning,rank,x:p.x,z:p.z}))
+    }
   }
 })

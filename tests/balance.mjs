@@ -3,7 +3,7 @@ import {reward,coursePay,readCareer,chooseSuit,collect,suits,tracks} from '../sr
 
 // Scripted inputs measure sensitivity and progression. They are not player data.
 function play({suit=0,side=-1,a=0,b=0,tilt=0,drop=.4,brake=.4,dive=0,standard=false,quick=false,rank=0,correct=false}={}){
-  const p=Object.assign(new Pilot(),{suit,boots:rank,brakes:rank,diveKit:rank,tuning:rank,slider:rank})
+  const p=Object.assign(new Pilot(),{suit,boots:rank,brakes:rank,diveKit:rank,tuning:rank,slider:rank,pitchKit:rank})
   if(quick)p.z=-4.5
   let n=0
   while(!p.move(1,0,0,step,true))if(++n>480)throw Error('Failed to launch')
@@ -44,10 +44,10 @@ for(const suit of [0,1,2,3])for(const side of [-1,1]){
 const delays=[0,.25,.5,.75,1]
 console.log('Starter east, one extra 0.5 s correction if prompted at 1,280 m',
   counts(errors.flatMap(a=>errors.map(b=>play({suit:0,side:1,a,b,correct:true})))))
-console.log('First pull and brake, independently delayed 0–1 s, four gear levels and two starts')
+console.log('First pull and brake, independently delayed 0–1 s, six gear levels and two starts')
 for(const tilt of [-1,0,1]){
   const runs=[]
-  for(const rank of [0,1,2,3])for(const quick of [false,true])for(const drop of delays)for(const brake of delays){
+  for(const rank of [0,1,2,3,4,5])for(const quick of [false,true])for(const drop of delays)for(const brake of delays){
     runs.push(play({suit:-1,tilt,drop,brake,quick,rank}))
   }
   console.log(tilt,counts(runs))
@@ -58,7 +58,7 @@ console.log('Reference career, full sprint and clean landings, buying suits firs
 const c=readCareer(null)
 let total=0,time=0
 const cost=suits.reduce((v,s)=>v+s.price,0)+tracks.flatMap(t=>t.items).reduce((v,x)=>v+x.price,0)
-for(let run=1;run<=30&&total<cost;run++){
+for(let run=1;run<=50&&total<cost;run++){
   const p=play({suit:c.equipped,standard:true,side:run%2?1:-1})
   if(p.reason!=='Landed')throw Error('Failed reference route '+run+' '+p.reason)
   const pay=reward(p.range,true,p.line,run===1).total+coursePay(p.split,p.progress,p.lowPay,true).total+

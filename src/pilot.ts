@@ -1,3 +1,4 @@
+import {armSpan,legSpan,shoulders} from './launch'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -444,21 +445,29 @@ function plantFoot(p:Pilot,limb:Limb,s:number,height:number,shift:number,body:T.
   const phase=(p.stride/(2*Math.PI)+(s>0?.5:0)+p.stance*.5)%1
   const support=clamp(phase/p.stance)
   const swing=clamp((phase-p.stance)/(1-p.stance))
-  const arch=Math.sin(swing*Math.PI)
+  const arch=Math.sin(swing*Math.PI)**2
   const kick=arch*(1-swing)*p.run
   const toe=smooth(.62,1,support)*(1-smooth(0,.45,swing))
-  const angle=p.motion*(.13*(1-smooth(0,.21,support)+smooth(.82,1,swing))-(.27+.11*p.run)*toe-.72*kick)
-  const stride=p.stepLength*p.stance*(1-2*support+2*smooth(0,1,swing))
+  const angle=p.motion*(.13*(1-smooth(0,.38,support)+smooth(.62,.95,swing))-(.27+.11*p.run)*toe-.72*kick)
+  // Match ground velocity at both ends of the airborne stride. Let
+  // the heel travel back just past toe-off and sweep under the hip.
+  const follow=swing*(1-swing)*(2*swing-1)
+  const stride=p.stepLength*(p.stance*(1-2*support+2*smooth(0,1,swing))+
+    2*(1-p.stance)*follow*(1-3.68*swing*(1-swing)))
   const roll=(angle<0?-.159:.058)*(Math.cos(angle)-1)-.119*Math.sin(angle)
-  const forward=mix(-s*.041,stride-.28*kick,p.motion)+roll
+  const forward=mix(-s*.041,stride-.11*kick,p.motion)+roll
   const yaw=-s*mix(.14,.049,p.motion)
-  const lift=ankleHeight(angle)+p.motion*(.082*arch+.34*kick)
+  const lift=ankleHeight(angle)+p.motion*(.106*arch+.34*kick)
   hipOffset.copy(hip.position).applyQuaternion(body.quaternion)
   footTarget.set(s*mix(.14,.091,p.motion)-shift,lift-height,-forward).sub(hipOffset)
   const x=footTarget.x*Math.cos(yaw)-footTarget.z*Math.sin(yaw)
   const z=footTarget.z*Math.cos(yaw)+footTarget.x*Math.sin(yaw)
   const drop=Math.hypot(x,footTarget.y)
-  const length=clamp(Math.hypot(z,drop),.18,femur+shin)
+  // Soften the last few centimetres of extension. A hard reach limit
+  // makes the knee snap straight as the heel comes down.
+  const reach=femur+shin,soft=mix(.035,.065,p.run)
+  const distance=Math.max(.18,Math.hypot(z,drop))
+  const length=distance<reach-soft?distance:reach-soft*Math.exp((reach-soft-distance)/soft)
   const thigh=Math.atan2(-z,drop)+Math.acos(clamp((femur*femur+length*length-shin*shin)/(2*femur*length),-1,1))
   const bend=-Math.acos(clamp((length*length-femur*femur-shin*shin)/(2*femur*shin),-1,1))
   thighQ.setFromEuler(angles.set(thigh-hipBias,yaw,Math.atan2(x,-footTarget.y),'YZX'))
@@ -494,16 +503,18 @@ export function avatar(scene:T.Scene){
     // Load the last stride, drive one knee up, then sweep the arms out.
     // The leg wing trails the arms until the hips and ankles straighten.
     const spring=walk?p.spring:0
-    const leap=walk?0:smooth(0,.27,p.clock)*(1-smooth(.27,.93,p.clock))
-    const drive=walk?0:smooth(.02,.24,p.clock)*(1-smooth(.24,.72,p.clock))
+    const leap=walk?0:smooth(0,.32,p.clock)*(1-smooth(.32,1.1,p.clock))
+    const drive=walk?0:smooth(.01,.22,p.clock)*(1-smooth(.22,.82,p.clock))
     const lead=Math.cos(p.stride)>=0?1:-1
-    const reach=walk?0:smooth(.2,1.24,p.clock)*(1-smooth(.11,.56,p.opening))
-    const legs=reach*smooth(.42,1.56,p.clock)
-    const glide=walk?0:smooth(.04,1.35,p.clock)*(1-open)
+    const extend=walk?0:1-smooth(.11,.56,p.opening)
+    const sweep=extend*shoulders(p.clock)
+    const reach=extend*armSpan(p.clock)
+    const legs=extend*legSpan(p.clock)
+    const glide=walk?0:smooth(.13,1.42,p.clock)*(1-open)
     const free=p.suit<0?reach:0
     const dive=clamp(p.trim),brake=clamp(-p.trim)
     const cut=p.suit===1?-.13:p.suit===3?.16:p.suit===0?-.065:0
-    const speed=p.motion*(walk?1:1-smooth(0,.31,p.clock)),cycle=Math.sin(p.stride)*speed
+    const speed=p.motion*(walk?1:1-smooth(0,.38,p.clock)),cycle=Math.sin(p.stride)*speed
     const run=p.run*speed
     const roll=p.roll,attack=clamp(.24*(p.lift-1)-.68*p.trim,-.82,.85)*glide
     const breath=Math.sin(time*2.7),twist=roll*glide
@@ -512,7 +523,7 @@ export function avatar(scene:T.Scene){
     // Step length rises before contact duration shortens. Keep the pelvis
     // low enough for the front heel to reach during that crossover.
     const crouch=.062*p.run*(1-p.run)
-    const height=mix(.944,mix(.899,.835,p.run)-crouch+mix(.047,-.027,p.run)*Math.cos(2*p.stride),speed)-.081*spring
+    const height=mix(.937,mix(.884,.826,p.run)-crouch+mix(.037,-.031,p.run)*Math.cos(2*p.stride),speed)-.059*spring
     const offset=walk?height:mix(height-.96,0,smooth(0,.18,p.clock))+.28*recoil
     root.position.set(p.x+shift*Math.cos(p.yaw),p.y+offset,-p.z+shift*Math.sin(p.yaw))
     root.rotation.y=-p.yaw
@@ -541,14 +552,15 @@ export function avatar(scene:T.Scene){
       const elbow=1-reach
       const pull=open*clamp(brake+s*p.canopyRoll*1.42)
       const air=reach*((i?p.right:p.left)-.9)
+      const settle=(sweep-reach)*(.84+.16*s*lead)
       arm.rotation.set(-.255*elbow-(.40+.25*run)*swing-.068*reach+.055*open+.14*s*twist+.036*idle*s*breath+.17*air
-        -.28*spring+(.58-.23*s*lead)*leap,0,
-        s*(.225+.21*leap+reach*(.89+cut+.13*attack)+2.195*open+.017*breath*elbow-.73*pull),'ZXY')
-      fore.rotation.set(.44*elbow+.71*run+.062*reach+.01*open-.12*air+.31*drive,0,s*(.037*reach+1.07*open-.084*elbow+.55*pull))
+        -.28*spring+(.61-.28*s*lead)*leap-.23*settle,0,
+        s*(.225+.19*leap+sweep*(.89+cut+.13*attack)+2.195*open+.017*breath*elbow-.73*pull),'ZXY')
+      fore.rotation.set(.44*elbow+.71*run+.062*reach+.01*open-.12*air+.31*drive+.33*settle,0,s*(.037*reach-.34*settle+1.07*open-.084*elbow+.55*pull))
       hand.rotation.set(-.05,.24*s*elbow,.05*s)
       hip.rotation.set((.465+.31*run)*swing+.104*speed+.19*run+.19*flex-.061*glide+.55*open+.055*twist*s
-        +drive*(s===lead?.87:-.14),s*(.04+.23*legs),s*(.089+.314*legs+.032*open),'ZXY')
-      knee.rotation.x=-.044-(.65+.65*run)*flex-.06*legs-.52*open-drive*(s===lead?.93:.38)
+        +drive*(s===lead?.81:-.26),s*(.04+.23*legs),s*(.089+.314*legs+.032*open),'ZXY')
+      knee.rotation.x=-.044-(.65+.65*run)*flex-.06*legs-.52*open-drive*(s===lead?.87:.24)
       boot.rotation.set(.24*flex-.26*swing-.32*glide-.39*leap,-s*(.09+.21*legs),s*(.07*legs-.089*(1-legs)))
       if(free>0){
         // Box position in a stable fall. Draw the elbows and shins back
@@ -569,10 +581,11 @@ export function avatar(scene:T.Scene){
         knee.rotation.x=-.12-.69*recoil
         boot.rotation.set(-.39,s*.54,s*.19)
       }
-      const plant=walk?1:1-smooth(0,.22,p.clock)
+      const plant=walk?1:1-smooth(0,s===lead?.29:.19,p.clock)
       if(plant>0&&!impact)plantFoot(p,limbs[i],s,height,shift,body,plant)
     }
     shape(reach*(1-collapse),p,time,open,collapse)
     chute(p,time)
+    return limbs
   }
 }

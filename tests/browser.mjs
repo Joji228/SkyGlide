@@ -40,11 +40,20 @@ if(hosted){
   assert.equal(response.status(),200)
   await page.waitForSelector('#load',{state:'hidden',timeout:15000})
   assert.equal(await page.evaluate(()=>typeof window.study),'undefined')
+  await page.click('#menu')
+  await page.click('[aria-controls="codes"]',{timeout:5000})
+  await page.fill('#code','joji')
+  await page.click('#codes button')
+  assert.match(await page.textContent('#codeStatus'),/\+\$10,000/)
+  // Restore the fresh career for the first-jump and shop tests below.
+  await page.evaluate(()=>localStorage.removeItem('skyglide-career-1'))
+  await page.reload()
+  await page.waitForSelector('#load',{state:'hidden',timeout:15000})
   await page.locator('#openShop').click({timeout:5000})
   await page.locator('#exitShop').click()
   await page.keyboard.press('r')
   await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>60,null,{timeout:6000})
-  console.log('PASS public URL, shop and live launch')
+  console.log('PASS public URL, cheat code, shop and live launch')
 }
 await page.goto(hosted?site+'?check='+Date.now()+'#test':new URL('../dist/index.html#test',import.meta.url).href)
 await page.waitForFunction(()=>window.study,{},{timeout:12000})
@@ -201,7 +210,7 @@ if(arg==='shop'||hosted){
   await page.waitForFunction(()=>window.study)
   assert.equal((await pilot()).suit,1)
   assert.equal((await pilot()).tuning,1)
-  await page.evaluate(()=>{for(let i=0;i<6;i++)study.run(.24,110)})
+  await page.evaluate(()=>{for(let i=0;i<8;i++)study.run(.24,110)})
   await click('menuShop')
   for(const i of [2,3]){
     await click('suit'+i)
@@ -211,7 +220,7 @@ if(arg==='shop'||hosted){
   await click('partsTab')
   for(let i=0;i<2;i++)await click('purchase')
   assert.equal((await career()).tuning,3)
-  for(let i=1;i<=4;i++){
+  for(let i=1;i<=5;i++){
     await click('part'+i)
     await view('gear-'+i)
     await click('purchase')
@@ -226,7 +235,7 @@ if(arg==='shop'||hosted){
   await click('retry')
   await page.evaluate(()=>study.run(-.4,110))
   assert.equal((await pilot()).reason,'Landed')
-  for(const field of ['boots','diveKit','slider','brakes'])assert.equal((await pilot())[field],1)
+  for(const field of ['boots','diveKit','slider','brakes','pitchKit'])assert.equal((await pilot())[field],1)
   console.log('PASS starter, shop, trial, earnings, upgrades, purchasing, persistence, equipping, GPU resources, full landing',await career(),before)
 }
 if(arg.startsWith('shore')){
@@ -276,6 +285,98 @@ if(arg.startsWith('shore')){
   // Allow for subpixel shoreline motion. The previous overlapping surfaces
   // produced bursts of hundreds of pixels changing in a single frame.
   assert.ok(rows.every(r=>r.worst<60),'Large discontinuity on the lake approach')
+}
+if(arg==='lake'){
+  await page.setViewportSize({width:1000,height:600})
+  await page.evaluate(()=>{localStorage['skyglide-career-1']=JSON.stringify({highest:3,equipped:3})})
+  await page.reload()
+  await page.waitForFunction(()=>window.study)
+  for(const seconds of [52,65,72,77]){
+    await page.evaluate(t=>study.run(-.4,t),seconds)
+    await view('lake'+seconds)
+  }
+}
+if(arg==='controls'){
+  await page.evaluate(()=>{
+    document.addEventListener('contextmenu',e=>window.menuBlocked=e.defaultPrevented)
+  })
+  for(const key of ['a','d']){
+    await page.evaluate(()=>study.run(0,8))
+    await page.keyboard.down(key)
+    await page.waitForFunction(k=>study.pilot.roll*(k==='a'?-1:1)>.25,key,{timeout:2500})
+    await page.mouse.click(830,415,{button:'right'})
+    // Simulate the missing keyup when a native context menu takes focus.
+    await page.waitForTimeout(1250)
+    const result=await page.evaluate(()=>[window.menuBlocked,study.pilot.mode,study.pilot.roll])
+    await page.keyboard.up(key)
+    console.log(key,result)
+    assert.ok(result[0]&&result[1]==='fly'&&Math.abs(result[2])<.08)
+  }
+  await page.evaluate(()=>study.restart(false))
+  await page.keyboard.press('Escape')
+  await page.click('[aria-controls="codes"]')
+  const field=page.locator('#code')
+  for(const [code,credits] of [['wrong',0],['joji',10000],['joji',20000]]){
+    await field.fill(code)
+    await field.press('Enter')
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage['skyglide-career-1']).credits),credits)
+  }
+  await view('codes')
+  await page.reload()
+  await page.waitForFunction(()=>window.study)
+  assert.equal(await page.locator('#wallet').textContent(),'$20,000')
+  await page.keyboard.press('g')
+  await page.click('#partsTab')
+  for(let i=0;i<6;i++){
+    await page.click('#part'+i)
+    for(let n=0;n<5;n++)await page.click('#purchase',{timeout:3000})
+    assert.ok(await page.isDisabled('#purchase'))
+    assert.equal(await page.locator('#part'+i+' .filled').count(),5)
+  }
+  await view('all-parts')
+  await page.reload()
+  await page.waitForFunction(()=>window.study)
+  assert.equal(await page.locator('#wallet').textContent(),'$1,330')
+  assert.ok(await page.evaluate(()=>['tuning','boots','diveKit','slider','brakes','pitchKit'].every(k=>study.pilot[k]===5)))
+  console.log('PASS steering reset, invalid code, two awards, all 30 upgrades and persistence')
+}
+if(arg==='gait'){
+  await page.setViewportSize({width:840,height:600})
+  const audit=await page.evaluate(()=>{
+    const results=[],shots=[]
+    for(let suit=-1;suit<=3;suit++){
+      study.restart(false)
+      const p=study.pilot
+      p.suit=suit;p.boots=suit===3?5:0
+      let previous,peak=0,where='',low=1
+      for(let i=0;i<620;i++){
+        if(p.mode==='walk'){
+          if(p.move(1,0,0,1/120,i>156))p.action()
+        }else p.tick(0,0)
+        const joints=study.joints()
+        for(let j=0;j<joints.length;j++){
+          const joint=joints[j]
+          if(previous){
+            const angle=joint.quaternion.angleTo(previous[j])
+            if(!Number.isFinite(angle))throw Error('Invalid pose')
+            if(angle>peak){peak=angle;where=[i,j,p.mode,p.clock].join(' ')}
+          }
+          if(p.mode==='walk'&&j%3===2){
+            joint.updateWorldMatrix(true,false)
+            low=Math.min(low,joint.matrixWorld.elements[13]-p.y)
+          }
+        }
+        previous=joints.map(j=>j.quaternion.clone())
+        if(suit===0&&[100,188,253,301].includes(i))shots.push(['stride'+i,study.portrait(.54,.08,3.8)])
+        if(p.clock>1.8)break
+      }
+      results.push({suit,peak,where,low,clock:p.clock})
+    }
+    return {results,shots}
+  })
+  console.table(audit.results)
+  for(const [name,url] of audit.shots)writeFileSync('test-output/'+name+'.jpg',Buffer.from(url.split(',')[1],'base64'))
+  assert.ok(audit.results.every(v=>v.clock>1.8&&v.peak<.25&&v.low>.10))
 }
 if(arg==='handling'){
   await page.setViewportSize({width:1024,height:720})
@@ -435,6 +536,12 @@ if(arg==='audit'){
   await page.getByText('WASD + mouse',{exact:true}).click()
   await page.locator('#resume').click()
   await page.waitForFunction(()=>document.pointerLockElement===document.querySelector('canvas'),null,{timeout:3000})
+  await page.keyboard.down('d')
+  await page.waitForFunction(()=>study.pilot.roll>.16,null,{timeout:3500})
+  await page.mouse.click(590,310,{button:'right'})
+  await page.waitForFunction(()=>Math.abs(study.pilot.roll)<.05,null,{timeout:1800})
+  await page.keyboard.up('d')
+  assert.ok(await page.evaluate(()=>!!document.pointerLockElement))
   await page.evaluate(()=>document.exitPointerLock())
   await page.locator('#resume').waitFor({state:'visible',timeout:3000})
   const time=await page.evaluate(()=>study.pilot.clock)

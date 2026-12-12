@@ -69,7 +69,36 @@ const skyFrag=common+`
 const landFrag=common+`
   varying vec3 nor;
   varying float occ, lakeDepth;
+  #ifdef WATER
   uniform float seconds;
+
+  // Shared lake and river surface. The mipmapped wind field filters out
+  // fine waves at a distance without a second water mesh or reflection pass.
+  vec3 waterColor(vec3 dir,float dist,float depth,float stream){
+    vec2 uv=pos.xz;
+    float fetch=n(uv*.008+seconds*vec2(.014,.007));
+    float chop=n(uv*vec2(.18,-.067)+seconds*vec2(.12,.13))-.5;
+    vec2 wind=uv+vec2(.14,-.17)*uv.yx;
+    float wave=n(wind*vec2(.126,.51)+seconds*vec2(.21,-.37+.82*stream))-.5;
+    if(details>.5&&dist<900.)
+      wave+=(1.-smoothstep(100.,900.,dist))*.32*(n(uv*vec2(.51,2.4)-seconds*.57)-.5);
+    float gust=(.57+.76*fetch)*(1.-smoothstep(430.,2450.,dist));
+    vec3 normal=normalize(vec3(.054*chop*gust,1.,.092*wave*gust));
+    vec3 ray=reflect(dir,normal);
+    // The valley walls rise to either side of the pass.
+    float ridge=n(ray.xz*9.+uv*.0006);
+    float skyline=.19+.36*abs(ray.x)+.16*ridge;
+    float sky=smoothstep(skyline-.055,skyline+.055,ray.y);
+    vec3 peaks=mix(vec3(.11,.205,.226),vec3(.39,.50,.58),.56*ridge+.4*ray.y);
+    vec3 reflection=mix(peaks,horizon(ray),sky);
+    float fresnel=.23+.62*pow(1.-abs(dir.y),3.);
+    vec3 deep=vec3(.038,.244,.315)+fetch*vec3(.02,.069,.076);
+    vec3 shoal=mix(vec3(.38,.614,.54),vec3(.08,.47,.46),smoothstep(.0,7.,depth));
+    vec3 water=mix(shoal,deep,smoothstep(5.,40.,depth*(.72+.57*fetch)));
+    float glint=pow(max(0.,dot(ray,sunlight)),180.);
+    return mix(water,reflection,fresnel)+.08*(wave+.43*chop)*gust+vec3(.62,.54,.39)*glint;
+  }
+  #endif
   uniform sampler2D shadeMap;
   void main(){
     vec3 ray=pos-cameraPosition;
@@ -77,28 +106,28 @@ const landFrag=common+`
     vec3 dir=ray/dist;
     vec3 face=normalize(cross(dFdx(pos),dFdy(pos)));
     vec3 norm=normalize(mix(nor,face,.24));
+    #ifdef WATER
     // At grazing angles a pixel can cover metres of shoreline. Give the
     // clipped triangles a common wet edge about one pixel wide on either side.
-    float bankBlend=1.-smoothstep(0.,1.35,abs(lakeDepth)/max(.00001,fwidth(lakeDepth)));
-    vec3 bank=vec3(.39,.54,.42);
-    vec3 haze=mix(bank,vec3(.638,.771,.846),1.-exp(-dist*.000245));
+    float footprint=max(.00001,fwidth(lakeDepth));
+    float bankBlend=1.-smoothstep(0.,1.35,abs(lakeDepth)/footprint);
+    vec3 haze=mix(vec3(.41,.545,.46),vec3(.638,.771,.846),1.-exp(-dist*.000245));
+    bool valley=pos.z< -2830.&&abs(pos.x)<510.&&pos.y<12.;
+    float river=0.,edge=0.;
+    if(valley){
+      river=abs(pos.x+193.5+43.*sin(pos.z*.011)+12.*sin(pos.z*.022));
+      edge=11.+smoothstep(3710.,4220.,-pos.z)*36.*(1.-smoothstep(5030.,5630.,-pos.z))-2.6*sin(.041*pos.z);
+    }
+    float flow=smoothstep(1.,11.,edge-river);
+    bankBlend*=1.-flow;
     if(lakeDepth>0.){
-      // Low frequency ripples in world space, filtered by distance and incidence.
-      vec2 uv=pos.xz;
-      float ripple=fb(uv*vec2(.082,.57)+seconds*vec2(.24,-.35))-.5;
-      float chop=fb(uv*vec2(.24,-.09)+seconds*vec2(.09,.15))-.5;
-      float wave=(ripple+.52*chop)*(1.-smoothstep(600.,3150.,dist));
-      vec3 reflected=reflect(dir,normalize(vec3(chop*.036,1.,wave*.115)));
-      float skyline=.19+.12*fb(reflected.xz*12.+pos.xz*.0008)+.065*fb(reflected.xz*40.);
-      float sky=smoothstep(skyline-.055,skyline+.055,reflected.y);
-      vec3 reflection=mix(vec3(.215,.355,.415)+.08*fb(reflected.xz*9.),horizon(reflected),sky);
-      float fresnel=.14+.69*pow(1.-abs(dir.y),3.);
-      vec3 water=mix(vec3(.21,.57,.53),vec3(.033,.29,.35),smoothstep(.0,24.,lakeDepth));
-      water=mix(water,reflection,fresnel)+wave*.094;
-      water+=.045*(1.-smoothstep(0.,2.+fwidth(lakeDepth),lakeDepth));
+      float mouth=flow*(1.-smoothstep(0.,13.,lakeDepth));
+      vec3 water=waterColor(dir,dist,mix(lakeDepth,(edge-river)*.5,mouth),mouth);
+      water+=.055*(1.-flow)*(1.-smoothstep(0.,1.3+footprint,lakeDepth));
       gl_FragColor=vec4(mix(mix(water,vec3(.638,.771,.846),1.-exp(-dist*.000245)),haze,bankBlend),1.);
       return;
     }
+    #endif
     vec2 p=pos.xz+pos.y*vec2(.38,.94);
     float m=fb(p*.053), b=n(p*.006);
     float patches=n(p*.35);
@@ -135,21 +164,30 @@ const landFrag=common+`
     if(pos.y<1450.&&abs(pos.x)<1200.&&pos.z<0.&&pos.z>-6400.){
       col*=texture2D(shadeMap,vec2(pos.x/2400.+.5,-pos.z/6400.)).r;
     }
-    if(pos.z< -2830.&&abs(pos.x)<510.&&pos.y<12.){
+    #ifdef WATER
+    if(valley){
       // Keep the 50% waterline aligned with isWater even as texture LOD changes.
-      float river=abs(pos.x+193.5+43.*sin(pos.z*.011)+12.*sin(pos.z*.022));
       float path=abs(pos.x-151.-57.*sin(pos.z*.008)-24.*sin(pos.z*.016));
       col=mix(col,vec3(.59,.51,.36)*(.68+m*.5),.72*(1.-smoothstep(1.8,3.8,path)));
-      float edge=11.+smoothstep(3710.,4220.,-pos.z)*46.;
+      float beach=smoothstep(4120.,4390.,-pos.z)*(1.-smoothstep(4920.,5300.,-pos.z));
+      float gravel=1.-smoothstep(1.,3.7,-lakeDepth+1.9*(b-.5));
+      col=mix(col,vec3(.52,.468,.362)*(.64+.46*m+.28*patches),beach*gravel);
       col=mix(col,vec3(.63,.64,.58)*(.76+m*.34),1.-smoothstep(edge,edge+2.+4.*m,river+3.*(b-.5)));
       float aa=max(1.,fwidth(river-edge));
-      col=mix(col,vec3(.14,.465,.52)+.1*patches,1.-smoothstep(-aa,aa,river-edge+1.));
+      if(river<edge+aa){
+        vec3 current=waterColor(dir,dist,max(0.,edge-river)*.50,1.);
+        col=mix(col,current,1.-smoothstep(-aa,aa,river-edge+1.));
+      }
     }
+    #endif
     float depth=dist*.000177+max(0.,1100.-pos.y)*.000067;
     vec3 mist=mix(vec3(.41,.609,.76),horizon(dir),smoothstep(400.,8500.,dist));
     col=mix(col,mist,1.-exp(-depth));
     col+=vec3(.18,.108,.042)*pow(max(0.,dot(dir,sunlight)),6.);
-    gl_FragColor=vec4(mix(col,haze,bankBlend),1.);
+    #ifdef WATER
+    col=mix(col,haze,bankBlend);
+    #endif
+    gl_FragColor=vec4(col,1.);
   }`
 
 // A second draw range references the same terrain vertices on Low. Retain
@@ -206,6 +244,10 @@ export function environment(scene:T.Scene){
     void main(){occ=lighting.w;pos=position;lakeDepth=${lakeLevel.toFixed(1)}-pos.y;pos.y=max(pos.y,${lakeLevel.toFixed(1)});nor=lighting.xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
     fragmentShader:landFrag
   })
+  // Keep the water program off the mountain tiles. Both programs use
+  // the same buffers and uniforms, with one draw per visible tile.
+  const wet=new T.ShaderMaterial({uniforms,vertexShader:mat.vertexShader,
+    fragmentShader:landFrag,defines:{WATER:1}})
   const norms=new Float32Array(nx*nz*3),light=new Float32Array(nx*nz)
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
     const a=Math.max(0,i-1),b=Math.min(nx-1,i+1),c=Math.max(0,j-1),d=Math.min(nz-1,j+1)
@@ -286,7 +328,9 @@ export function environment(scene:T.Scene){
       bounds.max.y=Math.max(lakeLevel,bounds.max.y)
       bounds.getBoundingSphere(geo.boundingSphere!)
     }
-    const tile=new T.Mesh(geo,mat)
+    const waterside=bounds.min.y<=lakeLevel||
+      (bounds.min.y<12&&bounds.min.z< -2830&&bounds.min.x<510&&bounds.max.x> -510)
+    const tile=new T.Mesh(geo,waterside?wet:mat)
     tile.matrixAutoUpdate=false
     tiles.push({tile,full,scenery})
     scene.add(tile)
@@ -303,8 +347,10 @@ export function environment(scene:T.Scene){
       const geo=tile.geometry,box=geo.boundingBox!,count=geo.index!.count
       tile.visible=frustum.intersectsBox(box)
       if(!tile.visible||count===full)continue
-      const coarse=uniforms.details.value===0&&(scenery||
-        box.distanceToPoint(camera.position)>(geo.drawRange.start?1050:1200))
+      const quality=uniforms.details.value
+      const coarse=(quality===0&&(scenery||
+        box.distanceToPoint(camera.position)>(geo.drawRange.start?1050:1200)))||
+        (quality===1&&scenery&&box.distanceToPoint(camera.position)>3600)
       geo.setDrawRange(coarse?full:0,coarse?count-full:full)
     }
     forest(camera.position,uniforms.details.value,frustum)

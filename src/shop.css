@@ -36,10 +36,11 @@ button.rackRow:hover,#exitShop:hover,#rotate:hover{background:#ffffff18}
 .rackRow[aria-pressed=true],.current{background:#263441;border-color:#ff8959}
 .rackRow[aria-pressed=true] b,.current b{color:#ff996d}
 .rank{color:#93acbf;font:600 24px var(--heading)}
+.mod{padding-block:8px;gap:10px}
 .mod svg{color:#aec8d7;width:28px}
 .mod[aria-pressed=true] svg,.mod[aria-pressed=true] .rank{color:#ff996d}
 .levels{margin-left:auto;display:flex;gap:3px}
-.levels i{width:13px;height:7px;transform:skewX(-19deg);border-radius:1px;background:#ffffff20}
+.levels i{width:8px;height:7px;transform:skewX(-19deg);border-radius:1px;background:#ffffff20}
 .levels .filled{background:#a7f4ce}
 .levels+b{margin-left:0;min-width:40px;text-align:right}
 .mission.complete .rank,.mission.complete b{color:#a7f4ce}

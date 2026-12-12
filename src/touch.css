@@ -51,7 +51,8 @@ body{overscroll-behavior:none}
 .swapped #padHold{right:0;left:auto}
 
 .touch #shade,.touch #shop{padding:var(--top) var(--right) var(--bottom) var(--left);overscroll-behavior:contain;place-items:safe center}
-.touch #panel{width:min(490px,100%);padding:18px}
+.touch #shade{grid-template-columns:minmax(0,1fr)}
+.touch #panel{min-width:0;width:min(490px,100%);padding:18px}
 .touch #categories{justify-content:space-between;gap:6px}
 .touch #categories button,.touch .segments button{min-height:36px}
 .touch .setting input[type=checkbox]{width:21px;height:21px}
@@ -86,7 +87,7 @@ body{overscroll-behavior:none}
   .touch #shopTitle{font-size:29px}
   .touch #catalogue{gap:5px}
   .touch .rackRow{padding:6px 12px;min-height:44px}
-  .touch #studio{min-height:clamp(216px,100dvh - 610px,320px)}
+  .touch #studio{min-height:clamp(185px,100dvh - 638px,320px)}
   .touch #stock{padding:10px 14px}
   .touch .shopNote{font-size:12px;margin-top:10px;padding:0}
   .touch .shopTabs{margin-bottom:8px}
@@ -101,7 +102,8 @@ body{overscroll-behavior:none}
   .touch .airborne #alt{display:none}
   .touch #padHold{top:-30px;left:auto;right:9px}
   .swapped #padHold{right:auto;left:9px}
-  .touch #categories button{font-size:13px}
+  .touch #categories button{font-size:clamp(11px,3.55vw,13px)}
+  .touch #panel .actions button{font-size:13px;padding-inline:3px}
 }
 @media(max-height:540px) and (orientation:landscape){
   .touch{--top:max(7px,env(safe-area-inset-top));--bottom:max(8px,env(safe-area-inset-bottom))}
@@ -134,7 +136,7 @@ body{overscroll-behavior:none}
   .touch .shopTabs{margin-bottom:5px}
   .touch .shopTabs button{padding:3px 0 6px;font-size:14px}
   .touch #stock{padding:7px 10px}
-  .touch #catalogue{grid-auto-flow:column;grid-auto-columns:1fr;min-height:0;gap:4px}
+  .touch #catalogue{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);min-height:0;gap:4px}
   .touch .rackRow{padding:4px 1px;flex-direction:column;text-align:center;gap:3px;font-size:12px;justify-content:space-between}
   .touch .rackRow svg{width:25px}
   .touch .rackRow b{margin-left:0;font-size:11px}
@@ -186,15 +188,16 @@ body{overscroll-behavior:none}
 #touchPad[data-mode=walk] #padHold svg{width:28px}
 @media(max-height:540px) and (orientation:landscape){
   .touch .levels{margin:auto;gap:2px}
-  .touch .levels i{width:10px;height:4px}
+  .touch .levels i{width:clamp(5px,1vw,8px);height:4px}
+  .touch .mod{padding-inline:1px;min-width:0;font-size:clamp(10px,1.88vw,12px)}
   .touch .levels+b{text-align:center}
   .touch .mod svg{width:19px}
   .touch #course{row-gap:2px}
   .touch #near,.touch #pinned{padding:3px 6px}
 }
 @media(orientation:portrait) and (max-height:768px){
-  .touch #catalogue button.mod:not(#suit-1){display:flex;gap:8px;grid-column:auto}
-  .touch #catalogue button.mod:first-child{grid-column:span 2}
+  .touch #catalogue button.mod:not(#suit-1){display:flex;gap:4px;grid-column:auto}
+  .touch #catalogue button.mod:first-child:nth-last-child(odd){grid-column:span 2}
   .touch .mod small,.touch .mod .rank,.touch .mod svg{display:none}
   .touch #catalogue button.mod:not(#suit-1) b{margin-left:auto}
   .touch .levels{gap:2px}
