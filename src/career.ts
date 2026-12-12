@@ -12,21 +12,64 @@ export const upgrades=[
   {name:'Flush zippers',price:180,description:'Smooth the airflow over your arms and legs.'},
   {name:'Low-profile rig',price:380,description:'Tuck the harness closer to your back.'}
 ]
+export const tracks=[
+  {key:'tuning',name:'Glide',effect:'Less drag at cruising speed',items:upgrades},
+  {key:'boots',name:'Sprint',effect:'Faster takeoff from the deck',items:[
+    {name:'Grip soles',price:100},{name:'Light boots',price:300},{name:'Carbon plates',price:650}]},
+  {key:'diveKit',name:'Dive',effect:'Less resistance in a full dive',items:[
+    {name:'Streamlined cuffs',price:160},{name:'Race sleeves',price:420},{name:'Airfoil grippers',price:850}]},
+  {key:'slider',name:'Opening',effect:'Faster parachute inflation',items:[
+    {name:'Pilot chute',price:140},{name:'Mesh slider',price:380},{name:'Light canopy',price:790}]},
+  {key:'brakes',name:'Brakes',effect:'Softer touchdown under full brake',items:[
+    {name:'Brake toggles',price:120},{name:'Trim lines',price:320},{name:'Flare canopy',price:710}]}
+] as const
+export type Track=typeof tracks[number]
 export const testSuit=2
-export type Career={credits:number;highest:number;equipped:number;tuning:number}
+export type Equipment=Record<Track['key'],number>
+export type Career=Equipment & {credits:number;highest:number;equipped:number;badges:number;pin:number}
+export const installed=(c:Career)=>tracks.reduce((sum,t)=>sum+c[t.key],0)
+export const capacity=tracks.reduce((sum,t)=>sum+t.items.length,0)
+export function equipment(c:Career):Equipment{
+  const {tuning,boots,diveKit,slider,brakes}=c
+  return {tuning,boots,diveKit,slider,brakes}
+}
+type Flight={throughGap:boolean;progress:number;split:number;lowPay:number;line:string}
+export const challenges=[
+  {name:'Split Crag',goal:'Fly between the spires below 100 m clearance at 2,220 m.',hint:'Crag · Under 100 m',prize:180,
+    done:(f:Flight)=>f.throughGap},
+  {name:'Needle thread',goal:'Take the east notch and reach the meadow in your suit.',hint:'East notch → Meadow',prize:230,
+    done:(f:Flight)=>f.line==='East notch'&&f.split>0},
+  {name:'Low line',goal:'Earn $90 in proximity pay on one flight.',hint:'Proximity · $90',prize:320,
+    done:(f:Flight)=>f.lowPay>=90},
+  {name:'Against time',goal:'Cross the meadow in under 46 seconds.',hint:'Meadow · Under 46 s',prize:400,
+    done:(f:Flight)=>f.split>0&&f.split<46},
+  {name:'Lake crossing',goal:'Glide 5,200 m down the valley before opening the chute.',hint:'Glide · 5,200 m',prize:550,
+    done:(f:Flight)=>f.progress>=5200}
+]
+export function collect(c:Career,f:Flight){
+  const earned=challenges.filter((task,i)=>!(c.badges&(1<<i))&&task.done(f))
+  for(const task of earned)c.badges|=1<<challenges.indexOf(task)
+  if(c.pin>=0&&c.badges&(1<<c.pin))c.pin=-1
+  return earned
+}
 export const saveKey='skyglide-career-1'
 function valid(value:unknown,max:number){
   return typeof value==='number'&&Number.isSafeInteger(value)&&value>=0&&value<=max?value:0
 }
 export function readCareer(raw:string|null):Career{
-  let data
-  try{data=JSON.parse(raw||'{}')}catch{}
+  let data:Partial<Career>={}
+  try{data=JSON.parse(raw||'{}')??{}}catch{}
   // -1 represents the parachute rig. Existing saves own suit zero or higher.
-  const highest=Number.isInteger(data?.highest)&&data.highest>=0&&data.highest<suits.length?data.highest:-1
+  const highest=data.highest!==undefined&&Number.isInteger(data.highest)&&data.highest>=0&&data.highest<suits.length?data.highest:-1
   const equipped=highest<0||data?.equipped===-1?-1:valid(data?.equipped,highest)
+  const badges=highest<0?0:valid(data?.badges,(1<<challenges.length)-1)
+  const pin=data.pin??-1
+  const level=(key:Track['key'])=>highest<0?0:valid(data?.[key],3)
   return {
     credits:valid(data?.credits,Number.MAX_SAFE_INTEGER),
-    highest,equipped,tuning:highest<0?0:valid(data?.tuning,upgrades.length)
+    highest,equipped,badges,
+    pin:Number.isInteger(pin)&&pin>=0&&pin<challenges.length&&!(badges&(1<<pin))?pin:-1,
+    tuning:level('tuning'),boots:level('boots'),diveKit:level('diveKit'),slider:level('slider'),brakes:level('brakes')
   }
 }
 export function chooseSuit(c:Career,index:number){
@@ -40,11 +83,11 @@ export function chooseSuit(c:Career,index:number){
   c.equipped=index
   return true
 }
-export function tune(c:Career){
-  const item=upgrades[c.tuning]
+export function tune(c:Career,track:Track=tracks[0]){
+  const item=track.items[c[track.key]]
   if(c.highest<0||!item||c.credits<item.price)return false
   c.credits-=item.price
-  c.tuning++
+  c[track.key]++
   return true
 }
 export function reward(range:number,landed:boolean,line:string,firstCanopy=false){
@@ -64,10 +107,10 @@ export const money=(n:number)=>'$'+n.toLocaleString('en-US')
 // Reference distances from neutral west-bowl runs, in metres before
 // deployment. Show the real equipment trade-off before spending credits.
 const reference=[
-  [3080,3110,3150,3180],
-  [3400,3450,3500,3550],
-  [3740,3790,3840,3890],
-  [5060,5170,5280,5400]
+  [3090,3120,3150,3190],
+  [3410,3460,3510,3560],
+  [3740,3790,3850,3900],
+  [5070,5180,5290,5410]
 ]
 export const estimate=(suit:number,tuning:number)=>reference[suit][tuning]
 export const destinations=[

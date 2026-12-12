@@ -216,18 +216,20 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
   const wrists=[new T.Vector3(),new T.Vector3()]
   const armCols=Array.from({length:51},(_,i)=>{
     const u=i/50,curve=squash(u)
-    return {u,curve,rib:Math.abs(Math.sin(u*10*Math.PI))**.57,
+    return {u,curve,sin:Math.sin(8*Math.PI*u),cos:Math.cos(8*Math.PI*u),rib:Math.abs(Math.sin(u*10*Math.PI))**.57,
       width:smooth(0,.52,u),bulge:smooth(0,.38,u),load:smooth(0,.35,u),
       flutter:(.54*curve+.7*u)*smooth(0,.25,u)}
   })
   const tailCols=Array.from({length:61},(_,i)=>({
-    u:i/60,c:squash(i/60),rib:Math.abs(Math.sin(i/60*12*Math.PI))
+    u:i/60,c:squash(i/60),sin:Math.sin(i/60*9*Math.PI),cos:Math.cos(i/60*9*Math.PI),rib:Math.abs(Math.sin(i/60*12*Math.PI))
   }))
   const seam=Array.from({length:51},()=>new T.Vector3())
   return (spread:number,p:Pilot,clock:number,open:number,collapse=0)=>{
     outer[0].mesh.visible=outer[1].mesh.visible=tail.mesh.visible=p.suit>=0
     if(p.suit<0)return
-    body.updateWorldMatrix(true,true)
+    // Only the two limb chains supply seam positions. Skip the helmet,
+    // pack and other attachments until the renderer traverses the model.
+    body.updateWorldMatrix(true,false)
     local.copy(body.matrixWorld).invert()
     // Pressure and load come from the same cells that produce lift. Use
     // distance through the air for wave phase so fabric slows with the flow.
@@ -240,6 +242,8 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
     const flare=apex?.12:ridge?-.11:surplus?-.045:0
     for(let k=0;k<2;k++){
       const {hand,fore,knee,boot}=limbs[k],sign=2*k-1
+      hand.updateWorldMatrix(true,false)
+      boot.updateWorldMatrix(true,false)
       const elbow=elbows[k].setFromMatrixPosition(fore.matrixWorld).applyMatrix4(local)
       const wrist=wrists[k].set(0,-.076,0).applyMatrix4(hand.matrixWorld).applyMatrix4(local)
       const mid=knees[k].setFromMatrixPosition(knee.matrixWorld).applyMatrix4(local)
@@ -273,6 +277,7 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
         const baseZ=mix(.014,mid.z,v)
         const strength=1-smooth(0,.41,v),leg=smooth(.48,.98,v)
         const slack=fold*arc,crease=3*v+.7*(1-collapse)*Math.sin(clock*2.7+v)
+        const sin=Math.sin(crease),cos=Math.cos(crease)
         const drape=fold*(1-open)*smooth(0,.18,v)*(1-smooth(.22,.69,v))
         const tuck=.075*slack*(1-smooth(.24,.6,v))
         for(let i=0;i<=50;i++){
@@ -285,7 +290,7 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
           x=mix(x,mix(mid.x,ankle.x,u)+sign*.048*arc,leg)
           y=mix(y,mix(mid.y,ankle.y,u),leg)
           z=mix(z,mix(mid.z,ankle.z,u),leg)
-          const pleat=slack?Math.sin(8*Math.PI*u+crease):0
+          const pleat=slack?col.sin*cos+col.cos*sin:0
           x+=sign*(.044*slack*(1+.68*pleat)+.025*pressure*arc)*col.width
           // Keep the fabric under the folded sleeve. Let the gripper hang
           // vertically from the outside of the palm as the pilot walks.
@@ -307,12 +312,13 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
       const trailing=v*v*tension*(wash+.062*p.trim+.022*(load-1))
       const leg=smooth(0,.55,v),below=smooth(.43,1,v)
       const crease=v*1.1+Math.sin(clock*2)*.38*(1-collapse)
+      const sin=Math.sin(crease),cos=Math.cos(crease)
       const a=knees[0],b=knees[1],l=ankles[0],r=ankles[1]
       for(let i=0;i<=60;i++){
         const {u,c,rib}=tailCols[i]
         const x=mix(mix((u-.5)*.24,mix(a.x,b.x,u),leg),mix(l.x,r.x,u),below)
         const y=mix(.015,mix(l.y,r.y,u),v)-(.009+(.065+length*.54)*press)*c*v-.056*(1-press)*arc-.065*press*v
-        const pleat=Math.sin(u*9*Math.PI+crease)
+        const pleat=tailCols[i].sin*cos+tailCols[i].cos*sin
         const z=mix(mix(.035,mix(a.z,b.z,u),leg),mix(l.z,r.z,u),below)
           +.078*arc+.032*press*arc+.069*(1-press)*c*(1+.48*pleat)-.036*press*v*v
           +c*(trailing+arc*wash*.75+(u-.5)*tension*.045*p.rollRate)

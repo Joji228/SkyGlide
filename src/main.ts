@@ -6,7 +6,7 @@ import {avatar} from './pilot'
 import {Pilot,autoHeight,freefallHeight,freefallCue,damp,step,wrap} from './sim'
 import {clamp,surface,mix,smooth} from './land'
 import {Wind} from './wind'
-import {readCareer,reward,coursePay,destinations,suits,gear,money,saveKey,testSuit} from './career'
+import {readCareer,reward,coursePay,destinations,suits,gear,money,saveKey,testSuit,capacity,installed,equipment,challenges,collect} from './career'
 import {Impact,fatal} from './impact'
 import {touchControls,touchDevice} from './touch'
 import './touch.css'
@@ -59,7 +59,7 @@ function resetImpact(){
   el('strike').hidden=true
 }
 function equippedPilot(trial=false){
-  return Object.assign(new Pilot(),{suit:trial?testSuit:career.equipped,tuning:trial?0:career.tuning})
+  return trial?Object.assign(new Pilot(),{suit:testSuit}):Object.assign(new Pilot(),equipment(career),{suit:career.equipped})
 }
 let p=equippedPilot(),paused=false,view=0,tilt=.168,mouseX=0,mouseY=0,drag=false
 let testFlight=false,returnToPause=false
@@ -69,6 +69,7 @@ let takeoffZ=0,takeoffYaw=0
 let syncGPU=false
 const gl=renderer.getContext(),pixel=new Uint8Array(4)
 const prior=new Pilot(),pose=new Pilot()
+const interpolated=['x','y','z','yaw','heading','roll','stride','motion','clock','opening','run','trim','left','right','tail','travel','rollRate','buffet','canopyPitch','canopyRoll'] as const
 const keys=new Set<string>()
 const aim=new T.Vector3(),eye=new T.Vector3(),dir=new T.Vector3()
 const touch=touchControls(canvas,()=>p,launch,()=>{
@@ -91,7 +92,7 @@ function closeShop(trial:boolean){
   paused=returnToPause
   if(p.mode==='walk'){
     testFlight=false
-    p.suit=career.equipped;p.tuning=career.tuning
+    Object.assign(p,equipment(career),{suit:career.equipped})
     Object.assign(prior,p)
   }
   display=''
@@ -205,7 +206,8 @@ function finish(){
   const course=coursePay(p.split,p.progress,p.lowPay,landed)
   const record=landed&&!testFlight&&p.split>0&&(!prefs.record||p.split<prefs.record)
   if(record)prefs.record=p.split
-  const earnings=pay.total+course.total
+  const earned=landed&&!testFlight&&p.suit>=0?collect(career,p):[]
+  const earnings=pay.total+course.total+earned.reduce((sum,c)=>sum+c.prize,0)
   if(fatal(p)){
     impact.begin(p,prefs.blood)
     document.body.classList.add('crashed')
@@ -234,7 +236,8 @@ function finish(){
     p.reason==='Hard landing'?'Aim for level grass and hold '+(touch.active?'Brake':'S')+' to slow your descent.':
     p.reason==='Tree contact'?'Keep clear of the treetops and steer toward open grass.':
     p.opening>0?'Deploy earlier to give the parachute time to open.':
-    p.range<1160?'Bank left into the bowl or slip through the notch on the right.':'Keep height for the pines. Deploy over open ground.'
+    p.range<1160?'Bank left into the bowl or slip through the notch on the right.':
+    p.z>1900&&p.z<2510?'Line up with the gap between the two spires after the first ridge.':'Keep height for the pines. Deploy over open ground.'
   const time=p.split?'<br>Meadow · '+p.split.toFixed(2)+' s'+(record?' · New best':prefs.record?' · Best '+prefs.record.toFixed(2)+' s':''):''
   el('result').innerHTML='<strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.elapsed.toFixed(1)+' s</strong><br>Peak airspeed · '+Math.round(p.maxSpeed*3.6)+' km/h'+time+'<br><br>'+tip
   if(!testFlight){
@@ -245,6 +248,7 @@ function finish(){
     if(course.close)breakdown.push('Proximity '+money(course.close))
     if(course.speed)breakdown.push('Speed '+money(course.speed))
     if(course.distance)breakdown.push(course.place!.name+' '+money(course.distance))
+    for(const c of earned)breakdown.push('✓ '+c.name+' +'+money(c.prize))
     el('result').innerHTML+='<div class="payout">Flight earnings <span>+'+money(earnings)+'</span></div>'+breakdown.join(' · ')+(saved?'':'<br>Saved for this session only')
   }
   if(!impact.visible)el('retry').focus()
@@ -326,7 +330,8 @@ addEventListener('mousemove',e=>{
 })
 const down=(k:string)=>Number(keys.has(k))
 function update(){
-  Object.assign(prior,p)
+  prior.mode=p.mode
+  for(const key of interpolated)prior[key]=p[key]
   const x=touch.x||down('KeyD')-down('KeyA')
   const y=touch.brake?-1:touch.dive?1:touch.y||down('KeyW')-down('KeyS')
   if(p.mode==='walk'){
@@ -358,7 +363,8 @@ function cameraRig(dt:number,p:Pilot){
   dir.set(Math.sin(yaw)*Math.cos(tilt),-Math.sin(tilt),-Math.cos(yaw)*Math.cos(tilt))
   // On tall screens leave space for the banked wing tips and the canopy.
   const portrait=clamp((.88-camera.aspect)*2)
-  const fov=59+f*(prefs.steady?6:clamp((p.airspeed-15)*.335,1,21))-chute*6+portrait*7
+  const sprint=prefs.steady?0:3.5*smooth(1.9,7.85,p.push)*(1-f)
+  const fov=59+sprint+f*(prefs.steady?6:clamp((p.airspeed-15)*.335,1,21))-chute*6+portrait*7
   const span=Math.max(12.29,4.2/(camera.aspect*Math.tan(fov*Math.PI/360))+2.7)
   const length=mix(mix(3.77,4.14,f)+portrait*.63,Math.min(span,24),chute)
   aim.set(p.x,p.y+(walk?1:0)+mix(.47,.67,f)+chute*1.52,-p.z)
@@ -415,6 +421,13 @@ function courseHud(){
   near.hidden=p.lowPay<1
   near.classList.toggle('scoring',p.skim>.015)
   near.textContent='Proximity +'+money(Math.floor(p.lowPay))
+  const pinned=el('pinned'),challenge=challenges[career.pin]
+  pinned.hidden=!challenge||testFlight
+  if(!pinned.hidden){
+    const done=challenge.done(p)
+    pinned.textContent=done?'✓ '+challenge.name+' · Land to claim':challenge.hint
+    pinned.classList.toggle('scoring',done)
+  }
 }
 function hud(){
   if(!touch.active&&innerWidth>950)compass()
@@ -443,7 +456,7 @@ function hud(){
     el('loadout').textContent=testFlight?'Kestrel · Test flight':!walk?'':bare?
       (career.highest>=0?'Freefall · Parachute only':career.credits>=suits[0].price?
         'Freefall · '+(touch.active?'Visit shop':'G')+' to buy your first suit':'Freefall · Deploy to earn $40'):
-      gear(p.suit).name+' · '+(p.tuning?'Upgrade '+p.tuning+'/3':'Stock')
+      gear(p.suit).name+' · '+(installed(career)?'Upgrades '+installed(career)+'/'+capacity:'Stock')
     el('cue').classList.toggle('landing',chute)
     hint.classList.toggle('launch',state==='edge')
     if(touch.active){
@@ -457,6 +470,7 @@ function hud(){
   if(!changed&&elapsed<.075)return
   elapsed=0
   el('name').textContent=walk?'KESTREL PASS':p.range.toLocaleString()+' M'
+  if(walk)el('phase').textContent=p.run>.1?'Sprint · '+Math.round(Math.hypot(p.walkX,p.walkZ)*3.6)+' km/h':'Summit · 01'
   el('alt').textContent=altitude(p.y)+' M  /  ASL'
   if(!walk){
     windArrow.style.transform='rotate('+(Math.atan2(p.windX,p.windZ)-view)+'rad)'
@@ -479,7 +493,8 @@ function hud(){
     p.terrainAhead()?'Terrain ahead':
     p.y<=p.pullCue?(prefs.assist&&p.overMeadow?autoCue:deploy):
     p.y<p.pullCue+65?'Get ready to deploy':
-    p.clock>6&&p.clock<12?'Bowl on the left · Notch on the right':''
+    p.clock>6&&p.clock<12?'Bowl on the left · Notch on the right':
+    p.z>1290&&p.z<1590?'Split Crag · Aim between the spires':''
   el('cue').classList.toggle('urgent',cue===deploy||cue==='Low clearance'||cue===brake)
   if(el('cue').textContent!==cue)el('cue').textContent=cue
 }
@@ -500,14 +515,13 @@ function draw(dt:number){
   Object.assign(pose,p)
   if(p.mode===prior.mode){
     const alpha=clamp(acc/step)
-    for(const k of ['x','y','z','yaw','heading','roll','stride','motion','clock','opening','run','trim','left','right','tail','travel','rollRate','buffet','canopyPitch','canopyRoll'] as const){
+    for(const k of interpolated){
       pose[k]=mix(prior[k],p[k],alpha)
     }
   }
   if(!walk&&pose.clock<.42){
     const push=1-smooth(0,.42,pose.clock)
     pose.z+=takeoffZ*push;pose.yaw+=takeoffYaw*push
-    pose.y-=push*.092
   }
   cameraRig(dt,pose);model(pose,clock,view,tilt);deck(clock,Math.hypot(p.x,p.z))
   world(camera,prefs.quality,walk,clock)
@@ -553,7 +567,7 @@ function exposeTestControls(){
       return canvas.toDataURL('image/jpeg',.965)
     },
     run(bank:number,seconds:number){
-      restart(true);scripted=bank;p.z=-.62;p.push=4.65;launch()
+      restart(true);scripted=bank;p.z=-.62;p.push=p.sprintSpeed;launch()
       for(let i=0;i<Math.round(seconds/step)&&p.mode!=='end';i++)update()
       view=p.heading;tilt=.49;last=performance.now()
       if(p.mode==='end')draw(0)

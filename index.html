@@ -33,6 +33,7 @@
       <span id="target"></span>
       <span id="timer"></span>
       <span id="near" hidden></span>
+      <span id="pinned" hidden></span>
     </div>
     <div id="hint"></div>
     <div id="stats" hidden>
@@ -133,7 +134,7 @@
           <button id="rotate" aria-label="Rotate suit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 6 3 10l4 4M3 10h12a5 5 0 0 1 0 10h-5"/></svg>Drag to rotate</button>
         </div>
         <div id="stock">
-          <div class="shopTabs"><button id="suitsTab">Wingsuits</button><button id="partsTab">Upgrades <span id="partsCount"></span></button></div>
+          <div class="shopTabs"><button id="suitsTab">Suits</button><button id="partsTab">Upgrades <span id="partsCount"></span></button><button id="goalsTab">Challenges</button></div>
           <div id="catalogue"></div>
           <p id="shopDescription"></p>
           <button id="purchase"></button>
@@ -141,7 +142,7 @@
           <div id="shopMessage" role="status"></div>
         </div>
       </div>
-      <p class="shopNote">First deployment +$40. Land to double distance pay and keep speed, proximity and route bonuses.</p>
+      <p id="shopNote" class="shopNote"></p>
     </div>
   </section>
   <div id="load"><strong>SKYGLIDE</strong><span>Preparing Kestrel Pass</span></div>

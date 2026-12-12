@@ -1,4 +1,5 @@
 import {canopy,fly,freefall,windAt} from './air.ts'
+import {sprintSpeed} from './gear.ts'
 import {clamp,footing,ground,hitsTree,isWater,lakeLevel,props,smooth,mix,surface} from './land.ts'
 export const step=1/120
 export const autoHeight=115
@@ -12,6 +13,8 @@ export const wrap=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v))
 export class Pilot {
   mode:Mode='walk'
   suit=2;tuning=0
+  boots=0;diveKit=0;slider=0;brakes=0
+  throughGap=false
   x=0;z=startZ;y=1650;yaw=0;heading=0
   elapsed=0;split=0;lowPay=0;skim=0;progress=0
   stride=0;motion=0;clock=0;speed=0;sink=0;roll=0;lift=0;range=0;clear=0;opening=0
@@ -29,8 +32,10 @@ export class Pilot {
   // about half a second between the manual cue and the assisted pull.
   get pullCue(){return Math.max(autoHeight+10,this.sink*3.5)}
   get overMeadow(){return this.z>2760}
-  get stepLength(){return mix(.78,1.32,this.run)}
-  get stance(){return mix(.51,.305,this.run)}
+  get sprintSpeed(){return sprintSpeed(this.boots)}
+  get stepLength(){return mix(.78,1.32,this.run)+.35*smooth(4,7.85,this.push)}
+  get stance(){return mix(.51,.305,this.run)-.052*smooth(4,7.85,this.push)}
+  get spring(){return this.run*smooth(-2.6,-1.15,this.z)*(1-smooth(-1.15,-.52,this.z))}
   // Advisory only. Project the current glide over the terrain at HUD frequency.
   terrainAhead(){
     if(this.mode!=='fly'||this.clock<4)return false
@@ -53,10 +58,12 @@ export class Pilot {
       if(z> -10.4 && Math.abs(Math.abs(x)-2.09)<.35)return false
       return !props.some(p=>(x-p.x)**2+(z-p.z)**2<p.r*p.r)
     }
-    const pace=sprint?4.65:1.85
-    const response=forward||side?(sprint?6:9):13
+    // Accelerate through the first few strides, then lengthen the stride
+    // as the runner builds speed. Keep strafing and stopping responsive.
+    const pace=sprint?mix(4.3,this.sprintSpeed,Math.max(0,dz)):1.85
+    const response=forward||side?(sprint?2.15:9):13
     this.walkX=damp(this.walkX,dx*pace,response,dt)
-    this.walkZ=damp(this.walkZ,dz*pace,response,dt)
+    this.walkZ=damp(this.walkZ,dz*pace,this.walkZ*dz<0?10:response,dt)
     if(!legal(this.x+this.walkX*dt,this.z))this.walkX=0
     this.x+=this.walkX*dt
     if(!legal(this.x,this.z+this.walkZ*dt))this.walkZ=0
@@ -74,8 +81,9 @@ export class Pilot {
   }
   action(){
     if(this.mode==='walk' && this.edge){
-      this.mode='fly';this.launchX=this.x;this.z=0;this.y=1651.05
-      this.speed=4.75+this.push*.66;this.airspeed=this.speed;this.sink=-1.2;this.yaw=0;this.clear=1.05
+      this.mode='fly';this.launchX=this.x;this.z=0;this.y=1650.96
+      this.speed=4.75+this.push*.56;this.sink=-1.2-.15*this.push
+      this.airspeed=Math.hypot(this.speed,this.sink);this.yaw=0;this.clear=.96
     }else if(this.canDeploy)this.mode='chute'
   }
   private canopyContact(){
@@ -133,6 +141,7 @@ export class Pilot {
       // Only new ground down the valley earns money. Circling a slope or
       // waiting under the parachute cannot accumulate extra distance.
       const advance=Math.max(0,this.z-this.progress)
+      if(this.progress<2220&&this.z>=2220&&Math.abs(this.x)<78&&this.clear<100)this.throughGap=true
       this.progress=Math.max(this.progress,this.z)
       this.skim=this.z>300&&advance>0&&this.clear<110?
         smooth(39,54,this.airspeed)*(1-smooth(10,110,this.clear)):0

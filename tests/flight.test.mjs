@@ -80,6 +80,48 @@ test('ram pressure, airspeed and asymmetric roll respond gradually to input',()=
   for(let n=0;n<180;n++)p.tick(0,0)
   assert.ok(Math.abs(p.roll)<.05)
 })
+test('sprint builds over multiple strides and each boot level improves the exit',()=>{
+  let previous=0
+  for(let boots=0;boots<=3;boots++){
+    const p=Object.assign(new Pilot(),{boots})
+    let mid=0
+    for(let i=0;i<400;i++){
+      if(i===45)mid=p.walkZ
+      if(p.move(1,0,0,step,true))break
+    }
+    assert.ok(p.edge&&mid>3&&p.walkZ>mid+2)
+    p.action()
+    assert.ok(p.speed>previous&&p.sink< -2)
+    previous=p.speed
+    for(let n=0;n<100;n++)p.tick(0,0)
+    assert.ok(p.tail>0&&p.left>p.tail*2&&p.right>p.tail*2)
+  }
+})
+test('dive, inflation and brake improvements have measurable independent effects',()=>{
+  let speed=0,opening=0,sink=Infinity
+  for(let rank=0;rank<=3;rank++){
+    const p=Object.assign(start(),{diveKit:rank})
+    for(let i=0;i<1590;i++)p.tick(0,i>=1200?1:0)
+    assert.ok(p.airspeed>speed)
+    speed=p.airspeed
+    p.slider=rank;p.action()
+    for(let i=0;i<140;i++)p.tick(0,0)
+    assert.ok(p.opening>opening&&p.opening<1)
+    opening=p.opening
+    const chute=Object.assign(descending(0,200,3800),{brakes:rank})
+    for(let i=0;i<300;i++)chute.tick(0,-1)
+    assert.ok(chute.sink<sink)
+    sink=chute.sink
+  }
+})
+test('Split Crag blocks a wide drift and rewards a low centered passage',()=>{
+  for(const [x,expected] of [[-163,'Wing contact'],[0,'']]){
+    const p=Object.assign(start(),{x,z:2000,y:552,clock:45,speed:57,sink:21,left:.92,right:.92,tail:.9})
+    for(let n=0;n<650&&!p.reason;n++)p.tick(0,0,step,false)
+    assert.equal(p.reason,expected)
+    assert.equal(p.throughGap,x===0)
+  }
+})
 test('no free energy from lift, pitch changes or banking in still air',async()=>{
   const {fly}=await import('../src/air.ts')
   const p=Object.assign(start(),{speed:52,sink:17,clock:16,left:.93,right:.93,tail:.93})
@@ -243,7 +285,8 @@ test('digital key holds can clear either route and land without analog input',()
     const p=start()
     for(let n=0;n<18000&&p.mode!=='end';n++){
       const t=n*step
-      const turn=t>=12&&t<12+duration?side:t>=19&&t<19+duration?-side:0
+      // Extend the return bank from the west to line up with Split Crag.
+      const turn=t>=12&&t<12+duration?side:t>=19&&t<19+(side<0?2.1:duration)?-side:0
       p.tick(turn,p.mode==='chute'&&p.clear<20?-1:0)
     }
     assert.equal(p.reason,'Landed')

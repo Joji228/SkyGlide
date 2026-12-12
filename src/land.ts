@@ -43,6 +43,17 @@ export function elevation(x:number,z:number){
     y-=face*55*bell((x-57)/22)
     y+=bell((z-919)/168)*bell((x+87)/116)*34
     y+=(155-27*bell((x-18)/64))*bell((z-1940-x*.22)/145)*(1-.7*bell((x+120)/65))
+    // Split Crag. Two offset buttresses form a low, winding saddle.
+    // The eroded shelves are part of the same collision and render mesh.
+    if(z>1710&&z<2750&&ax<510){
+      const ledge=x+noise(x/43,z/55)*12+noise(x/18,z/29)*4
+      const shoulder=(center:number,peak:number,width:number)=>{
+        const r=Math.hypot((ledge-center)/width,(z-peak-.35*(x-center))/135)
+        return (1-smooth(.09,1.55,r))*(.92+.08*noise(x/26,z/40))
+      }
+      y+=500*shoulder(-163,2160,88)+455*shoulder(187,2280,89)
+      y+=60*bell((z-2220-.16*x)/82)*bell(x/96)
+    }
   }
   const wall=smooth(200,990,ax+108*noise(z*.002,Math.sign(x)*9))
   const rough=ridges(x*.004,z*.004+13)

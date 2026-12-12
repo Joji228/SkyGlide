@@ -24,7 +24,9 @@ Open **Play now** in a WebGL 2 browser. On Android, use Chrome and rotate to lan
 
 Sprint to the edge to launch automatically. Walking stops at the edge. Your first full parachute deployment pays $40 for the Hand-me-down.
 
-Beat 56 seconds to the meadow, skim the slopes or push for the far bank. Land cleanly to keep the bonuses. The shop shows each suit’s estimated range on the same west bowl run. Gear and records save in your browser.
+Line up between the spires at **Split Crag**, beat 56 seconds to the meadow or push for the far bank. Land cleanly to keep the bonuses.
+
+Open the shop to pin a challenge or upgrade glide, sprint, dive, parachute opening and brakes. Each challenge pays once. Gear and records save in your browser.
 
 Phones start on Low graphics. Use the pause menu to change quality, swap the joystick side, enable auto deploy or turn off blood effects.
 

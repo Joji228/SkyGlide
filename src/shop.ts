@@ -1,11 +1,27 @@
 import * as T from 'three'
 import {Pilot} from './sim'
-import {chooseSuit,estimate,gear,money,rig,suits,testSuit,tune,upgrades,type Career} from './career'
+import {chooseSuit,estimate,gear,money,rig,suits,testSuit,tune,tracks,installed,capacity,challenges,type Career,type Track} from './career'
+import {brakeSink,diveReduction,openingTime,sprintSpeed} from './gear'
 import './shop.css'
 
 const get=(id:string)=>document.getElementById(id)!
 const button=(id:string)=>get(id) as HTMLButtonElement
-const ordinal=(n:number)=>String(n+1).padStart(2,'0')
+const symbols={
+  tuning:'M2 5l10 4 10-4-4 9-6 5-6-5z M12 9v10 M3 9l9 5 9-5',
+  boots:'M4 3h7l1 7 4 4 5 1v5H3v-6l2-4z M4 17h17 M10 10l3-1 M12 13l3-1',
+  diveKit:'M3 4l9 7 9-7 M3 11l9 7 9-7',
+  slider:'M2 12a10 9 0 0 1 20 0q-2-2-5 0-5-3-10 0-3-2-5 0z M2 12l9 9h2l9-9 M7 12l4 9m2 0 4-9',
+  brakes:'M3 3l5 13h8l5-13 M6 11h12 M8 16v5m8-5v5'
+}
+function performanceStat(key:Track['key'],level:number,suit:number){
+  switch(key){
+    case 'tuning':return estimate(suit,level).toLocaleString()+' m'
+    case 'boots':return (sprintSpeed(level)*3.6).toFixed(1)+' km/h'
+    case 'diveKit':return Math.round(100*(1-diveReduction(level)))+'% drag'
+    case 'slider':return openingTime(level).toFixed(2)+' s'
+    case 'brakes':return brakeSink(level).toFixed(2)+' m/s'
+  }
+}
 
 // Use the actual avatar and the existing WebGL context. This scene renders
 // only on a selection, resize or drag. No second set of textures is needed.
@@ -21,8 +37,24 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
   key.position.set(3,4,2);rim.position.set(-2,1,-3)
   lights.add(key,rim,new T.HemisphereLight(0xeaf5ff,0xaac7dd,1.55))
   const backdrop=new T.Color('#101e29')
-  let selected=0,parts=false,angle=0,tilt=1.19
+  let selected=0,upgrade=0,goal=0,angle=0,tilt=1.19
+  type Page='suits'|'parts'|'goals'
+  let page:Page='suits'
   let drag:number|undefined,prevX=0,prevY=0
+  function resetView(){
+    const key=page==='parts'?tracks[upgrade].key:'tuning'
+    const canopy=key==='slider'||key==='brakes',running=key==='boots'
+    preview.mode=canopy?'chute':running?'walk':'fly'
+    preview.opening=canopy?1:0
+    preview.trim=key==='brakes'?-1:key==='diveKit'?.9:0
+    preview.canopyPitch=preview.trim<0?-.17:0
+    preview.motion=preview.run=running?1:0
+    preview.push=running?6:0
+    preview.stride=1.98
+    preview.left=preview.right=preview.tail=canopy||running?0:.93
+    angle=running?1.24:canopy?.34:key==='diveKit'?.81:0
+    tilt=running?.08:canopy?.27:key==='diveKit'?.62:1.19
+  }
   function render(){
     if(shop.hidden)return
     const box=stage.getBoundingClientRect()
@@ -31,11 +63,13 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
     const height=box.height-(compact?70:0)
     if(height<=0)return
     lens.aspect=box.width/height
-    const dist=4.26/Math.min(1,lens.aspect)
-    lens.far=Math.max(15,dist+3)
+    const canopy=preview.mode==='chute',running=preview.mode==='walk'
+    const center=canopy?2.95:running?.94:0
+    const dist=(canopy?16.8:running?4.05:4.26)/Math.min(1,lens.aspect)
+    lens.far=Math.max(15,dist+7)
     lens.updateProjectionMatrix()
-    lens.position.set(dist*Math.cos(tilt)*Math.sin(angle),dist*Math.sin(tilt),dist*Math.cos(tilt)*Math.cos(angle))
-    lens.lookAt(0,0,0)
+    lens.position.set(dist*Math.cos(tilt)*Math.sin(angle),center+dist*Math.sin(tilt),dist*Math.cos(tilt)*Math.cos(angle))
+    lens.lookAt(0,center,0)
     preview.suit=selected
     model(preview,0)
     renderer.setViewport(box.left,innerHeight-box.bottom+(compact?25:0),box.width,height)
@@ -48,23 +82,16 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
     get('edition').textContent=gear(selected).style
     get('modelName').textContent=gear(selected).name
     const description=get('shopDescription')
-    description.textContent=parts?'Each upgrade cuts drag on all owned and future wingsuits.':gear(selected).description
-    if(selected>=0){
-      const current=estimate(selected,career.tuning)
-      const compare=parts&&career.tuning<upgrades.length?estimate(selected,career.tuning+1)-current:
-        !parts&&career.equipped>=0?current-estimate(career.equipped,career.tuning):0
-      const stat=document.createElement('strong')
-      stat.textContent='West bowl estimate · '+current.toLocaleString()+' m'+
-        (compare?'  ('+(compare>0?'+':'')+compare.toLocaleString()+' m'+(parts?' next':'')+')':'')
-      description.prepend(stat)
-    }
-    get('suitsTab').setAttribute('aria-pressed',String(!parts))
-    get('partsTab').setAttribute('aria-pressed',String(parts))
-    get('partsCount').textContent=career.tuning+'/'+upgrades.length
-    const action=button('purchase')
-    const trial=button('trial')
-    trial.hidden=career.highest>=testSuit
-    const item=parts?upgrades[career.tuning]:gear(selected)
+    const parts=page==='parts',goals=page==='goals'
+    const track=tracks[upgrade],level=career[track.key],task=challenges[goal]
+    const action=button('purchase'),trial=button('trial')
+    trial.hidden=page!=='suits'||career.highest>=testSuit
+    for(const id of ['suits','parts','goals'])get(id+'Tab').setAttribute('aria-pressed',String(page===id))
+    get('partsCount').textContent=installed(career)+'/'+capacity
+    get('shopNote').textContent=goals?'Land to collect each reward once. All challenges are active, even without a pin.':
+      parts?'Installed upgrades carry over to future suits. Test flights use stock gear.':
+      'First deployment +$40. Land to double distance pay and keep bonuses.'
+    const item=parts?track.items[level]:gear(selected)
     const owned=!parts&&selected<=career.highest
     const locked=parts?career.highest<0:selected>career.highest+1
     const price=owned||!item?0:item.price
@@ -74,16 +101,48 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
       owned?(action.disabled?'Equipped':'Equip '+item.name):short>0?'Earn '+money(short)+' more':
       (parts?'Install ':'Buy & equip · ')+(parts?item.name+' · ':'')+money(price)
     list.replaceChildren()
-    if(parts){
-      upgrades.forEach((u,i)=>{
-        const row=document.createElement('div')
+    const stat=document.createElement('strong')
+    if(goals){
+      const complete=!!(career.badges&(1<<goal))
+      action.disabled=complete
+      action.textContent=complete?'Reward collected':career.pin===goal?'Unpin from HUD':'Pin to flight HUD'
+      stat.textContent=task.name+' · '+money(task.prize)
+      description.textContent=task.goal
+      challenges.forEach((c,i)=>{
+        const done=!!(career.badges&(1<<i))
+        const row=document.createElement('button')
+        row.className='rackRow mod mission'+(done?' complete':'')
+        row.id='goal'+i
+        row.setAttribute('aria-pressed',String(goal===i))
+        row.innerHTML='<span class="rank">'+(done?'✓':String(i+1).padStart(2,'0'))+'</span><span>'+c.name+'</span><b>'+
+          (done?'Paid':career.pin===i?'Pinned':'+'+money(c.prize))+'</b>'
+        row.onclick=()=>{goal=i;frame();render();button('goal'+i).focus({preventScroll:true})}
+        list.append(row)
+      })
+    }else if(parts){
+      const metric=(n:number)=>performanceStat(track.key,n,selected)
+      description.textContent=track.effect+(track.key==='tuning'?' · West bowl estimate':'')
+      stat.textContent=metric(level)+(item?' → '+metric(level+1):' · Max level')
+      tracks.forEach((t,i)=>{
+        const rank=career[t.key],next=t.items[rank]
+        const row=document.createElement('button')
         row.className='rackRow mod'
-        row.innerHTML='<span class="rank">'+ordinal(i)+'</span><span>'+u.name+'<small>'+u.description+'</small></span><b>'+
-          (i<career.tuning?'Installed':money(u.price))+'</b>'
-        if(i===career.tuning)row.classList.add('current')
+        row.id='part'+i
+        row.setAttribute('aria-pressed',String(i===upgrade))
+        row.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+symbols[t.key]+'"/></svg>'+
+          '<span>'+t.name+'<small>'+(next?.name??'Fully upgraded')+'</small></span><span class="levels" aria-label="Level '+rank+' of 3">'+
+          t.items.map((_,n)=>'<i class="'+(n<rank?'filled':'')+'"></i>').join('')+'</span><b>'+(next?money(next.price):'Max')+'</b>'
+        row.onclick=()=>{upgrade=i;resetView();frame();render();button('part'+i).focus({preventScroll:true})}
         list.append(row)
       })
     }else{
+      description.textContent=gear(selected).description
+      if(selected>=0){
+        const current=estimate(selected,career.tuning)
+        const compare=career.equipped>=0?current-estimate(career.equipped,career.tuning):0
+        stat.textContent='West bowl · '+current.toLocaleString()+' m'+
+          (compare?'  ('+(compare>0?'+':'')+compare.toLocaleString()+' m)':'')
+      }
       ;[rig,...suits].forEach((s,index)=>{
         const i=index-1
         const row=document.createElement('button')
@@ -98,24 +157,38 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
         list.append(row)
       })
     }
+    if(stat.textContent)description.prepend(stat)
   }
-  function tab(value:boolean){
-    parts=value
-    selected=!parts&&career.highest<0&&career.credits>=suits[0].price?0:career.equipped
+  function tab(value:Page){
+    page=value
+    resetView()
+    selected=value==='suits'?(career.highest<0&&career.credits>=suits[0].price?0:career.equipped):
+      Math.max(0,career.equipped<0?career.highest:career.equipped)
     frame();render()
   }
-  button('suitsTab').onclick=()=>tab(false)
-  button('partsTab').onclick=()=>tab(true)
+  button('suitsTab').onclick=()=>tab('suits')
+  button('partsTab').onclick=()=>tab('parts')
+  button('goalsTab').onclick=()=>tab('goals')
   button('purchase').onclick=()=>{
     const balance=career.credits
-    if(parts?tune(career):chooseSuit(career,selected)){
-      if(career.credits<balance)onPurchase()
-      const persistent=save()
-      frame()
-      if(button('purchase').disabled)button(parts?'partsTab':'suit'+selected).focus({preventScroll:true})
-      get('shopMessage').textContent=persistent?(parts?upgrades[career.tuning-1].name+' installed':gear(selected).name+' equipped'):'Saved for this session only'
-      render()
+    let message=''
+    if(page==='goals'){
+      career.pin=career.pin===goal?-1:goal
+      message=career.pin<0?'Pin removed':challenges[goal].name+' pinned'
+    }else if(page==='parts'){
+      const track=tracks[upgrade]
+      if(!tune(career,track))return
+      message=track.items[career[track.key]-1].name+' installed'
+    }else{
+      if(!chooseSuit(career,selected))return
+      message=gear(selected).name+' equipped'
     }
+    if(career.credits<balance)onPurchase()
+    const persistent=save()
+    frame()
+    if(button('purchase').disabled)button(page==='parts'?'part'+upgrade:'suit'+selected).focus({preventScroll:true})
+    get('shopMessage').textContent=persistent?message:'Saved for this session only'
+    render()
   }
   stage.onpointerdown=e=>{
     if(drag!==undefined||button('rotate').contains(e.target as Node))return
@@ -154,13 +227,13 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
   return {
     render,
     open(){
-      angle=0;tilt=1.19
       hero.add(lights);hero.background=backdrop
       get('shopMessage').textContent=''
       document.body.classList.add('shopping')
       shop.hidden=false
       shop.scrollTop=0
-      tab(false)
+      upgrade=0;goal=career.pin>=0?career.pin:Math.max(0,challenges.findIndex((_,i)=>!(career.badges&(1<<i))))
+      tab('suits')
       // The summit shadow pass can still own the previous fabric buffers
       // for one render. Refresh once after switching to the spread pose.
       render()

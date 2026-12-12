@@ -76,11 +76,11 @@ try{
     await tap('menu');await tap('retry')
     await wait(()=>study.pilot.mode==='fly')
     const stick=await pointer('stick')
-    for(const [start,dir] of [[12,-1],[19,1]]){
+    for(const [start,dir,duration] of [[12,-1,1.75],[19,1,2.1]]){
       await page.waitForFunction(t=>study.pilot.clock>=t,start,{timeout:20000})
       await send('touchStart',stick)
       await send('touchMove',{...stick,x:stick.x+dir*44})
-      await page.waitForFunction(t=>study.pilot.clock>=t,start+1.75)
+      await page.waitForFunction(t=>study.pilot.clock>=t,start+duration)
       await release()
     }
     await shot('bowl')
@@ -107,6 +107,10 @@ try{
       await tap('openShop')
       await tap('suit2')
       await shot('store-'+id)
+      await tap('partsTab');await tap('part2')
+      await shot('parts-'+id)
+      await tap('goalsTab');await tap('goal3')
+      await shot('goals-'+id)
       await tap('exitShop')
       await tap('menu')
       await shot('settings-'+id)

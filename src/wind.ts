@@ -152,7 +152,7 @@ export class Wind {
   private movement(p:Pilot,foot:number){
     if(p.mode==='walk'&&foot!==this.step&&p.motion>.26){
       const pan=foot%2?.28:-.28,wood=deck(p.x,p.z)
-      const weight=p.motion*(.75+.3*p.run),pitch=.94+Math.random()*.12
+      const weight=p.motion*(.75+.3*p.run),pitch=.91+Math.random()*.09+.022*p.push
       this.cue((wood?850:2450)*pitch,140,.67*weight,.19,0,pan)
       if(wood)this.cue(159*pitch,81,.084*weight,.145,0,pan,true)
       this.cue(wood?1900:4200,560,.17*weight,.16,.036,pan)
@@ -160,6 +160,11 @@ export class Wind {
     if(this.mode==='walk'&&p.mode==='fly'&&p.clock<.3){
       this.cue(590,130,.85,.23)
       this.cue(2100,700,.32,.54,.055)
+      if(p.suit>=0){
+        this.cue(2900,860,.29,.45,.38,-.55)
+        this.cue(2450,690,.28,.44,.43,.55)
+        this.cue(510,145,.47,.54,.87)
+      }
     }
     if(p.mode!=='chute')return
     // Extraction, line stretch and inflation follow the physical opening

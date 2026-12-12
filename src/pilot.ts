@@ -491,8 +491,15 @@ export function avatar(scene:T.Scene){
     const impact=p.impactTime??0,collapse=smooth(0,.37,impact)
     const recoil=Math.sin(Math.PI*smooth(0,.34,impact))+.21*Math.sin(Math.PI*smooth(.34,.61,impact))
     const walk=p.mode==='walk',open=smooth(.24,.81,p.opening)
-    const reach=walk?0:smooth(.09,1.53,p.clock)*(1-smooth(.11,.56,p.opening))
-    const glide=walk?0:smooth(.03,1.53,p.clock)*(1-open)
+    // Load the last stride, drive one knee up, then sweep the arms out.
+    // The leg wing trails the arms until the hips and ankles straighten.
+    const spring=walk?p.spring:0
+    const leap=walk?0:smooth(0,.27,p.clock)*(1-smooth(.27,.93,p.clock))
+    const drive=walk?0:smooth(.02,.24,p.clock)*(1-smooth(.24,.72,p.clock))
+    const lead=Math.cos(p.stride)>=0?1:-1
+    const reach=walk?0:smooth(.2,1.24,p.clock)*(1-smooth(.11,.56,p.opening))
+    const legs=reach*smooth(.42,1.56,p.clock)
+    const glide=walk?0:smooth(.04,1.35,p.clock)*(1-open)
     const free=p.suit<0?reach:0
     const dive=clamp(p.trim),brake=clamp(-p.trim)
     const cut=p.suit===1?-.13:p.suit===3?.16:p.suit===0?-.065:0
@@ -505,8 +512,9 @@ export function avatar(scene:T.Scene){
     // Step length rises before contact duration shortens. Keep the pelvis
     // low enough for the front heel to reach during that crossover.
     const crouch=.062*p.run*(1-p.run)
-    const height=mix(.944,mix(.899,.835,p.run)-crouch+mix(.047,-.027,p.run)*Math.cos(2*p.stride),speed)
-    root.position.set(p.x+shift*Math.cos(p.yaw),p.y+(walk?height:.28*recoil),-p.z+shift*Math.sin(p.yaw))
+    const height=mix(.944,mix(.899,.835,p.run)-crouch+mix(.047,-.027,p.run)*Math.cos(2*p.stride),speed)-.081*spring
+    const offset=walk?height:mix(height-.96,0,smooth(0,.18,p.clock))+.28*recoil
+    root.position.set(p.x+shift*Math.cos(p.yaw),p.y+offset,-p.z+shift*Math.sin(p.yaw))
     root.rotation.y=-p.yaw
     shadow.visible=walk||p.clear<32
     if(shadow.visible)shadow.position.set(p.x,(walk?p.y:surface(p.x,p.z))+.022,-p.z)
@@ -515,11 +523,11 @@ export function avatar(scene:T.Scene){
     shade.opacity=walk?1:1-smooth(3,32,p.clear)
     const pitch=Math.atan2(p.sink+p.windUp,p.speed)
     const pitchDown=mix(1.145+Math.min(.86,pitch),1.45+.53*dive-.095*brake,free)
-    body.rotation.set(-.047-.062*speed-.13*run-.009*breath-glide*pitchDown+.21*attack
+    body.rotation.set(-.047-.062*speed-.13*run-.009*breath-glide*pitchDown+.21*attack-.19*spring-.44*leap
       +open*(.16-.37*p.canopyPitch),
       -(.08+.06*run)*cycle-.038*twist,-roll*.94+.028*cycle+.68*shift,'ZXY')
     const look=walk?clamp(wrap(p.yaw-view),-.85,.85):0
-    head.rotation.set(.051+.86*glide+.012*breath-(walk?.6*(tilt-.17):0),
+    head.rotation.set(.051+.86*glide+.012*breath+.22*leap+.11*spring-(walk?.6*(tilt-.17):0),
       look-.31*roll+.062*Math.sin(time*.96),roll*.18,'YXZ')
     pack.scale.z=1-.24*smooth(.08,.36,p.opening)
     if(impact>0){
@@ -533,14 +541,15 @@ export function avatar(scene:T.Scene){
       const elbow=1-reach
       const pull=open*clamp(brake+s*p.canopyRoll*1.42)
       const air=reach*((i?p.right:p.left)-.9)
-      arm.rotation.set(-.255*elbow-(.40+.25*run)*swing-.068*reach+.055*open+.14*s*twist+.036*idle*s*breath+.17*air,0,
-        s*(.225+reach*(.89+cut+.13*attack)+2.195*open+.017*breath*elbow-.73*pull),'ZXY')
-      fore.rotation.set(.44*elbow+.71*run+.062*reach+.01*open-.12*air,0,s*(.037*reach+1.07*open-.084*elbow+.55*pull))
+      arm.rotation.set(-.255*elbow-(.40+.25*run)*swing-.068*reach+.055*open+.14*s*twist+.036*idle*s*breath+.17*air
+        -.28*spring+(.58-.23*s*lead)*leap,0,
+        s*(.225+.21*leap+reach*(.89+cut+.13*attack)+2.195*open+.017*breath*elbow-.73*pull),'ZXY')
+      fore.rotation.set(.44*elbow+.71*run+.062*reach+.01*open-.12*air+.31*drive,0,s*(.037*reach+1.07*open-.084*elbow+.55*pull))
       hand.rotation.set(-.05,.24*s*elbow,.05*s)
-      hip.rotation.set((.465+.31*run)*swing+.104*speed+.19*run+.19*flex-.061*glide+.55*open+.055*twist*s,
-        s*(.04+.23*reach),s*(.089+.314*reach+.032*open),'ZXY')
-      knee.rotation.x=-.044-(.65+.65*run)*flex-.06*reach-.52*open
-      boot.rotation.set(.24*flex-.26*swing-.32*glide,-s*(.09+.21*reach),s*(.07*reach-.089*(1-reach)))
+      hip.rotation.set((.465+.31*run)*swing+.104*speed+.19*run+.19*flex-.061*glide+.55*open+.055*twist*s
+        +drive*(s===lead?.87:-.14),s*(.04+.23*legs),s*(.089+.314*legs+.032*open),'ZXY')
+      knee.rotation.x=-.044-(.65+.65*run)*flex-.06*legs-.52*open-drive*(s===lead?.93:.38)
+      boot.rotation.set(.24*flex-.26*swing-.32*glide-.39*leap,-s*(.09+.21*legs),s*(.07*legs-.089*(1-legs)))
       if(free>0){
         // Box position in a stable fall. Draw the elbows and shins back
         // into the slipstream when diving, spread them wide to arrest it.
@@ -560,7 +569,7 @@ export function avatar(scene:T.Scene){
         knee.rotation.x=-.12-.69*recoil
         boot.rotation.set(-.39,s*.54,s*.19)
       }
-      const plant=walk?1:1-smooth(0,.31,p.clock)
+      const plant=walk?1:1-smooth(0,.22,p.clock)
       if(plant>0&&!impact)plantFoot(p,limbs[i],s,height,shift,body,plant)
     }
     shape(reach*(1-collapse),p,time,open,collapse)

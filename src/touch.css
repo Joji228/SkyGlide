@@ -180,3 +180,25 @@ body{overscroll-behavior:none}
 #touchPad[data-mode=walk] #padHold{top:auto;bottom:0;left:auto;right:0;width:var(--action);background:#ed581aeb;font-size:14px}
 .swapped #touchPad[data-mode=walk] #padHold{left:0;right:auto}
 #touchPad[data-mode=walk] #padHold svg{width:28px}
+@media(max-height:540px) and (orientation:landscape){
+  .touch .levels{margin:auto;gap:2px}
+  .touch .levels i{width:10px;height:4px}
+  .touch .levels+b{text-align:center}
+  .touch .mod svg{width:19px}
+  .touch #course{row-gap:2px}
+  .touch #near,.touch #pinned{padding:3px 6px}
+}
+@media(orientation:portrait) and (max-height:768px){
+  .touch #catalogue button.mod:not(#suit-1){display:flex;gap:8px;grid-column:auto}
+  .touch #catalogue button.mod:first-child{grid-column:span 2}
+  .touch .mod small,.touch .mod .rank,.touch .mod svg{display:none}
+  .touch #catalogue button.mod:not(#suit-1) b{margin-left:auto}
+  .touch .levels{gap:2px}
+  .touch .levels i{width:5px;height:6px}
+  .touch .levels+b{min-width:0}
+}
+@media(max-width:375px){
+  .touch .shopTabs button{font-size:13px}
+  .touch .shopTabs{gap:6px}
+  .touch .mod small{font-size:11px}
+}

@@ -1,9 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readCareer,chooseSuit,tune,suits,upgrades,reward} from '../src/career.ts'
+import {readCareer,chooseSuit,tune,suits,upgrades,reward,tracks,installed,capacity,collect} from '../src/career.ts'
 
 test('fresh and corrupt saves cannot equip a locked suit or give invalid funds',()=>{
-  const starter={credits:0,highest:-1,equipped:-1,tuning:0}
+  const starter={credits:0,highest:-1,equipped:-1,tuning:0,boots:0,diveKit:0,slider:0,brakes:0,badges:0,pin:-1}
   for(const raw of [null,'null','{','{"credits":-100,"highest":9,"equipped":2,"tuning":1.5}']){
     assert.deepEqual(readCareer(raw),starter)
   }
@@ -13,7 +13,7 @@ test('fresh and corrupt saves cannot equip a locked suit or give invalid funds',
 
 test('one deployment funds the patched suit and older players retain their kit',()=>{
   const save={credits:74,highest:0,equipped:0,tuning:1}
-  assert.deepEqual(readCareer(JSON.stringify(save)),save)
+  assert.deepEqual(readCareer(JSON.stringify(save)),{...readCareer(null),...save})
   const c=readCareer(null)
   assert.equal(chooseSuit(c,0),false)
   c.credits=reward(0,false,'',true).total
@@ -105,4 +105,29 @@ test('speed, proximity and far bank pay only after landing',async()=>{
   assert.equal(coursePay(42,5120,46.8,true).total,70+180+46)
   assert.equal(coursePay(58,3100,6.4,true).total,6)
   assert.equal(coursePay(0,0,0,true).total,0)
+})
+test('all equipment lines are independent, persistent and capped',()=>{
+  const c=readCareer('{"highest":2,"equipped":1,"credits":9600,"tuning":2,"boots":4,"slider":-2,"pin":10}')
+  assert.equal(installed(c),2)
+  assert.equal(c.pin,-1)
+  let balance=c.credits
+  for(const track of [...tracks].reverse()){
+    while(c[track.key]<track.items.length){
+      balance-=track.items[c[track.key]].price
+      assert.ok(tune(c,track))
+      assert.equal(c.credits,balance)
+    }
+    assert.ok(!tune(c,track))
+  }
+  assert.equal(installed(c),capacity)
+  assert.deepEqual(readCareer(JSON.stringify(c)),c)
+})
+test('challenge prizes can stack and cannot be claimed again after reloading',()=>{
+  const c=readCareer('{"highest":2,"equipped":1,"pin":1}')
+  const f={throughGap:true,split:45.99,progress:3300,line:'East notch',lowPay:89.99}
+  assert.deepEqual(collect(c,f).map(t=>t.prize),[180,230,400])
+  assert.equal(c.pin,-1)
+  const reload=readCareer(JSON.stringify(c))
+  assert.deepEqual(collect(reload,f),[])
+  assert.deepEqual(collect(reload,{...f,lowPay:90,progress:5200}).map(t=>t.prize),[320,550])
 })

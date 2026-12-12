@@ -1,4 +1,5 @@
 import type {Pilot} from './sim.ts'
+import {brakeSink,diveReduction,openingTime} from './gear.ts'
 import {clamp,mix,noise,smooth,surface} from './land.ts'
 
 // Simulation units are metres, seconds and radians. X is east, Z is down
@@ -57,7 +58,7 @@ export function freefall(p:Pilot,turn:number,pitch:number,dt:number){
 // Extract the pack, stretch the lines, then inflate the span. Until the
 // lines load, the pilot keeps falling with the pre-deployment momentum.
 export function canopy(p:Pilot,turn:number,pitch:number,dt:number){
-  p.opening=Math.min(1,p.opening+dt/1.85)
+  p.opening=Math.min(1,p.opening+dt/openingTime(p.slider))
   const lines=smooth(.18,.42,p.opening),fill=smooth(.35,.91,p.opening)
   const load=.09*lines+.91*fill
   const deflate=Math.exp(-dt*5)
@@ -74,9 +75,9 @@ export function canopy(p:Pilot,turn:number,pitch:number,dt:number){
 
   // Braking converts some excess airspeed to a brief flare. That lift
   // fades as the wing slows. Turning also loads the low side.
-  const trimSpeed=17+11*dive-12*brake
+  const trimSpeed=17+11*dive-(12+.55*p.brakes)*brake
   const flare=brake*clamp((p.speed-trimSpeed)*.18,0,2.4)
-  const descent=11+14*dive-7.5*brake-flare+6*Math.abs(p.canopyRoll)-p.windUp
+  const descent=11+14*dive-(11-brakeSink(p.brakes))*brake-flare+6*Math.abs(p.canopyRoll)-p.windUp
   p.sink+=dt*(1-load)*(gravity-.0034*p.sink*Math.abs(p.sink))
   const openingDrag=load*(1-fill)*1.6
   p.speed=lag(p.speed,trimSpeed,load*2.35+openingDrag,dt)
@@ -105,7 +106,7 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const density=1.225*Math.exp(-(p.y+1190)/9500)
   const q=.5*density*u*u
   const gamma=Math.atan2(down,horizontal)
-  const reach=smooth(.15,1.55,p.clock)
+  const reach=smooth(.26,1.65,p.clock)
   // Ram air fills the cells as pressure builds. Twisting the suit unloads
   // the inside arm. The fabric holds pressure briefly on unloading.
   const fill=reach*q/(q+suit.loss)
@@ -113,7 +114,7 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const response=1-Math.exp(-dt*8)
   p.left+=response*(clamp(fill*(1+bias))-p.left)
   p.right+=response*(clamp(fill*(1-bias))-p.right)
-  p.tail+=(1-Math.exp(-dt*5.5))*(fill*(1-.18*Math.max(0,p.trim))-p.tail)
+  p.tail+=(1-Math.exp(-dt*5.5))*(fill*smooth(.42,1.46,p.clock)*(1-.18*Math.max(0,p.trim))-p.tail)
   const pressure=.36*(p.left+p.right)+.28*p.tail
   const authority=smooth(32,900,q)*reach
   // Roll torque comes from differential load. Aerodynamic damping grows
@@ -142,7 +143,7 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const tuck=(suit.streamline+.008*p.tuning)*loaded*(1-smooth(.43,.75,gamma))
   const scale=q*areaOverMass*(1-tuck)
   const lift=scale*cl*pressure
-  const drag=scale*mix(.19,cd*(1-.5*tuck*tuck),pressure)
+  const drag=scale*mix(.19,cd*(1-.5*tuck*tuck)*(1-diveReduction(p.diveKit)*dive),pressure)
   p.lift=lift/gravity
   // Apply lift perpendicular to the local flow and drag opposite to it.
   // Keep the ground velocity continuous even when crossing a gust front.

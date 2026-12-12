@@ -180,12 +180,19 @@ if(arg==='shop'||hosted){
   await view('shop-parts')
   await click('purchase')
   assert.equal((await career()).tuning,1)
+  await click('goalsTab')
+  await click('goal0')
+  await click('purchase')
+  assert.equal((await career()).pin,0)
+  await view('shop-challenges')
   await key('Escape')
   await click('retry')
   assert.equal((await pilot()).tuning,1)
   await page.evaluate(()=>study.run(-.4,110))
   assert.equal((await pilot()).reason,'Landed')
   await view('paid-landing')
+  assert.ok((await career()).badges&1)
+  assert.equal((await career()).pin,-1)
   await key('g')
   await click('suit1')
   await view('shop-ridge')
@@ -204,6 +211,12 @@ if(arg==='shop'||hosted){
   await click('partsTab')
   for(let i=0;i<2;i++)await click('purchase')
   assert.equal((await career()).tuning,3)
+  for(let i=1;i<=4;i++){
+    await click('part'+i)
+    await view('gear-'+i)
+    await click('purchase')
+  }
+  await view('shop-upgraded')
   await click('suitsTab')
   await view('shop-apex')
   const before=await page.evaluate(()=>({...study.memory}))
@@ -213,6 +226,7 @@ if(arg==='shop'||hosted){
   await click('retry')
   await page.evaluate(()=>study.run(-.4,110))
   assert.equal((await pilot()).reason,'Landed')
+  for(const field of ['boots','diveKit','slider','brakes'])assert.equal((await pilot())[field],1)
   console.log('PASS starter, shop, trial, earnings, upgrades, purchasing, persistence, equipping, GPU resources, full landing',await career(),before)
 }
 if(arg.startsWith('shore')){
@@ -275,6 +289,15 @@ if(arg==='handling'){
         p.stride=Math.PI*i/4
         poses.push([(run?'run':'walk')+i,study.portrait(Math.PI*.5,.04,3.8)])
       }
+    }
+    study.restart(false)
+    const runner=study.pilot
+    for(let i=0;i<400&&!runner.move(1,0,0,1/120,true);i++){}
+    if(!runner.edge)throw Error('Runner missed the edge')
+    runner.action()
+    for(let n=0;n<=200;n++){
+      if([0,24,54,94,146,200].includes(n))poses.push(['exit'+n,study.portrait(Math.PI*.5,.1,3.8)])
+      runner.tick(0,0)
     }
     study.run(0,10)
     return poses
