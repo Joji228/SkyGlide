@@ -10,7 +10,7 @@ SkyGlide is a **GPT 6.3 Astra benchmark project**. The test is to build a playab
   <a href="https://github.com/Joji228/SkyGlide/archive/refs/heads/main.zip"><img src="docs/download.svg" alt="Download ZIP for offline play" width="194"></a>
 </p>
 
-[![Flying over Mount Olympus toward the Enipeas gorge](docs/screenshots/olympus.jpg)](https://joji228.github.io/SkyGlide/)
+https://github.com/user-attachments/assets/5283eaca-fb4c-400b-9874-71bcf6b803a7
 
 ## Three mountains
 
