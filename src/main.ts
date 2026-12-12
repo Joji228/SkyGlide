@@ -1,3 +1,4 @@
+import {loading} from './loading'
 import {scenery} from './scenery'
 import './style.css'
 import * as T from 'three'
@@ -18,7 +19,6 @@ import {createShop} from './shop'
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
 document.title='SkyGlide · '+mapName
-el('load').querySelector('span')!.textContent='Preparing '+mapName
 const portrait=matchMedia('(orientation: portrait)')
 const maps=el('mapSelect') as HTMLDialogElement
 el(mapId).setAttribute('aria-current','page')
@@ -65,6 +65,7 @@ const career=readCareer(rawCareer)
 function saveCareer(){
   try{localStorage.setItem(saveKey,JSON.stringify(career));return true}catch{return false}
 }
+await loading(56,'Starting graphics')
 let renderer:T.WebGLRenderer
 try{
   renderer=new T.WebGLRenderer({antialias:!touchDevice,powerPreference:'high-performance'})
@@ -80,7 +81,10 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.075,23500)
 renderer.shadowMap.type=T.PCFSoftShadowMap
 const hero=new T.Scene()
 scene.add(hero)
-const world=environment(scene),model=avatar(hero),deck=summit(scene)
+await loading(60,'Building the mountain')
+const world=environment(scene)
+await loading(75,'Preparing pilot and equipment')
+const model=avatar(hero),deck=summit(scene)
 const animateScenery=scenery(scene)
 const wind=new Wind(),impact=new Impact(scene,hero)
 function resetImpact(){
@@ -392,7 +396,7 @@ addEventListener('blur',pause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('keydown',e=>{
-  if(portrait.matches||maps.open||e.ctrlKey||e.altKey||e.metaKey)return
+  if(!el('load').hidden||portrait.matches||maps.open||e.ctrlKey||e.altKey||e.metaKey)return
   if(!el('shop').hidden)return
   if(e.target===input('code')&&e.code!=='Escape'){
     if(e.repeat&&e.code==='Enter')e.preventDefault()
@@ -722,6 +726,7 @@ function warmUp(){
   draw(0)
 }
 async function start(){
+  await loading(83,'Preparing flight graphics')
   warmUp()
   el('fps').textContent=qualityNames[prefs.quality]
   // Finish first-use shader compilation before the clock begins.
@@ -734,12 +739,15 @@ async function start(){
   // otherwise stalls compositing precisely when clearance is low.
   el('cue').classList.add('urgent')
   el('cue').textContent=touch.active?'Tap Deploy':'Space · Deploy parachute'
+  await loading(96,'Setting up instruments')
   await document.fonts.ready
   await new Promise(requestAnimationFrame)
   await new Promise(requestAnimationFrame)
   el('cue').textContent=''
   el('cue').classList.remove('urgent')
   el('stats').hidden=true
+  await loading(100,'Ready to fly')
+  if(gl.isContextLost())return
   el('load').hidden=true
   await new Promise(requestAnimationFrame)
   if(location.hash==='#test')exposeTestControls()

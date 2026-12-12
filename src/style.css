@@ -5,7 +5,7 @@
 :root{--accent:#ff682d;--pad:clamp(22px,3vw,60px);--heading:'Barlow Condensed',Arial,sans-serif;color:white;background:#152128;font:500 16px Barlow,Arial,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;user-select:none} [hidden]{display:none!important}
-#game,canvas,#hud,#load,#shade{position:absolute;inset:0;width:100%;height:100%}
+#game,canvas,#hud,#shade{position:absolute;inset:0;width:100%;height:100%}
 canvas{touch-action:none}
 #hud{pointer-events:none;background:linear-gradient(#07162252,transparent 17%,transparent 73%,#080e1780);text-shadow:0 2px 6px #05131e66}
 header,#place,#hint,#stats{position:absolute;display:flex;align-items:center}
@@ -54,7 +54,7 @@ kbd{font:700 12px Barlow;display:inline-grid;place-items:center;min-width:22px;h
 #cue{position:absolute;top:17%;left:50%;transform:translateX(-50%);padding:9px 16px;background:#101921e6;border-left:3px solid var(--accent);font-weight:700;border-radius:4px;white-space:nowrap;will-change:opacity;text-shadow:none}
 #cue:empty{opacity:0}
 #cue.landing{top:auto;bottom:calc(var(--pad) + 60px);white-space:nowrap}
-#shade,#load{display:grid;place-items:center;background:#08121b87;backdrop-filter:blur(7px);overflow:auto}
+#shade{display:grid;place-items:center;background:#08121b87;backdrop-filter:blur(7px);overflow:auto}
 #panel{width:min(490px,94vw);padding:32px;background:#111b23f5;border:1px solid #ffffff24;border-radius:16px;box-shadow:0 24px 80px #040a114d}
 #panel h1{font:600 46px/1 var(--heading);margin:10px 0 22px;text-transform:uppercase}
 .setting{justify-content:space-between;padding:10px 0;border-top:1px solid #ffffff21;font-size:15px}
@@ -70,8 +70,6 @@ label{gap:6px}input{accent-color:var(--accent)}
 #resume,#restart.primary{background:#f7591c}
 #resume:hover,#restart.primary:hover{background:#ec480d}
 /* Keep the underlying HUD in the paint pass during warm-up. */
-#load{background:#14212afe;align-content:center;gap:14px;letter-spacing:2px}
-#load strong{font:italic 700 48px var(--heading);color:var(--accent)}
 @media(min-width:951px) and (max-width:1100px){#hint{bottom:180px}}
 @media(max-width:950px){#bearing{display:none}#hint{bottom:145px}#panel{padding:22px}#cue.landing{bottom:91px}#dial{width:110px}#dial #speed{font-size:38px}#dial small{margin-top:6px}}
 @media(max-width:650px){#telemetry div:last-child{display:none}#dial{width:90px}#dial #speed{font-size:31px}#dial small{font-size:8px}#cue.landing{bottom:auto;top:15%}}

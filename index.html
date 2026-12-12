@@ -4,8 +4,38 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#17232b"><title>SkyGlide · Mount Olympus</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 32'%3E%3Cpath fill='%23ff581f' d='M0 5l21 24L42 5 21 18z'/%3E%3C/svg%3E">
+  <style>
+    #load{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;overflow:hidden;text-align:center;color:#fff;background:radial-gradient(ellipse at 68% 115%,#f2ad78 0%,#415c70 32%,#172b3b 60%,#0b1722 100%);font:500 15px system-ui,sans-serif}
+    #load[hidden]{display:none}
+    #load .range{position:absolute;bottom:0;left:0;width:100%;height:43%;pointer-events:none}
+    #load .loader{position:relative;width:min(380px,78vw);margin-bottom:8vh}
+    #load strong{display:flex;align-items:center;justify-content:center;gap:.24em;font:italic 900 clamp(32px,9vmin,58px)/1 Arial,sans-serif;letter-spacing:-.05em}
+    #load strong svg{width:1.04em;fill:#ff682d}
+    #loadMap{margin:12px 0 clamp(20px,5vh,38px);text-transform:uppercase;letter-spacing:.24em;color:#d4e5ef;font-size:12px;font-weight:700}
+    #loadTrack{height:6px;border-radius:4px;background:#d7eaff30;overflow:hidden}
+    #loadFill{height:100%;background:linear-gradient(90deg,#ff5923,#ff9956);transform-origin:left;transform:scaleX(0)}
+    #loadTrack:not([aria-valuenow]) #loadFill{animation:waiting 1.25s ease-in-out infinite;width:30%}
+    @keyframes waiting{from{transform:translateX(-100%)}to{transform:translateX(335%)}}
+    @media(prefers-reduced-motion:reduce){#loadTrack:not([aria-valuenow]) #loadFill{animation:none;transform:none}}
+    #load .status{display:flex;justify-content:space-between;margin-top:12px;font-size:14px}
+    #loadValue{font-weight:bold;font-variant-numeric:tabular-nums}
+  </style>
 </head>
 <body>
+<div id="load">
+  <svg class="range" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+    <path fill="#405565" d="M0 100 129 62 180 109 268 88 294 103 324 92 384 144 480 126 518 146 607 133 686 169 789 130 837 141 955 77 1032 108 1126 45 1200 96V300H0Z"/>
+    <path fill="#263e50" d="M0 43 75 29 175 119 207 101 246 135 326 166 383 150 560 224 705 185 726 194 834 145 877 166 1048 47 1080 66 1133 15 1200 7V300H0Z"/>
+    <path fill="#172c3c" d="M0 43 75 29 47 67 92 53 130 103 117 105 165 152 207 101 190 151 230 133 252 172 446 220 602 249 899 189 1048 47 1020 126 1080 66 1052 125 1133 15 1102 120 1163 86 1200 7V300H0Z"/>
+    <path fill="#0b1824" d="M0 94 104 167 192 179 289 213 346 208 422 242 572 280 746 231 810 239 899 199 984 191 1060 146 1094 151 1200 80V300H0Z"/>
+  </svg>
+  <div class="loader">
+    <strong><svg viewBox="0 0 52 38" aria-hidden="true"><path d="M0 3 26 15 52 3 43 15 26 23 9 15Z M12 21 26 27 40 21 26 36Z"/></svg>SKYGLIDE</strong>
+    <div id="loadMap">Wingsuit flight</div>
+    <div id="loadTrack" role="progressbar" aria-label="Loading game" aria-describedby="loadStage"><div id="loadFill"></div></div>
+    <div class="status"><span id="loadStage" role="status">Loading game…</span><span id="loadValue"></span></div>
+  </div>
+</div>
 <aside id="rotateDevice">
   <svg width="86" height="74" viewBox="0 0 86 74" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="7" y="24" width="72" height="39" rx="7"/><path d="M70 39v9M24 13Q39 0 58 13m-11 0h11l-2-10" stroke="#ff753d"/></svg>
   <h1>Play in landscape</h1>
@@ -189,7 +219,6 @@
       <p id="shopNote" class="shopNote"></p>
     </div>
   </section>
-  <div id="load"><strong>SKYGLIDE</strong><span>Preparing Mount Olympus</span></div>
 </main>
 <script type="module" src="/src/main.ts"></script>
 </body></html>

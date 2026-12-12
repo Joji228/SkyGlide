@@ -1,3 +1,4 @@
+import {loading} from './loading.ts'
 import {olympus,rise,launchHeight} from './course.ts'
 // Simulation coordinates: east, elevation and down-valley. Render at (x, y, -z).
 export const clamp=(v:number,a=0,b=1)=>Math.max(a,Math.min(v,b))
@@ -200,7 +201,10 @@ export const east=axis([[-13500],[-3600,110],[-1200,40],[-400,14],[-28,5],[28,2]
 export const north=axis([[-11000],[-1000,105],[-100,24],[-30,5],[16,2],[1200,5],[2600,9],[5600,14],[10200,26],[14700,36],[17900,46],[21200,110]])
 export const nx=east.length,nz=north.length
 export const heights=new Float32Array(nx*nz)
-for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)heights[j*nx+i]=elevation(east[i],north[j])
+for(let j=0;j<nz;j++){
+  if(j%80===0)await loading(4+46*j/nz,'Shaping terrain')
+  for(let i=0;i<nx;i++)heights[j*nx+i]=elevation(east[i],north[j])
+}
 function cell(grid:number[],v:number){
   let a=0,b=grid.length-1
   while(b-a>1){const mid=(a+b)>>1;if(grid[mid]>v)b=mid;else a=mid}
@@ -229,6 +233,7 @@ export const trees:Tree[]=[]
 const cells=new Map<number,Tree[]>()
 const key=(x:number,z:number)=>Math.floor(x/32)+Math.floor(z/32)*1024
 const roll=rng(olympus?9153:4732)
+await loading(50,'Growing forests')
 for(let i=0;i<87000;i++){
   const lower=i>=58000
   const x=(roll()-.5)*(lower?3100:2250),z=lower?6510+roll()*10750:roll()*6510
