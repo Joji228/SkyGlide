@@ -32,13 +32,14 @@ export class Wind {
   update(p:Pilot,quiet:boolean){
     const c=this.context
     if(!c)return
-    const u=Math.hypot(p.speed,p.sink)/55
-    const volume=.135+.32*u+.02*Math.sin(c.currentTime*1.7)
+    const u=Math.min(1.6,p.airspeed/56)
+    const flutter=Math.abs(p.buffet)*u+Math.abs(p.left-p.right)
+    const volume=.11+.29*u+.046*flutter+.02*Math.sin(c.currentTime*1.7)
     this.master.gain.setTargetAtTime(quiet?0:volume,c.currentTime,.075)
     if(quiet)return
-    this.gust.frequency.setTargetAtTime(350+u*1250+Math.abs(p.roll)*180,c.currentTime,.1)
+    this.gust.frequency.setTargetAtTime(350+u*u*1100+flutter*420+Math.abs(p.roll)*210,c.currentTime,.08)
     if(p.mode==='walk'){
-      const step=Math.floor(p.stride/Math.PI)
+      const step=Math.floor(p.stride/Math.PI+p.stance)
       if(step!==this.lastStep&&p.motion>.32)this.burst(Math.abs(p.x)<2.24?520:1600,.16)
       this.lastStep=step;this.opened=false
     }

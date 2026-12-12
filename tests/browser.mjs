@@ -31,10 +31,10 @@ if(arg.startsWith('shore')){
       const dx=Math.round(w*.34),dy=Math.round(h*.59),sw=Math.round(w*.32),sh=Math.round(h*.22)
       const frame=new Uint8Array(sw*sh*4)
       const prev=new Float32Array(sw*sh)
-      for(const seconds of [53,64,76,88]){
+      for(const seconds of [41,51,60,70]){
         let sum=0,worst=0
         for(let i=0;i<24;i++){
-          study.run(-.575,seconds+i/120)
+          study.run(-.4,seconds+i/120)
           study.draw(.3)
           gl.readPixels(dx,dy,sw,sh,gl.RGBA,gl.UNSIGNED_BYTE,frame)
           let changed=0
@@ -56,6 +56,42 @@ if(arg.startsWith('shore')){
   // produced bursts of hundreds of pixels changing in a single frame.
   assert.ok(rows.every(r=>r.worst<60),'Large discontinuity on the lake approach')
 }
+if(arg==='handling'){
+  await page.setViewportSize({width:1024,height:720})
+  const shots=await page.evaluate(()=>{
+    const poses=[]
+    for(const run of [false,true]){
+      study.restart(false)
+      const p=study.pilot
+      for(let i=0;i<130;i++)p.move(1,0,0,1/120,run)
+      for(let i=0;i<4;i++){
+        p.stride=Math.PI*i/4
+        poses.push([(run?'run':'walk')+i,study.portrait(Math.PI*.5,.04,3.8)])
+      }
+    }
+    study.run(0,10)
+    return poses
+  })
+  for(const [name,url] of shots)writeFileSync('test-output/'+name+'.jpg',Buffer.from(url.split(',')[1],'base64'))
+  await page.keyboard.down('w')
+  await page.waitForFunction(()=>study.pilot.airspeed*3.6>222)
+  await page.keyboard.up('w')
+  const dive=await page.evaluate(()=>[study.pilot.airspeed,study.pilot.sink])
+  await page.keyboard.down('s')
+  await page.waitForFunction(()=>study.pilot.sink<15)
+  await page.keyboard.up('s')
+  const flare=await page.evaluate(()=>[study.pilot.airspeed,study.pilot.sink])
+  assert.ok(flare[0]<dive[0]&&flare[1]<dive[1])
+  await page.keyboard.down('a')
+  await page.waitForFunction(()=>study.pilot.roll<-.75)
+  await page.keyboard.up('a')
+  await page.keyboard.down('d')
+  await page.waitForFunction(()=>study.pilot.roll>.75)
+  await page.keyboard.up('d')
+  await page.waitForFunction(()=>Math.abs(study.pilot.roll)<.04)
+  assert.equal(await page.evaluate(()=>study.pilot.mode),'fly')
+  console.log('PASS dive, recovery and bank reversal. Airspeed and sink in m/s',dive,flare)
+}
 if(arg==='portraits'){
   await page.setViewportSize({width:840,height:840})
   const portraits=await page.evaluate(()=>{
@@ -63,10 +99,10 @@ if(arg==='portraits'){
     study.setQuality(2);study.restart(false)
     const add=(name,...args)=>poses.push([name,study.portrait(...args)])
     add('rear',0,.08,3.35);add('visor',2.93,.035,3.45);add('side',1.64,.1,3.5)
-    study.run(.36,14)
+    study.run(.24,14)
     add('top',0,1.43,3.5);add('chase',0,.53,3.75);add('glide',1.47,.65,3.5)
-    study.run(.36,25);add('turn',0,.8,3.82)
-    study.run(.36,104);add('under',-.1,0,3.84)
+    study.run(.24,25);add('turn',0,.8,3.82)
+    study.run(.24,80);add('under',-.1,0,3.84)
     return poses
   })
   for(const [name,url] of portraits)writeFileSync('test-output/pilot-'+name+'.jpg',Buffer.from(url.split(',')[1],'base64'))
@@ -74,12 +110,18 @@ if(arg==='portraits'){
 if(arg==='views'){
   await page.setViewportSize({width:1280,height:720})
   await view('summit')
+  await page.keyboard.down('Shift')
+  await page.keyboard.down('w')
+  await view('sprint')
+  assert.ok(await page.evaluate(()=>study.pilot.run>.8))
+  await page.keyboard.up('w')
+  await page.keyboard.up('Shift')
   await page.keyboard.press('r')
   await view('edge')
   await page.keyboard.press('Space')
   await view('jump')
-  for(const time of [12,25,48,93,94,105,117]){
-    await page.evaluate(t=>study.run(-.575,t),time)
+  for(const time of [12,17,23,25,45,65,70,75,80,85]){
+    await page.evaluate(t=>study.run(-.4,t),time)
     await view('flight'+time)
   }
   await page.keyboard.press('Escape')
@@ -89,14 +131,15 @@ if(arg.startsWith('start')){
   console.log('Ready in ms',await page.evaluate(()=>performance.now()))
   const report=await page.evaluate(async()=>{
     study.setQuality(2);study.walk()
-    const data=[],start=await new Promise(requestAnimationFrame)
+    const data=[],hitches=[],start=await new Promise(requestAnimationFrame)
     let prev=start
     while(prev-start<9000){
       const t=await new Promise(requestAnimationFrame)
+      if(t-prev>30)hitches.push({elapsed:t-start,clock:study.pilot.clock,duration:t-prev})
       data.push(t-prev);prev=t
     }
     data.sort((a,b)=>a-b)
-    return {mode:study.pilot.mode,frames:data.length,fps:+(data.length*1000/(prev-start)).toFixed(1),worst:+data.at(-1).toFixed(2),p99:+data[Math.floor(data.length*.99)].toFixed(2)}
+    return {mode:study.pilot.mode,frames:data.length,fps:+(data.length*1000/(prev-start)).toFixed(1),worst:+data.at(-1).toFixed(2),p99:+data[Math.floor(data.length*.99)].toFixed(2),hitches}
   })
   console.log(report)
   assert.equal(report.mode,'fly')
@@ -155,6 +198,8 @@ if(arg==='audit'){
     assert.deepEqual(clashes,[],'Overlapping HUD at '+width+'px')
   }
   await page.setViewportSize({width:1280,height:720})
+  const delta=await page.evaluate(()=>Math.abs(study.pilot.airspeed*3.6-Number(document.getElementById('speed').textContent)))
+  assert.ok(delta<5)
   await key('Escape')
   await page.getByText('WASD + mouse',{exact:true}).click()
   await page.locator('#resume').click()
@@ -165,7 +210,7 @@ if(arg==='audit'){
   await page.waitForTimeout(150)
   assert.equal(await page.evaluate(()=>study.pilot.clock),time)
   await page.locator('#retry').click()
-  await page.evaluate(()=>study.run(.36,126))
+  await page.evaluate(()=>study.run(.24,126))
   assert.equal(await page.locator('#modalName').textContent(),'Landed')
   assert.equal(await page.locator('#cue').textContent(),'')
   assert.equal(await page.locator('#hint').textContent(),'')
@@ -217,7 +262,7 @@ if(arg==='smoke'){
   await page.evaluate(()=>study.run(0,27))
   assert.equal(await page.evaluate(()=>study.pilot.mode),'end')
   await page.locator('#retry').click()
-  await page.evaluate(()=>study.run(.36,126))
+  await page.evaluate(()=>study.run(.24,126))
   assert.equal(await page.evaluate(()=>study.pilot.reason),'Landed')
   await page.locator('#restart').click()
   assert.equal(await page.evaluate(()=>study.pilot.z),-10)
@@ -234,7 +279,7 @@ if(arg.startsWith('bench')){
         const canvas=document.querySelector('canvas')
         if(canvas.width!==(quality===0?1440:1920)||canvas.height!==(quality===0?810:1080))throw Error('Incorrect canvas size')
         if(seconds<0)study.restart(false)
-        else study.run(-.575,seconds)
+        else study.run(-.4,seconds)
         await new Promise(resolve=>setTimeout(resolve,900))
         const data=[]
         const start=await new Promise(requestAnimationFrame)

@@ -11,8 +11,8 @@ Fly a wingsuit through Kestrel Pass. Take the wide west bowl or thread the east 
 
 [Download the ZIP](https://github.com/Joji228/SkyGlide/archive/refs/heads/main.zip), extract it, and open `dist/index.html` in desktop Chrome or Edge with hardware acceleration enabled.
 
-- **Summit** · Walk with **WASD**, drag to look around, and press **Space** at the edge.
-- **Flight** · Bank with **A/D**, dive with **W**, and flare with **S**.
+- **Summit** · Walk with **WASD**, hold **Shift** to run, drag to look around, and press **Space** at the edge.
+- **Flight** · Bank with **A/D** and release to roll level. Dive with **W** to gain airspeed, then flare with **S** to trade speed for lift.
 - **Landing** · Press **Space** to deploy or let auto deploy take over. Steer with **A/D** and hold **S** to brake.
 
 Press **R** to retry or **Esc** for mouse steering, graphics and other settings.

@@ -39,6 +39,8 @@ export function elevation(x:number,z:number){
     const spine=Math.max(0,337-shoulder,Math.min(365+noise(x/83,2)*55,(x-62)*6+115))
     const face=bell((z-900+noise(x*.033,2)*9)/(104+21*noise(x/55,z/120)))
     y+=face*spine+face*noise(x/23,z/22)*19
+    // Keep an opening at the faster glide's lower crossing altitude.
+    y-=face*36*bell((x-57)/19)
     y+=bell((z-919)/168)*bell((x+87)/116)*34
     y+=215*bell((z-1940-x*.22)/145)*(1-.7*bell((x+120)/65))
   }

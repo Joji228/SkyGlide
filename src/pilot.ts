@@ -333,6 +333,29 @@ function canopy(root:T.Group,cloth:T.Material){
   return rig
 }
 
+// Drive each ankle along the ground at the opposite of the travel speed.
+// Solve the two bone lengths in the pilot's sagittal plane, including
+// the forward lean of the torso. In the swing phase the heel tucks back.
+function plantFoot(p:Pilot,limb:Limb,s:number,height:number,lean:number,weight:number){
+  const {hip,knee,boot}=limb
+  const phase=(p.stride/(2*Math.PI)+(s>0?.5:0)+p.stance*.5)%1
+  const support=clamp(phase/p.stance)
+  const swing=clamp((phase-p.stance)/(1-p.stance))
+  const arch=Math.sin(swing*Math.PI)
+  const kick=arch*(1-swing)*p.run
+  const forward=p.stepLength*p.stance*(1-2*support+2*smooth(.06,.98,swing))-.23*kick
+  const toe=smooth(.68,1,support)*(1-smooth(0,.45,swing))
+  const angle=.08*(1-smooth(0,.19,support)+smooth(.82,1,swing))-.21*toe-.64*kick
+  const drop=height-.119-.043*toe-.008*Math.max(0,angle/.08)-.10*arch-.29*kick
+  const length=clamp(Math.hypot(forward,drop),.18,.836)
+  const a=.425,b=.411
+  const thigh=Math.atan2(forward,drop)+Math.acos(clamp((a*a+length*length-b*b)/(2*a*length),-1,1))
+  const bend=-Math.acos(clamp((length*length-a*a-b*b)/(2*a*b),-1,1))
+  hip.rotation.x=mix(hip.rotation.x,thigh-lean-.026,weight)
+  knee.rotation.x=mix(knee.rotation.x,bend+.055,weight)
+  boot.rotation.x=mix(boot.rotation.x,angle-thigh-bend-.029,weight)
+}
+
 export function avatar(scene:T.Scene){
   const root=group(scene),body=group(root)
   const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.71,metalness:.015})
@@ -354,41 +377,44 @@ export function avatar(scene:T.Scene){
   return (p:Pilot,time:number,view=p.yaw,tilt=.17)=>{
     const walk=p.mode==='walk',open=smooth(.08,.9,p.opening)
     const reach=walk?0:smooth(.09,1.53,p.clock)*(1-smooth(0,.54,p.opening))
-    const pressure=walk?0:smooth(.62,2.52,p.clock)*(1-smooth(0,.48,p.opening))
     const glide=walk?0:smooth(.03,1.53,p.clock)*(1-open)
     const speed=p.motion*(walk?1:1-smooth(0,.31,p.clock)),cycle=Math.sin(p.stride)*speed
-    const roll=p.roll,attack=clamp(p.lift-1,-.53,.55)*glide
+    const run=p.run*speed
+    const roll=p.roll,attack=clamp(.24*(p.lift-1)-.68*p.trim,-.82,.85)*glide
     const breath=Math.sin(time*2.7),twist=roll*glide
     const idle=walk?1-speed:0
     const shift=.009*idle*Math.sin(1.34*time)+.021*Math.cos(p.stride)*speed
-    root.position.set(p.x+shift*Math.cos(p.yaw),p.y+(walk?.944+.021*Math.abs(cycle):0),-p.z+shift*Math.sin(p.yaw))
+    const height=mix(.944,mix(.9,.869,p.run)+mix(.041,-.04,p.run)*Math.cos(2*p.stride),speed)
+    root.position.set(p.x+shift*Math.cos(p.yaw),p.y+(walk?height:0),-p.z+shift*Math.sin(p.yaw))
     root.rotation.y=-p.yaw
     shadow.visible=walk||p.clear<32
     if(shadow.visible)shadow.position.set(p.x,(walk?p.y:surface(p.x,p.z))+.022,-p.z)
     shadow.scale.setScalar(walk?1:p.opening>.8?6:2)
     shade.opacity=walk?1:1-smooth(3,32,p.clear)
-    const pitch=Math.atan2(p.sink,p.speed)
-    body.rotation.set(-.047-.062*speed-.009*breath-glide*(1.145+Math.min(.86,pitch))+.13*attack,
-      -.08*cycle-.038*twist,-roll*.94+.028*cycle+.68*shift,'ZXY')
+    const pitch=Math.atan2(p.sink+p.windUp,p.speed)
+    body.rotation.set(-.047-.062*speed-.13*run-.009*breath-glide*(1.145+Math.min(.86,pitch))+.21*attack,
+      -(.08+.06*run)*cycle-.038*twist,-roll*.94+.028*cycle+.68*shift,'ZXY')
     const look=walk?clamp(wrap(p.yaw-view),-.85,.85):0
     head.rotation.set(.051+.86*glide+.012*breath-(walk?.6*(tilt-.17):0),
       look-.31*roll+.062*Math.sin(time*.96),roll*.18,'YXZ')
     pack.scale.z=1-.24*open
     for(let i=0;i<2;i++){
       const s=i*2-1,{arm,fore,hand,hip,knee,boot}=limbs[i]
-      const swing=s*cycle,flex=Math.max(0,-s*Math.cos(p.stride))*speed
+      const swing=s*cycle,flex=Math.max(0,s*Math.cos(p.stride))*speed
       const elbow=1-reach
-      const brake=open*clamp((6.8-p.sink)/4.1+s*roll*1.6)
-      arm.rotation.set(-.255*elbow-.40*swing-.068*reach+.055*open+.14*s*twist+.036*idle*s*breath,0,
+      const brake=open*clamp((8.2-p.sink-p.windUp)/5.3+s*roll*1.6)
+      const air=reach*((i?p.right:p.left)-.9)
+      arm.rotation.set(-.255*elbow-(.40+.25*run)*swing-.068*reach+.055*open+.14*s*twist+.036*idle*s*breath+.17*air,0,
         s*(.225+reach*(.89+.13*attack)+2.195*open+.017*breath*elbow-.35*brake),'ZXY')
-      fore.rotation.set(.44*elbow+.062*reach+.01*open,0,s*(.037*reach+1.07*open-.084*elbow+.59*brake))
+      fore.rotation.set(.44*elbow+.71*run+.062*reach+.01*open-.12*air,0,s*(.037*reach+1.07*open-.084*elbow+.59*brake))
       hand.rotation.set(-.05,.24*s*elbow,.05*s)
-      hip.rotation.set(.465*swing+.104*speed-.061*glide+.55*open+.055*twist*s,
+      hip.rotation.set((.465+.31*run)*swing+.104*speed+.19*run+.19*flex-.061*glide+.55*open+.055*twist*s,
         s*(.04+.23*reach),s*(.089+.314*reach+.032*open),'ZXY')
-      knee.rotation.x=-.044-.62*flex-.06*reach-.52*open
-      boot.rotation.set(.08*flex-.095*glide,s*(.09+.38*reach),s*(.07*reach-.089*(1-reach)))
+      knee.rotation.x=-.044-(.65+.65*run)*flex-.06*reach-.52*open
+      boot.rotation.set(.24*flex-.26*swing-.095*glide,s*(.09+.38*reach),s*(.07*reach-.089*(1-reach)))
+      if(speed>0)plantFoot(p,limbs[i],s,height,body.rotation.x,speed)
     }
-    shape(reach,pressure,time,twist,open)
+    shape(reach,p,time,open)
     chute.visible=p.opening>.001
     chute.scale.set(.01+.99*smooth(.16,1,p.opening),smooth(0,.64,p.opening),p.opening)
     for(let i=0;i<2;i++){

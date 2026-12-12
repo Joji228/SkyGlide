@@ -27,7 +27,20 @@
       <div id="alt"></div>
     </div>
     <div id="hint"></div>
-    <div id="stats"><div id="speed"></div><div id="height"></div></div>
+    <div id="stats" hidden>
+      <div id="telemetry">
+        <div><strong id="height">0</strong> m<small>Clearance</small></div>
+        <div><strong id="sink">0</strong> m/s<small>Vertical</small></div>
+      </div>
+      <div id="dial">
+        <svg viewBox="0 0 150 150" fill="none" aria-hidden="true">
+          <path id="track" d="M25.97 123.03 A68 68 0 1 1 124.03 123.03" stroke="#ffffffff" stroke-opacity=".28" stroke-width="6"/>
+          <path id="arc" d="M25.97 123.03 A68 68 0 1 1 124.03 123.03" pathLength="300" stroke="var(--accent)" stroke-width="6" stroke-dasharray="300" stroke-dashoffset="300"/>
+          <path d="M31.16 118.84 A62 62 0 1 1 118.84 118.84" stroke="white" opacity=".8" pathLength="30" stroke-dasharray=".1 .9" stroke-width="4"/>
+        </svg>
+        <strong id="speed">0</strong><span>km/h</span><small>Airspeed</small>
+      </div>
+    </div>
     <div id="cue"></div>
   </div>
   <div id="shade" hidden>
@@ -40,7 +53,7 @@
         <div class="setting">Steering <div class="segments" id="steer"><button>WASD</button><button>WASD + mouse</button></div></div>
         <div class="setting" id="sense"><label for="gain">Sensitivity</label><input id="gain" type="range" min="0.3" max="2.1" step="0.1"><label><input id="invert" type="checkbox"> Invert Y</label></div>
         <div class="setting"><label><input id="motion" type="checkbox"> Steady camera</label><label><input id="assist" type="checkbox"> Auto deploy</label></div>
-        <div id="guide"><b>Summit</b> WASD to walk. Drag to look. Space at the edge to jump.<br><b>Flight</b> A / D bank. W dives. S flares. Aim left of the rock or through the right notch.<br><b>Landing</b> Space opens the chute. A / D steer. Hold S just above the grass to brake.</div>
+        <div id="guide"><b>Summit</b> WASD to walk. Hold Shift to run. Drag to look. Space jumps at the edge.<br><b>Flight</b> A / D bank. Release to roll level. W dives. S trades speed for lift. Aim left of the rock or through the right notch.<br><b>Landing</b> Space opens the chute. A / D steer. Hold S just above the grass to brake.</div>
       </div>
       <div class="actions"><button id="resume">Resume</button><button id="retry">Retry at edge</button><button id="restart">Summit</button></div>
     </section>

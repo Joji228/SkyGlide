@@ -39,9 +39,16 @@ button:focus-visible{outline:2px solid white;outline-offset:3px}
 #hint b{display:inline-flex;align-items:center;gap:7px;font-weight:500}
 kbd{font:700 12px Barlow;display:inline-grid;place-items:center;min-width:22px;height:23px;border:1px solid #ffffff96;box-shadow:0 1px 0 #fff6;padding:0 6px;border-radius:4px;background:#ffffff16}
 #hint.launch{background:#f45718e8;border-color:#ffb08a}
-#stats{right:var(--pad);gap:29px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1px;text-align:right}
-#stats strong{font:600 43px var(--heading);letter-spacing:0;font-variant-numeric:tabular-nums}
-#stats small{display:block;letter-spacing:1.8px;font-size:11px}
+#stats{right:var(--pad);gap:14px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;text-align:right}
+#stats strong{font:600 34px/1 var(--heading);letter-spacing:0;font-variant-numeric:tabular-nums}
+#stats small{display:block;letter-spacing:1.6px;font-size:10px;margin-top:3px}
+#telemetry{display:grid;gap:12px}
+#telemetry div:last-child strong{font-size:26px}
+#dial{display:flex;flex-direction:column;justify-content:center;align-items:center;width:144px;aspect-ratio:1;position:relative;background:radial-gradient(circle,#0a1722cf 28%,#0a1722a6 66%,transparent 71%)}
+#dial svg{position:absolute;inset:0;width:100%}
+#dial #speed{font-size:53px;margin-top:10px}
+#dial span{letter-spacing:2px;margin-top:2px}
+#dial small{margin-top:11px}
 #cue{position:absolute;top:17%;left:50%;transform:translateX(-50%);padding:9px 16px;background:#101921bc;border-left:3px solid var(--accent);font-weight:700;border-radius:4px}
 #cue.landing{top:auto;bottom:calc(var(--pad) + 60px);white-space:nowrap}
 #shade,#load{display:grid;place-items:center;background:#08121b87;backdrop-filter:blur(7px);overflow:auto}
@@ -58,7 +65,9 @@ label{gap:6px}input{accent-color:var(--accent)}
 .actions{gap:8px}.actions button{background:#283540;border-radius:7px;padding:13px 10px;flex:auto;font-weight:700;font-size:15px}
 #resume,#retry.primary{background:#f7591c}
 #resume:hover,#retry.primary:hover{background:#ec480d}
-#load{background:#14212a;align-content:center;gap:14px;letter-spacing:2px}
+/* Keep the underlying HUD in the paint pass during warm-up. */
+#load{background:#14212afe;align-content:center;gap:14px;letter-spacing:2px}
 #load strong{font:italic 700 48px var(--heading);color:var(--accent)}
-@media(max-width:950px){#bearing{display:none}#hint{bottom:132px}#panel{padding:22px}#cue.landing{bottom:78px}}
+@media(max-width:950px){#bearing{display:none}#hint{bottom:145px}#panel{padding:22px}#cue.landing{bottom:91px}#dial{width:110px}#dial #speed{font-size:38px}#dial small{margin-top:6px}}
+@media(max-width:650px){#telemetry div:last-child{display:none}#dial{width:90px}#dial #speed{font-size:31px}#dial small{font-size:8px}#cue.landing{bottom:auto;top:15%}}
 @media(max-width:540px){#fps{display:none}.brand{font-size:22px}.brand svg{width:31px}#hint{font-size:12px;gap:10px;padding:9px}#stats{gap:10px}#stats strong{font-size:27px}.segments button{padding:6px}#panel{padding:14px}.setting{font-size:13px}}

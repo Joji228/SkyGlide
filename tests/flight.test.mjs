@@ -6,13 +6,17 @@ const start=()=>{
   const p=new Pilot()
   p.z=-.42;p.action();return p
 }
+function route(t,bank){
+  const phase=(t-(bank<0?12:14.5))/(bank<0?5.75:4)
+  return phase<0?0:phase<1?bank:phase<3?-bank:phase<4?bank:0
+}
 function run(bank,brake=true,rate=120) {
   const p=start()
   let n=0
   for(let f=1;f<=rate*145&&p.mode!=='end';f++){
     while(n<Math.floor(f*120/rate)&&p.mode!=='end'){
       const t=n++/120
-      p.tick(t<20?0:t<24?bank:t<32?-bank:t<36?bank:0,
+      p.tick(route(t,bank),
         p.mode==='chute'&&p.clear<15&&brake?-1:0)
     }
   }
@@ -35,6 +39,66 @@ test('deck rails and the side ledge cannot be walked through',()=>{
   p.x=4
   for(let i=0;i<800;i++)p.move(1,0,0,step)
   assert.ok(!p.edge&&p.z<=-4.3)
+})
+test('running accelerates, carries momentum into the jump and stops at the lip',()=>{
+  const walk=new Pilot(),run=new Pilot()
+  run.move(1,0,0,step,true)
+  assert.ok(run.walkZ>0&&run.walkZ<1)
+  for(let n=0;n<150;n++){
+    run.move(1,0,0,step,true)
+    walk.move(1,0,0,step)
+  }
+  assert.ok(run.z>walk.z+2&&run.run>.95)
+  for(let n=0;n<240&&!run.edge;n++)run.move(1,0,0,step,true)
+  assert.ok(run.edge)
+  const jump=Object.assign(new Pilot(),run)
+  jump.action()
+  assert.ok(jump.speed>start().speed+2.5)
+  for(let n=0;n<240;n++)run.move(1,0,0,step,true)
+  assert.ok(run.z<0&&run.motion<.01&&run.walkZ===0)
+})
+test('ram pressure, airspeed and asymmetric roll respond gradually to input',()=>{
+  const p=start()
+  p.tick(0,0)
+  assert.ok(p.left<.01&&p.right<.01&&p.tail<.01)
+  for(let n=1;n<1440;n++)p.tick(0,0)
+  assert.ok(p.left>.8&&p.right>.8&&p.tail>.8)
+  const vx=p.speed*Math.sin(p.heading)-p.windX,vz=p.speed*Math.cos(p.heading)-p.windZ
+  assert.ok(Math.abs(Math.hypot(vx,vz,p.sink+p.windUp)-p.airspeed)<1e-8)
+  const initial=p.roll
+  p.tick(1,0)
+  assert.ok(Math.abs(p.roll-initial)<.01)
+  for(let n=0;n<48;n++)p.tick(1,0)
+  assert.ok(p.left>p.right+.12&&p.roll>.6)
+  const before=p.roll
+  p.tick(-1,0)
+  assert.ok(p.roll>before,'reversal must arrest angular momentum first')
+  for(let n=0;n<110;n++)p.tick(-1,0)
+  assert.ok(p.roll<-.75&&p.left<p.right)
+  for(let n=0;n<180;n++)p.tick(0,0)
+  assert.ok(Math.abs(p.roll)<.05)
+})
+test('no free energy from lift, pitch changes or banking in still air',async()=>{
+  const {fly}=await import('../src/air.ts')
+  const p=Object.assign(start(),{speed:52,sink:17,clock:16,left:.93,right:.93,tail:.93})
+  const energy=()=>9.81*p.y+.5*(p.speed**2+p.sink**2)
+  for(let i=0;i<2400;i++){
+    const before=energy()
+    fly(p,Math.sin(i*.012),Math.sin(i*.022),step)
+    p.y-=step*p.sink
+    assert.ok(energy()<before)
+  }
+})
+test('gusts vary in space and time, and the same route is replayable',async()=>{
+  const {windAt}=await import('../src/air.ts')
+  const sample=(x,clock)=>{
+    const p=Object.assign(start(),{x,clock,z:1940,y:680,clear:65})
+    windAt(p,step)
+    return [p.windX,p.windZ,p.windUp,p.buffet]
+  }
+  assert.deepEqual(sample(65,40),sample(65,40))
+  assert.notDeepEqual(sample(65,40),sample(65,45))
+  assert.notDeepEqual(sample(65,40),sample(0,40))
 })
 test('ground heights match rendered vertex and triangle coordinates',()=>{
   for(let j=1;j<north.length-2;j+=13)for(let i=1;i<nx-2;i+=23){
@@ -88,30 +152,34 @@ test('rock warning gives time to turn, and the chute prompt follows deployment a
     if(n===240)assert.equal(p.canDeploy,true)
     if(!first&&p.terrainAhead())first=p.clock
   }
-  assert.ok(first>20&&p.clock-first>=3)
+  assert.ok(first>17&&p.clock-first>=3)
   assert.equal(p.canDeploy,false)
-  for(const bank of [-.575,.36]){
+  for(const bank of [-.4,.24]){
     const clear=start()
     for(let n=0;n<15000&&clear.mode==='fly';n++){
       const t=n*step
-      clear.tick(t<20?0:t<24?bank:t<32?-bank:t<36?bank:0,0)
+      clear.tick(route(t,bank),0)
       if(n%9===0)assert.equal(clear.terrainAhead(),false,'False warning at '+t+' s')
     }
     assert.equal(clear.mode,'chute')
   }
 })
 test('both routes work and the notch returns extra distance',()=>{
-  const a=run(-.575),b=run(.36)
+  const a=run(-.4),b=run(.24)
   assert.equal(a.reason,'Landed');assert.equal(b.reason,'Landed')
   assert.equal(a.line,'West bowl');assert.equal(b.line,'East notch')
   assert.ok(a.range>3150&&b.range>a.range)
+  for(const p of [a,b]){
+    assert.ok(p.clock<97&&p.clock>75)
+    assert.ok(p.maxSpeed*3.6>190&&p.maxSpeed*3.6<240)
+  }
 })
 test('digital key holds can clear either route and land without analog input',()=>{
-  for(const [side,duration] of [[-1,1.5],[1,1]]){
+  for(const [side,duration] of [[-1,1.75],[1,.5]]){
     const p=start()
     for(let n=0;n<18000&&p.mode!=='end';n++){
       const t=n*step
-      const turn=t>14&&t<14+duration?side:t>20&&t<20+duration?-side:0
+      const turn=t>=12&&t<12+duration?side:t>=19&&t<19+duration?-side:0
       p.tick(turn,p.mode==='chute'&&p.clear<20?-1:0)
     }
     assert.equal(p.reason,'Landed')
@@ -121,8 +189,8 @@ test('digital key holds can clear either route and land without analog input',()
 test('manual deployment stays in the hands of the player when assist is off',()=>{
   const p=start()
   for(let n=0;n<15000&&p.mode!=='end';n++){
-    const t=n*step,b=.36
-    p.tick(t<20?0:t<24?b:t<32?-b:t<36?b:0,0,step,false)
+    const t=n*step,b=.24
+    p.tick(route(t,b),0,step,false)
   }
   assert.equal(p.opening,0);assert.equal(p.mode,'end')
   assert.ok(p.range>3500)
@@ -130,10 +198,10 @@ test('manual deployment stays in the hands of the player when assist is off',()=
 test('an unsteered flight hits rock and an unbraked landing fails',()=>{
   const p=run(0)
   assert.ok(['Terrain impact','Wing contact'].includes(p.reason));assert.ok(p.range>810&&p.range<900)
-  assert.equal(run(.36,false).reason,'Hard landing')
+  assert.equal(run(.24,false).reason,'Hard landing')
 })
 test('flight outcomes agree for 30, 60, 120 and 180 Hz display frames',()=>{
-  for(const bank of [-.575,.36,0]){
+  for(const bank of [-.4,.24,0]){
     const final=run(bank)
     for(const hz of [30,60,120,180])assert.deepEqual(run(bank,true,hz),final)
   }
@@ -153,7 +221,7 @@ test('deployment locks distance, opening spans several steps',()=>{
   for(let i=0;i<100;i++)p.tick(0,0)
   assert.ok(p.opening>0&&p.opening<1)
   for(let i=0;i<200;i++)p.tick(0,0)
-  assert.equal(p.opening,1);assert.equal(p.range,meters);assert.ok(p.speed<12)
+  assert.equal(p.opening,1);assert.equal(p.range,meters);assert.ok(p.speed<14)
 })
 test('aggressive alternating controls stay finite and bounded',()=>{
   for(let j=1;j<=16;j++){

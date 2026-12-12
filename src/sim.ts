@@ -1,6 +1,7 @@
+import {fly,windAt} from './air.ts'
 import {clamp,footing,ground,hitsTree,isWater,lakeLevel,props,smooth,mix,surface} from './land.ts'
 export const step=1/120
-export const autoHeight=180
+export const autoHeight=115
 export type Mode='walk'|'fly'|'chute'|'end'
 export const damp=(x:number,y:number,rate:number,dt:number)=>mix(x,y,1-Math.exp(-rate*dt))
 export const wrap=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v))
@@ -8,10 +9,15 @@ export class Pilot {
   mode:Mode='walk'
   x=0;z=-10;y=1650;yaw=0;heading=0
   stride=0;motion=0;clock=0;speed=0;sink=0;roll=0;lift=0;range=0;clear=0;opening=0
+  walkX=0;walkZ=0;run=0;push=0
+  windX=0;windZ=0;windUp=0;buffet=0;airspeed=0;travel=0
+  left=0;right=0;tail=0;trim=0;trimRate=0;rollRate=0
   reason='';launchX=0;line='';maxSpeed=0
   get edge(){return this.z>-.98 && Math.abs(this.x)<1.86}
   get canDeploy(){return this.mode==='fly'&&this.clock>1.3}
   get overMeadow(){return this.z>2760}
+  get stepLength(){return mix(.78,1.32,this.run)}
+  get stance(){return mix(.51,.305,this.run)}
   // Advisory only. Project the current glide over the terrain at HUD frequency.
   terrainAhead(){
     if(this.mode!=='fly'||this.clock<4)return false
@@ -22,7 +28,7 @@ export class Pilot {
     }
     return false
   }
-  move(forward:number,side:number,view:number,dt:number){
+  move(forward:number,side:number,view:number,dt:number,sprint=false){
     const len=Math.max(1,Math.hypot(forward,side)),s=Math.sin(view),c=Math.cos(view)
     const dx=(forward*s+side*c)/len,dz=(forward*c-side*s)/len
     const legal=(x:number,z:number)=>{
@@ -30,20 +36,26 @@ export class Pilot {
       if(z> -10.4 && Math.abs(Math.abs(x)-2.09)<.35)return false
       return !props.some(p=>(x-p.x)**2+(z-p.z)**2<p.r*p.r)
     }
-    const nx=this.x+dx*dt*1.95,nz=this.z+dz*dt*1.95
-    const a=legal(nx,this.z)?dx:0
-    this.x+=a*dt*1.95
-    const b=legal(this.x,nz)?dz:0
-    this.z+=b*dt*1.95
-    this.motion=damp(this.motion,Math.hypot(a,b),14,dt)
+    const pace=sprint?4.65:1.85
+    const response=forward||side?(sprint?6:9):13
+    this.walkX=damp(this.walkX,dx*pace,response,dt)
+    this.walkZ=damp(this.walkZ,dz*pace,response,dt)
+    if(!legal(this.x+this.walkX*dt,this.z))this.walkX=0
+    this.x+=this.walkX*dt
+    if(!legal(this.x,this.z+this.walkZ*dt))this.walkZ=0
+    this.z+=this.walkZ*dt
+    const speed=Math.hypot(this.walkX,this.walkZ)
+    this.push=Math.max(this.walkZ,this.push*Math.exp(-dt*5))
+    this.motion=damp(this.motion,clamp(speed/1.65),19,dt)
+    this.run=damp(this.run,smooth(1.85,4.4,speed),12,dt)
     this.y=damp(this.y,footing(this.x,this.z),24,dt)
-    if(a||b)this.yaw+=wrap(Math.atan2(a,b)-this.yaw)*(1-Math.exp(-18*dt))
-    this.stride+=this.motion*dt*8.6
+    if(speed>.08)this.yaw+=wrap(Math.atan2(this.walkX,this.walkZ)-this.yaw)*(1-Math.exp(-15*dt))
+    this.stride+=speed*dt*Math.PI/this.stepLength
   }
   action(){
     if(this.mode==='walk' && this.edge){
       this.mode='fly';this.launchX=this.x;this.z=0;this.y=1651.05
-      this.speed=4.75+this.motion*.5;this.sink=-1.2;this.yaw=0;this.clear=1.05
+      this.speed=4.75+this.push*.66;this.airspeed=this.speed;this.sink=-1.2;this.yaw=0;this.clear=1.05
     }else if(this.canDeploy)this.mode='chute'
   }
   private canopyContact(){
@@ -61,29 +73,24 @@ export class Pilot {
     if(this.mode==='walk'||this.mode==='end')return
     const t=this.clock+=dt
     const chute=this.mode==='chute'
-    this.roll=damp(this.roll,clamp(turn,-1,1)*(chute?.39:.97)*smooth(.45,2.4,t),chute?3:4,dt)
-    if(!chute){
-      const v=this.speed,w=this.sink,u=Math.hypot(v,w),k=2.6
-      const cruise=clamp(1+(w-v/k)*.024,.6,1.38)
-      const target=mix(cruise,pitch>0?.48:1.55,Math.abs(clamp(pitch,-1,1)))
-      this.lift=damp(this.lift,target*Math.min(1,t/2.5),4.2,dt)
-      const q=9.81/Math.hypot(1,1/k)*u*u/1600
-      const lift=q*this.lift,drag=q*((1+this.lift*this.lift)/(2*k)+Math.max(0,this.lift-1.38)*1.25)
-      this.heading+=lift*Math.sin(this.roll)/Math.max(v,3)*dt
-      this.speed+=dt*(lift*Math.cos(this.roll)*w-drag*v)/u
-      this.sink+=dt*(9.81-(lift*Math.cos(this.roll)*v+drag*w)/u)
-      this.maxSpeed=Math.max(this.maxSpeed,u)
-    }else{
+    turn=clamp(turn,-1,1);pitch=clamp(pitch,-1,1)
+    windAt(this,dt)
+    if(!chute)fly(this,turn,pitch,dt)
+    else{
       this.opening=Math.min(1,this.opening+dt/1.65)
       const f=smooth(.08,.95,this.opening),brake=clamp(-pitch)
-      this.speed=damp(this.speed,11-7*brake,2.9*f,dt)
-      this.sink=damp(this.sink,6.8+Math.abs(turn)*2-4.1*brake,3.8*f,dt)
+      this.left*=Math.exp(-dt*5);this.right*=Math.exp(-dt*5);this.tail*=Math.exp(-dt*4)
+      this.roll=damp(this.roll,turn*.39,3,dt)
+      this.speed=damp(this.speed,13-8*brake,2.9*f,dt)
+      this.sink=damp(this.sink,8.2+Math.abs(turn)*2.6-5.3*brake-this.windUp,3.8*f,dt)
       this.heading+=this.roll*1.62*dt*f
+      this.yaw=this.heading
+      this.airspeed=Math.hypot(this.speed,this.sink+this.windUp)
+      this.x+=this.windX*dt*f;this.z+=this.windZ*dt*f
     }
     this.x+=this.speed*Math.sin(this.heading)*dt
     this.z+=this.speed*Math.cos(this.heading)*dt
     this.y-=this.sink*dt
-    this.yaw=this.heading
     const bed=ground(this.x,this.z)
     this.clear=this.y-Math.max(lakeLevel,bed)
     if(!chute)this.range=Math.floor(Math.hypot(this.x-this.launchX,this.z))
@@ -97,8 +104,9 @@ export class Pilot {
       const flat=Math.abs(ground(this.x+2,this.z)-ground(this.x-2,this.z))<1.6&&Math.abs(ground(this.x,this.z+2)-ground(this.x,this.z-2))<1.6
       this.finish(open&&flat&&this.sink<5.5?'Landed':open?'Hard landing':'Terrain impact')
     }else if(!chute&&t>1){
+      const span=.87*Math.cos(this.roll)
       for(const s of [-1,1]){
-        const x=this.x+s*.87*Math.cos(this.heading),z=this.z-s*.87*Math.sin(this.heading)
+        const x=this.x+s*span*Math.cos(this.yaw),z=this.z-s*span*Math.sin(this.yaw)
         const h=this.y-s*Math.sin(this.roll)*.85
         if(h<surface(x,z)+.13||this.clear<26&&hitsTree(x,h,z))this.finish('Wing contact')
       }

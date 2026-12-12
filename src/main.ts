@@ -131,7 +131,7 @@ function finish(){
     p.reason==='Tree contact'?'Keep clear of the treetops and steer toward open grass.':
     p.opening>0?'Deploy earlier to give the parachute time to open.':
     p.range<1160?'Bank left into the bowl or slip through the notch on the right.':'Keep height for the pines. Use Space to deploy over open ground.'
-  el('result').innerHTML='<strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.clock.toFixed(1)+' s</strong><br><br>'+tip
+  el('result').innerHTML='<strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.clock.toFixed(1)+' s</strong><br>Peak airspeed · '+Math.round(p.maxSpeed*3.6)+' km/h<br><br>'+tip
   el('retry').focus()
 }
 function launch(){
@@ -195,12 +195,12 @@ function update(){
   if(p.mode==='walk'){
     view+=(down('ArrowRight')-down('ArrowLeft'))*step*1.95
     tilt=clamp(tilt+(down('ArrowDown')-down('ArrowUp'))*step,-.22,1.08)
-    p.move(autoWalk?1:y,x,view,step)
+    p.move(autoWalk?1:y,x,view,step,keys.has('ShiftLeft')||keys.has('ShiftRight'))
     if(autoWalk&&p.edge)launch()
   }else{
     mouseX*=.977;mouseY*=.977
-    const t=p.clock
-    const turn=t<20?0:t<24?scripted:t<32?-scripted:t<36?scripted:0
+    const t=(p.clock-(scripted<0?12:14.5))/(scripted<0?5.75:4)
+    const turn=t<0?0:t<1?scripted:t<3?-scripted:t<4?scripted:0
     p.tick(scripted?turn:x||mouseX,scripted?(p.mode==='chute'&&p.clear<15?-1:0):y||mouseY,step,prefs.assist)
     if(p.mode==='end')finish()
   }
@@ -211,11 +211,11 @@ function cameraRig(dt:number,p:Pilot){
   const f=walk?0:smooth(0,1.9,p.clock),chute=smooth(0,.76,p.opening)
   if(!walk){
     view+=wrap(p.heading-view)*(1-Math.exp(-dt*9))
-    const target=mix(.233+Math.atan2(p.sink,p.speed)*.65,.39,chute)
+    const target=mix(.23+Math.atan2(p.sink,p.speed)*.63+.058*p.trim,.39,chute)
     tilt=damp(tilt,target,4,dt)
   }
   const bank=prefs.steady?0:p.roll
-  const yaw=view+bank*.115
+  const yaw=view+bank*.085
   dir.set(Math.sin(yaw)*Math.cos(tilt),-Math.sin(tilt),-Math.cos(yaw)*Math.cos(tilt))
   const length=mix(3.77,4.14,f)+chute*8.15
   aim.set(p.x,p.y+(walk?1:0)+mix(.47,.67,f)+chute*1.52,-p.z)
@@ -237,7 +237,7 @@ function cameraRig(dt:number,p:Pilot){
   camera.position.copy(eye)
   camera.rotation.order='YXZ'
   camera.rotation.set(-tilt,-yaw,-bank*.19,'YXZ')
-  const fov=59+f*(prefs.steady?6:clamp((Math.hypot(p.speed,p.sink)-16)*.35,1,14))-chute*6
+  const fov=59+f*(prefs.steady?6:clamp((p.airspeed-15)*.335,1,21))-chute*6
   if(Math.abs(camera.fov-fov)>.02){camera.fov=fov;camera.updateProjectionMatrix()}
 }
 const ticks=el('ticks')
@@ -276,7 +276,7 @@ function hud(){
     display=state
     el('cue').classList.toggle('landing',chute)
     hint.classList.toggle('launch',state==='edge')
-    hint.innerHTML=walk?(p.edge?key('SPACE','Jump'):key('W A S D','Walk')+key('Drag','Look around')):
+    hint.innerHTML=walk?(p.edge?key('SPACE','Jump'):key('W A S D','Walk')+key('Shift','Run')+key('Drag','Look around')):
       chute?key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S','Flare')+key('A / D','Bank')+(p.canDeploy?key('SPACE','Chute'):'')
     el('phase').textContent=walk?'Summit · 01':chute?'Parachute':'Wingsuit'
     el('stats').hidden=walk
@@ -285,8 +285,13 @@ function hud(){
   elapsed=0
   el('name').textContent=walk?'KESTREL PASS':p.range.toLocaleString()+' M'
   el('alt').textContent=altitude(p.y)+' M  /  ASL'
-  el('speed').innerHTML='<strong>'+Math.round(Math.hypot(p.speed,p.sink)*3.6)+'</strong> km/h<small>Airspeed</small>'
-  el('height').innerHTML='<strong>'+Math.max(0,Math.round(p.clear))+'</strong> m<small>Clearance</small>'
+  if(!walk){
+    const kmh=p.airspeed*3.6
+    el('speed').textContent=String(Math.round(kmh))
+    el('arc').setAttribute('stroke-dashoffset',String(Math.max(0,300-kmh)))
+    el('height').textContent=String(Math.max(0,Math.round(p.clear)))
+    el('sink').textContent=(p.sink>0?'−':'+')+Math.abs(p.sink).toFixed(1)
+  }
   const cue=walk?'':chute?(p.clear<22?'Hold S to brake':''):
     p.clock>4&&p.clear<48?'Low clearance':
     p.terrainAhead()?'Terrain ahead':
@@ -298,7 +303,7 @@ function draw(dt:number){
   Object.assign(pose,p)
   if(p.mode===prior.mode){
     const alpha=clamp(acc/step)
-    for(const k of ['x','y','z','yaw','heading','roll','stride','motion','clock','opening'] as const){
+    for(const k of ['x','y','z','yaw','heading','roll','stride','motion','clock','opening','run','trim','left','right','tail','travel','rollRate','buffet'] as const){
       pose[k]=mix(prior[k],p[k],alpha)
     }
   }
@@ -352,7 +357,7 @@ function exposeTestControls(){
       view=p.heading;tilt=.49;last=performance.now()
       if(p.mode==='end')draw(0)
     },
-    walk(){restart(false);autoWalk=true;scripted=-.575}
+    walk(){restart(false);autoWalk=true;scripted=-.4}
   }})
 }
 // Upload the meshes and compile the materials that are hidden on the summit.
@@ -376,8 +381,14 @@ async function start(){
   el('fps').textContent=qualityNames[prefs.quality]
   // Finish first-use shader compilation before the clock begins.
   gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+  // Let the browser paint the dial once behind the load screen. The first
+  // dashed SVG stroke can otherwise stall compositing on the jump frame.
+  el('stats').hidden=false
+  el('arc').setAttribute('stroke-dashoffset','280')
   await document.fonts.ready
   await new Promise(requestAnimationFrame)
+  await new Promise(requestAnimationFrame)
+  el('stats').hidden=true
   el('load').hidden=true
   await new Promise(requestAnimationFrame)
   if(location.hash==='#test')exposeTestControls()

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mesh,canvasMap} from './models'
 import {mix,smooth,rng} from './land'
+import type {Pilot} from './sim'
 
 const tau=Math.PI*2
 const squash=(x:number)=>Math.sin(Math.PI*x)
@@ -106,9 +107,15 @@ export function membranes(body:T.Group,limbs:Limb[]){
   const knees=[new T.Vector3(),new T.Vector3()]
   const elbows=[new T.Vector3(),new T.Vector3()]
   const wrists=[new T.Vector3(),new T.Vector3()]
-  return (spread:number,press:number,clock:number,roll:number,open:number)=>{
+  return (spread:number,p:Pilot,clock:number,open:number)=>{
     body.updateWorldMatrix(true,true)
     local.copy(body.matrixWorld).invert()
+    // Pressure and load come from the same cells that produce lift. Use
+    // distance through the air for wave phase so fabric slows with the flow.
+    const phase=p.travel*.76,press=p.tail
+    const tension=smooth(12,65,p.airspeed)*spread
+    const ripple=tension*(.009+.011*Math.abs(p.buffet)+.006*Math.abs(p.trimRate))
+    const load=Math.min(1.7,p.lift)
     for(let k=0;k<2;k++){
       const {hand,fore,knee,boot}=limbs[k],sign=2*k-1
       const elbow=elbows[k].setFromMatrixPosition(fore.matrixWorld).applyMatrix4(local)
@@ -116,15 +123,17 @@ export function membranes(body:T.Group,limbs:Limb[]){
       const mid=knees[k].setFromMatrixPosition(knee.matrixWorld).applyMatrix4(local)
       const ankle=ankles[k].set(0,-.055,0).applyMatrix4(boot.matrixWorld).applyMatrix4(local)
       const edge=outer[k]
-      const pressure=press*(1-.055*sign*roll)
+      const pressure=k?p.right:p.left
+      const twist=tension*(sign*(.09*p.roll+.045*p.rollRate)+.072*p.trim)
       const flight=spread*(1-open)
+      const fold=1-flight,reach=mix(.88,.58,flight)
       for(let j=0;j<=24;j++){
-        const v=j/24
+        const v=j/24,arc=squash(v)
         // The wingtip runs down a short rigid gripper before scooping
         // inwards and blending into the outside edge of the leg.
         const scoop=smooth(.29,.50,v)
-        const fold=1-flight
-      const reach=mix(.88,.58,flight)
+        const wave=Math.sin(phase-13*v+sign*1.7)+.4*Math.sin(1.46*phase-19*v+sign)
+        const flutter=ripple*wave*arc*(.55+v)
         const endX=mix(wrist.x,ankle.x,scoop*reach+(1-reach)*smooth(.42,1,v))
         const endY=mix(wrist.y,ankle.y,v)-.032*squash(v)
         const endZ=mix(wrist.z,ankle.z,v)
@@ -134,7 +143,7 @@ export function membranes(body:T.Group,limbs:Limb[]){
         const baseY=mix(.48,mid.y,v)
         const baseZ=mix(.014,mid.z,v)
         for(let i=0;i<=50;i++){
-          const u=i/50,curve=squash(u),arc=squash(v)
+          const u=i/50,curve=squash(u)
           // The top edge follows both arm segments as the elbow bends.
           const shoulder=limbs[k].arm.position
           if(u<.5)point.lerpVectors(shoulder,elbow,2*u)
@@ -161,7 +170,8 @@ export function membranes(body:T.Group,limbs:Limb[]){
           y-=.13*slack*curve
           z+=.098*pressure*arc*(1-.38*v)*smooth(0,.38,u)+slack*(.049+.051*pleat)
           z-=.075*slack*(1-smooth(.24,.6,v))
-          z+=.004*arc*Math.sin(32*v+clock*11+u*5)*(.6+Math.abs(roll))
+          z+=arc*pressure*((load-1)*.042-twist*u)*smooth(0,.35,u)
+          z+=flutter*(.54*curve+.7*u)*smooth(0,.25,u)
           const thick=Math.sqrt(curve*arc)*(.012+.067*pressure+(.007+.012*pressure)*rib)
           edge.write(k?i:50-i,j,x,y,z,thick)
         }
@@ -170,6 +180,8 @@ export function membranes(body:T.Group,limbs:Limb[]){
     }
     for(let j=0;j<=24;j++){
       const v=j/24,arc=squash(v)
+      const wash=ripple*(Math.sin(phase-10*v)+.45*Math.sin(phase*1.28-14*v))
+      const trailing=v*v*tension*(wash+.062*p.trim+.022*(load-1))
       const leg=smooth(0,.55,v),below=smooth(.43,1,v)
       const a=knees[0],b=knees[1],l=ankles[0],r=ankles[1]
       for(let i=0;i<=60;i++){
@@ -179,6 +191,7 @@ export function membranes(body:T.Group,limbs:Limb[]){
         const pleat=Math.sin(u*9*Math.PI+v*1.1+Math.sin(clock*2)*.38)
         const z=mix(mix(.035,mix(a.z,b.z,u),leg),mix(l.z,r.z,u),below)
           +.078*arc+.032*press*arc+.069*(1-press)*c*(1+.48*pleat)-.036*press*v*v
+          +c*(trailing+arc*wash*.75+(u-.5)*tension*.045*p.rollRate)
         const rib=Math.abs(Math.sin(u*12*Math.PI))
         tail.write(i,j,x,y,z,Math.sqrt(c*arc)*(.016+press*(.049+.021*rib)))
       }
