@@ -99,3 +99,10 @@ test('tuning carries over between suits and stops at the last upgrade',()=>{
   assert.equal(c.credits,0)
   assert.equal(c.tuning,3)
 })
+test('speed, proximity and far bank pay only after landing',async()=>{
+  const {coursePay}=await import('../src/career.ts')
+  assert.equal(coursePay(42,5120,46.8,false).total,0)
+  assert.equal(coursePay(42,5120,46.8,true).total,70+180+46)
+  assert.equal(coursePay(58,3100,6.4,true).total,6)
+  assert.equal(coursePay(0,0,0,true).total,0)
+})

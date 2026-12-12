@@ -40,9 +40,9 @@ export function elevation(x:number,z:number){
     const face=bell((z-900+noise(x*.033,2)*9)/(104+21*noise(x/55,z/120)))
     y+=face*spine+face*noise(x/23,z/22)*19
     // Keep an opening at the faster glide's lower crossing altitude.
-    y-=face*36*bell((x-57)/19)
+    y-=face*55*bell((x-57)/22)
     y+=bell((z-919)/168)*bell((x+87)/116)*34
-    y+=215*bell((z-1940-x*.22)/145)*(1-.7*bell((x+120)/65))
+    y+=(155-27*bell((x-18)/64))*bell((z-1940-x*.22)/145)*(1-.7*bell((x+120)/65))
   }
   const wall=smooth(200,990,ax+108*noise(z*.002,Math.sign(x)*9))
   const rough=ridges(x*.004,z*.004+13)
@@ -63,7 +63,12 @@ export function elevation(x:number,z:number){
     +610*smooth(2400,6000,radius)+rough*49
   const basin=smooth(4140+noise(x/140,70)*120,4520,z)*(1-smooth(5000,6900,z))
   const spur=bell((z-6300)/860)*bell(x/1300)
-  return mix(y,high,far)-basin*70*bell((x+220)/900)-spur*360
+  const raw=mix(y,high,far)-basin*70*bell((x+220)/900)-spur*360
+  // Two gently sloping beaches, separated by the open lake.
+  if(z<=4020||z>=6260||ax>=295)return raw
+  const shore=smooth(4020,4150,z)*(1-smooth(4290,4420,z))
+  const farBank=smooth(4900,5080,z)*(1-smooth(6010,6260,z))
+  return mix(raw,2.4+noise(x/85,z/100)*1.6,(shore+farBank)*(1-smooth(160,295,ax)))
 }
 function axis(ranges:number[][]){
   const a=[ranges[0][0]]
@@ -105,8 +110,12 @@ export const trees:Tree[]=[]
 const cells=new Map<number,Tree[]>()
 const key=(x:number,z:number)=>Math.floor(x/32)+Math.floor(z/32)*1024
 const roll=rng(4732)
-for(let i=0;i<61000;i++){
-  const x=(roll()-.5)*2230,z=roll()*4250-100,y=ground(x,z)
+for(let i=0;i<66100;i++){
+  // Keep the original seed up to the lake, then frame the landing on
+  // the far bank with pine stands. Leave the beaches open.
+  const remote=i>=61000
+  const x=(roll()-.5)*(remote?1500:2230),z=remote?4150+roll()*2150:roll()*4250-100,y=ground(x,z)
+  if(remote&&(y<4||isWater(x,z,y)))continue
   if(y>1420 || z<50 || (z>2770&&Math.abs(x)<265) || noise(x/90,z/110)+roll()*.81<.15)continue
   if(Math.abs(ground(x+4,z)-y)>4||Math.abs(ground(x,z+4)-y)>4)continue
   const h=(8+roll()*15)*(1-.44*smooth(1100,1420,y)),t={x,z,y,h}

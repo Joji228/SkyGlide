@@ -60,3 +60,26 @@ export function reward(range:number,landed:boolean,line:string,firstCanopy=false
   return {distance,landing,notch,starter,total:distance+landing+notch+starter}
 }
 export const money=(n:number)=>'$'+n.toLocaleString('en-US')
+
+// Reference distances from neutral west-bowl runs, in metres before
+// deployment. Show the real equipment trade-off before spending credits.
+const reference=[
+  [3080,3110,3150,3180],
+  [3400,3450,3500,3550],
+  [3740,3790,3840,3890],
+  [5060,5170,5280,5400]
+]
+export const estimate=(suit:number,tuning:number)=>reference[suit][tuning]
+export const destinations=[
+  {name:'Meadow',z:2900,bonus:0},
+  {name:'River bend',z:3300,bonus:25},
+  {name:'Lakeshore',z:3700,bonus:75},
+  {name:'Far bank',z:5000,bonus:180}
+]
+export function coursePay(split:number,progress:number,lowPay:number,landed:boolean){
+  const place=destinations.filter(d=>progress>=d.z).pop()
+  const speed=landed&&split>0?Math.max(0,Math.floor(5*(56-split))):0
+  const close=landed?Math.floor(lowPay):0
+  const distance=landed&&split>0&&place?place.bonus:0
+  return {place,speed,close,distance,total:speed+close+distance}
+}

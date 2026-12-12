@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Pilot} from './sim'
-import {chooseSuit,gear,money,rig,suits,testSuit,tune,upgrades,type Career} from './career'
+import {chooseSuit,estimate,gear,money,rig,suits,testSuit,tune,upgrades,type Career} from './career'
 import './shop.css'
 
 const get=(id:string)=>document.getElementById(id)!
@@ -47,7 +47,17 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
     get('balance').textContent=money(career.credits)
     get('edition').textContent=gear(selected).style
     get('modelName').textContent=gear(selected).name
-    get('shopDescription').textContent=parts?'Each upgrade reduces drag on every wingsuit. Your parachute stays the same.':gear(selected).description
+    const description=get('shopDescription')
+    description.textContent=parts?'Each upgrade cuts drag on all owned and future wingsuits.':gear(selected).description
+    if(selected>=0){
+      const current=estimate(selected,career.tuning)
+      const compare=parts&&career.tuning<upgrades.length?estimate(selected,career.tuning+1)-current:
+        !parts&&career.equipped>=0?current-estimate(career.equipped,career.tuning):0
+      const stat=document.createElement('strong')
+      stat.textContent='West bowl estimate · '+current.toLocaleString()+' m'+
+        (compare?'  ('+(compare>0?'+':'')+compare.toLocaleString()+' m'+(parts?' next':'')+')':'')
+      description.prepend(stat)
+    }
     get('suitsTab').setAttribute('aria-pressed',String(!parts))
     get('partsTab').setAttribute('aria-pressed',String(parts))
     get('partsCount').textContent=career.tuning+'/'+upgrades.length

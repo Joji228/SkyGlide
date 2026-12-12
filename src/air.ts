@@ -87,13 +87,13 @@ export function canopy(p:Pilot,turn:number,pitch:number,dt:number){
   p.x+=p.windX*dt*load;p.z+=p.windZ*dt*load
 }
 
-// Additional pressure loss in pascals and profile drag relative to the
-// original orange suit. These change glide efficiency, never the score.
+// The suits have similar behavior on exit. At speed, pressure leaks and
+// the inflated wing's profile and induced drag determine usable range.
 const profiles=[
-  {loss:143,drag:.0715,roll:.85,trim:.88,streamline:.10}, // Worn cloth flexes before loading
-  {loss:132,drag:.0704,roll:1.42,trim:1.22,streamline:.14}, // Ridge snaps into a bank
-  {loss:125,drag:.069,roll:1.12,trim:1.1,streamline:.18}, // Kestrel balances pitch and roll
-  {loss:111,drag:.065,roll:.96,trim:1.16,streamline:.25} // Apex carries more momentum
+  {loss:143,drag:.0715,roll:.85,trim:.88,streamline:.14,profile:.018,induced:0},
+  {loss:132,drag:.0704,roll:1.42,trim:1.22,streamline:.22,profile:.002,induced:0},
+  {loss:125,drag:.069,roll:1.12,trim:1.1,streamline:.29,profile:-.006,induced:.025},
+  {loss:111,drag:.065,roll:.96,trim:1.16,streamline:.38,profile:-.028,induced:.113}
 ]
 export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const suit=profiles[p.suit]
@@ -119,7 +119,10 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   // Roll torque comes from differential load. Aerodynamic damping grows
   // with speed, so a reversal first has to arrest the existing rotation.
   const differential=p.left-p.right
-  const bank=authority*(.25+.75*smooth(4,26,horizontal))*(.92*turn+.46*differential+.025*p.buffet)
+  // Keep the response to small corrections. Ease off near full deflection
+  // so a held key doesn't immediately throw the wing onto its side.
+  const steering=turn*(.92-.13*smooth(.4,1,Math.abs(turn)))
+  const bank=authority*(.25+.75*smooth(4,26,horizontal))*(steering+.46*differential+.025*p.buffet)
   const resistance=7.6+clamp(u/65)*2.5
   p.rollRate+=dt*suit.roll*(34*suit.roll*(bank-p.roll)-resistance*p.rollRate)
   p.roll+=p.rollRate*dt
@@ -131,10 +134,12 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const dive=clamp(p.trim),flare=clamp(-p.trim)
   const neutral=clamp(.354+.74*(gamma-.34),.18,.94)
   const cl=clamp(neutral*(1-.69*dive)+.28*flare+.037*Math.abs(p.roll),.08,.98)
-  const cd=suit.drag-.0011*p.tuning-.016*dive+.36*cl*cl+.12*flare*flare+.026*Math.abs(differential)
+  const loaded=smooth(39,55,u)
+  const cd=suit.drag+(suit.profile-.0021*p.tuning)*loaded-.016*dive+
+    (.36-suit.induced*loaded)*cl*cl+.12*flare*flare+.026*Math.abs(differential)
   // The pilot progressively streamlines as the glide flattens. Smaller
   // projected area trades height for pace while keeping lift perpendicular.
-  const tuck=suit.streamline*smooth(38,53,u)*(1-smooth(.4,.55,gamma))
+  const tuck=(suit.streamline+.008*p.tuning)*loaded*(1-smooth(.43,.75,gamma))
   const scale=q*areaOverMass*(1-tuck)
   const lift=scale*cl*pressure
   const drag=scale*mix(.19,cd*(1-.5*tuck*tuck),pressure)

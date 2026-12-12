@@ -23,25 +23,28 @@ function run(bank,brake=true,rate=120,suit=2,tuning=0) {
   }
   return p
 }
-test('walk to the lip, stop, walk back and launch deliberately',()=>{
+test('walking can stop at the edge, a forward sprint triggers takeoff',()=>{
   const p=new Pilot()
   p.action();assert.equal(p.mode,'walk')
-  for(let i=0;i<800;i++)p.move(1,0,0,step)
+  for(let i=0;i<850;i++)assert.equal(p.move(1,0,0,step),false)
   assert.ok(p.edge&&p.z<0)
   for(let i=0;i<100;i++)p.move(-1,0,0,step)
   assert.ok(!p.edge)
   for(let i=0;i<200;i++)p.move(1,0,0,step)
+  assert.equal(p.move(0,1,0,step,true),false)
+  assert.ok(p.move(1,0,0,step,true))
   p.action();p.action();assert.equal(p.mode,'fly')
 })
 test('deck rails and the side ledge cannot be walked through',()=>{
   const p=new Pilot()
+  p.z=-9 // inside the roped section of the deck
   for(let i=0;i<400;i++)p.move(0,1,0,step)
   assert.ok(p.x<1.8)
   p.x=4
   for(let i=0;i<800;i++)p.move(1,0,0,step)
   assert.ok(!p.edge&&p.z<=-4.3)
 })
-test('running accelerates, carries momentum into the jump and stops at the lip',()=>{
+test('running accelerates and carries momentum through automatic takeoff',()=>{
   const walk=new Pilot(),run=new Pilot()
   run.move(1,0,0,step,true)
   assert.ok(run.walkZ>0&&run.walkZ<1)
@@ -50,13 +53,11 @@ test('running accelerates, carries momentum into the jump and stops at the lip',
     walk.move(1,0,0,step)
   }
   assert.ok(run.z>walk.z+2&&run.run>.95)
-  for(let n=0;n<240&&!run.edge;n++)run.move(1,0,0,step,true)
-  assert.ok(run.edge)
-  const jump=Object.assign(new Pilot(),run)
-  jump.action()
-  assert.ok(jump.speed>start().speed+2.5)
-  for(let n=0;n<240;n++)run.move(1,0,0,step,true)
-  assert.ok(run.z<0&&run.motion<.01&&run.walkZ===0)
+  let launch=false
+  for(let n=0;n<240&&!launch;n++)launch=run.move(1,0,0,step,true)
+  assert.ok(launch&&run.edge)
+  run.action()
+  assert.ok(run.speed>start().speed+2.5)
 })
 test('ram pressure, airspeed and asymmetric roll respond gradually to input',()=>{
   const p=start()
@@ -171,8 +172,8 @@ test('both routes work and the notch returns extra distance',()=>{
   assert.equal(a.line,'West bowl');assert.equal(b.line,'East notch')
   assert.ok(a.range>3150&&b.range>a.range)
   for(const p of [a,b]){
-    assert.ok(p.clock<97&&p.clock>75)
-    assert.ok(p.maxSpeed*3.6>190&&p.maxSpeed*3.6<240)
+    assert.ok(p.elapsed<72&&p.elapsed>62)
+    assert.ok(p.maxSpeed*3.6>240&&p.maxSpeed*3.6<270)
   }
 })
 test('every suit and tuning step adds real displacement on both standard routes',()=>{
@@ -189,6 +190,41 @@ test('every suit and tuning step adds real displacement on both standard routes'
         previousTune=previousSuit[tuning]=p.range
       }
     }
+  }
+})
+test('a running launch unlocks different destinations and matches the shop estimate',async()=>{
+  const {estimate,coursePay}=await import('../src/career.ts')
+  const runs=[]
+  for(let suit=0;suit<4;suit++)for(let tuning=0;tuning<=3;tuning++){
+    const p=Object.assign(new Pilot(),{suit,tuning})
+    let launched=false
+    for(let i=0;i<400&&!launched;i++)launched=p.move(1,0,0,step,true)
+    assert.ok(launched)
+    p.action()
+    for(let i=0;i<15000&&!p.reason;i++)p.tick(route(i*step,-.4),p.mode==='chute'&&p.clear<=20?-1:0)
+    assert.equal(p.reason,'Landed')
+    assert.ok(Math.abs(estimate(suit,tuning)-p.range)<25)
+    assert.ok(p.split>0)
+    const pay=coursePay(p.split,p.progress,p.lowPay,true)
+    assert.equal(pay.place.name,['Meadow','River bend','Lakeshore','Far bank'][suit])
+    if(tuning===0)runs.push(p)
+  }
+  assert.ok(runs[3].range-runs[0].range>1800)
+  assert.ok(runs[0].split-runs[3].split>10)
+  assert.ok(runs[0].lowPay>0)
+})
+test('the manual pull prompt leaves time to respond on both approaches',()=>{
+  for(const bank of [-.4,.24])for(let suit=0;suit<4;suit++)for(const delay of [0,.5,1]){
+    const p=Object.assign(new Pilot(),{suit,z:-.5,push:4.65})
+    p.action()
+    let cue=Infinity
+    for(let n=0;n<15000&&!p.reason;n++){
+      if(p.y<=p.pullCue)cue=Math.min(cue,p.elapsed)
+      if(p.canDeploy&&p.elapsed>=cue+delay)p.action()
+      p.tick(route(n*step,bank),p.mode==='chute'&&p.clear<=20?-1:0,step,false)
+    }
+    assert.ok(p.split&&p.range>2900)
+    assert.equal(p.reason,'Landed',JSON.stringify({bank,suit,delay,z:p.z}))
   }
 })
 test('worn wings retain less ram pressure at the same airspeed',async()=>{

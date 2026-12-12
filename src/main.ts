@@ -6,7 +6,7 @@ import {avatar} from './pilot'
 import {Pilot,autoHeight,freefallHeight,freefallCue,damp,step,wrap} from './sim'
 import {clamp,surface,mix,smooth} from './land'
 import {Wind} from './wind'
-import {readCareer,reward,suits,gear,money,saveKey,testSuit} from './career'
+import {readCareer,reward,coursePay,destinations,suits,gear,money,saveKey,testSuit} from './career'
 import {Impact,fatal} from './impact'
 import {touchControls,touchDevice} from './touch'
 import './touch.css'
@@ -14,7 +14,7 @@ import {createShop} from './shop'
 
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
-const prefs={quality:touchDevice?0:1,swap:false,stickGain:1,mouse:false,muted:false,gain:1,invert:false,steady:false,assist:false,blood:true,hints:true,master:.85,windLevel:.8,effectsLevel:.9,best:0}
+const prefs={quality:touchDevice?0:1,swap:false,stickGain:1,mouse:false,muted:false,gain:1,invert:false,steady:false,assist:false,blood:true,hints:true,master:.85,windLevel:.8,effectsLevel:.9,best:0,record:0}
 const levels=['master','windLevel','effectsLevel'] as const
 const qualityNames=['LOW','MEDIUM','HIGH']
 try{
@@ -22,6 +22,7 @@ try{
   if([0,1,2].includes(saved.quality))prefs.quality=saved.quality
   if(Number.isFinite(saved.stickGain))prefs.stickGain=clamp(saved.stickGain,.6,1.5)
   if(Number.isFinite(saved.gain))prefs.gain=clamp(saved.gain,.3,2.1)
+  if(Number.isFinite(saved.record)&&saved.record>0&&saved.record<300)prefs.record=saved.record
   if(Number.isSafeInteger(saved.best)&&saved.best>=0)prefs.best=saved.best
   for(const name of levels)if(Number.isFinite(saved[name]))prefs[name]=clamp(saved[name])
   for(const name of ['mouse','muted','invert','steady','assist','blood','hints','swap'] as const){
@@ -189,9 +190,9 @@ function resume(){
   el('hud').inert=false
   capture()
 }
-function restart(atEdge:boolean,trial=false){
-  resetImpact();release();testFlight=trial;p=equippedPilot(trial);wind.reset();if(atEdge)p.z=-.66
-  tilt=atEdge?.32:.168;view=0;elapsed=0;display='';scripted=0;autoWalk=false;resume()
+function restart(quick:boolean,trial=false){
+  resetImpact();release();testFlight=trial;p=equippedPilot(trial);wind.reset();if(quick)p.z=-4.5
+  tilt=quick?.22:.168;view=0;elapsed=0;display='';scripted=0;autoWalk=quick;resume()
   Object.assign(prior,p)
 }
 function finish(){
@@ -201,6 +202,10 @@ function finish(){
   const first=p.suit<0&&career.highest<0&&career.credits<suits[0].price
   const deployed=p.opening===1
   const pay=reward(p.suit<0&&!deployed?0:p.range,landed,p.line,first&&deployed)
+  const course=coursePay(p.split,p.progress,p.lowPay,landed)
+  const record=landed&&!testFlight&&p.split>0&&(!prefs.record||p.split<prefs.record)
+  if(record)prefs.record=p.split
+  const earnings=pay.total+course.total
   if(fatal(p)){
     impact.begin(p,prefs.blood)
     document.body.classList.add('crashed')
@@ -209,7 +214,7 @@ function finish(){
   let saved=true
   if(!testFlight){
     if(landed){prefs.best=Math.max(prefs.best,p.range);save()}
-    career.credits+=pay.total
+    career.credits+=earnings
     saved=saveCareer()
   }
   el('menuShop').hidden=false
@@ -217,7 +222,7 @@ function finish(){
   el('result').hidden=false
   el('shade').hidden=impact.visible
   el('settings').hidden=el('resume').hidden=true;el('retry').classList.add('primary')
-  el('tag').textContent=impact.visible?p.reason:p.line||gear(p.suit).name
+  el('tag').textContent=impact.visible?p.reason:p.line+(course.place?' · '+course.place.name:'')||gear(p.suit).name
   el('modalName').textContent=impact.visible?'You died':p.reason
   const tip=testFlight?'Kestrel test complete. Retry with your equipped suit.':
     pay.starter?'Your first wingsuit is ready. Buy the Hand-me-down in the suit shop.':
@@ -230,13 +235,17 @@ function finish(){
     p.reason==='Tree contact'?'Keep clear of the treetops and steer toward open grass.':
     p.opening>0?'Deploy earlier to give the parachute time to open.':
     p.range<1160?'Bank left into the bowl or slip through the notch on the right.':'Keep height for the pines. Deploy over open ground.'
-  el('result').innerHTML='<strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.clock.toFixed(1)+' s</strong><br>Peak airspeed · '+Math.round(p.maxSpeed*3.6)+' km/h<br><br>'+tip
+  const time=p.split?'<br>Meadow · '+p.split.toFixed(2)+' s'+(record?' · New best':prefs.record?' · Best '+prefs.record.toFixed(2)+' s':''):''
+  el('result').innerHTML='<strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.elapsed.toFixed(1)+' s</strong><br>Peak airspeed · '+Math.round(p.maxSpeed*3.6)+' km/h'+time+'<br><br>'+tip
   if(!testFlight){
     const breakdown=['Distance '+money(pay.distance)]
     if(pay.starter)breakdown.push('First deployment '+money(pay.starter))
     if(pay.landing)breakdown.push('Landing '+money(pay.landing))
     if(pay.notch)breakdown.push('East notch '+money(pay.notch))
-    el('result').innerHTML+='<div class="payout">Flight earnings <span>+'+money(pay.total)+'</span></div>'+breakdown.join(' · ')+(saved?'':'<br>Saved for this session only')
+    if(course.close)breakdown.push('Proximity '+money(course.close))
+    if(course.speed)breakdown.push('Speed '+money(course.speed))
+    if(course.distance)breakdown.push(course.place!.name+' '+money(course.distance))
+    el('result').innerHTML+='<div class="payout">Flight earnings <span>+'+money(earnings)+'</span></div>'+breakdown.join(' · ')+(saved?'':'<br>Saved for this session only')
   }
   if(!impact.visible)el('retry').focus()
 }
@@ -244,7 +253,7 @@ function launch(){
   const walking=p.mode==='walk'
   if(walking){takeoffZ=p.z;takeoffYaw=wrap(p.yaw)}
   p.action()
-  if(walking&&p.mode==='fly'){clear(true);capture();elapsed=0}
+  if(walking&&p.mode==='fly'){autoWalk=false;clear(true);capture();elapsed=0}
 }
 function toggle(){prefs.muted=!prefs.muted;settings();if(!prefs.muted)wind.start();save()}
 function fullscreen(){
@@ -296,7 +305,7 @@ addEventListener('keydown',e=>{
   if(k==='KeyM'){toggle();return}
   if(k==='KeyF'){fullscreen();return}
   if(paused||p.mode==='end')return
-  if(k==='Space'){e.preventDefault();launch();return}
+  if(k==='Space'){e.preventDefault();if(p.canDeploy)launch();return}
   keys.add(k)
 })
 canvas.onpointerdown=e=>{
@@ -324,8 +333,8 @@ function update(){
     view+=(down('ArrowRight')-down('ArrowLeft'))*step*1.95
     tilt=clamp(tilt+(down('ArrowDown')-down('ArrowUp'))*step,-.22,1.08)
     const forward=autoWalk||(touch.run&&!x&&!y)?1:y
-    p.move(forward,x,view,step,touch.run||keys.has('ShiftLeft')||keys.has('ShiftRight'))
-    if(autoWalk&&p.edge)launch()
+    const run=autoWalk||touch.run||keys.has('ShiftLeft')||keys.has('ShiftRight')
+    if(p.move(forward,autoWalk?0:x,autoWalk?0:view,step,run))launch()
   }else{
     mouseX*=.977;mouseY*=.977
     // Keep scripted bank transitions on the exact step used by the route tests.
@@ -393,10 +402,25 @@ const altitude=(y:number)=>Math.round(y+1190).toLocaleString('en-US')
 const windArrow=el('airflow').querySelector('svg')!,windText=el('airflow').querySelector('span')!
 const autoCue='Auto deploy · '+altitude(autoHeight)+' m ASL'
 const key=(k:string,text:string)=>'<b><kbd>'+k+'</kbd>'+text+'</b>'
+function courseHud(){
+  const deployed=p.mode==='chute'
+  const target=destinations.find(d=>p.progress<d.z)
+  const gap=target?Math.ceil(target.z-p.progress):0
+  const time=p.split||p.elapsed
+  const goal=p.split?'Meadow '+time.toFixed(2)+' s':deployed?'Deployed':time.toFixed(1)+' s'
+  el('target').textContent=deployed?'Land to bank bonuses':
+    target?target.name+' · '+gap.toLocaleString()+' m':'Far bank reached'
+  el('timer').textContent=goal+(prefs.record&&!p.split&&!deployed?' / '+prefs.record.toFixed(1):'')
+  const near=el('near')
+  near.hidden=p.lowPay<1
+  near.classList.toggle('scoring',p.skim>.015)
+  near.textContent='Proximity +'+money(Math.floor(p.lowPay))
+}
 function hud(){
   if(!touch.active&&innerWidth>950)compass()
   if(p.mode==='end'){
     el('cue').textContent=hint.textContent=''
+    el('course').hidden=true
     el('phase').textContent=p.reason
     el('name').textContent=p.range.toLocaleString()+' M'
     el('alt').textContent=altitude(p.y)+' M  /  ASL'
@@ -411,7 +435,9 @@ function hud(){
     display=state
     if(touch.active)touch.phase(p)
     el('hud').classList.toggle('airborne',!walk)
-    el('openShop').hidden=!walk
+    el('openShop').hidden=!walk||autoWalk
+    el('course').hidden=walk||bare
+    el('touchPad').hidden=walk&&autoWalk
     el('wallet').textContent=money(career.credits)
     el('airflow').hidden=walk
     el('loadout').textContent=testFlight?'Kestrel · Test flight':!walk?'':bare?
@@ -421,9 +447,9 @@ function hud(){
     el('cue').classList.toggle('landing',chute)
     hint.classList.toggle('launch',state==='edge')
     if(touch.active){
-      hint.textContent=walk?(p.edge?'Tap Jump':'Stick to walk · Swipe to look'):
+      hint.textContent=walk?(autoWalk?'Taking off':p.edge?'Hold Run to launch':'Hold Run to launch · Swipe to look'):
         chute?'Steer with the stick':bare?'↑ Dive · ↓ Spread':'← → Bank · ↓ Flare'
-    }else hint.innerHTML=walk?(p.edge?key('SPACE','Jump'):key('W A S D','Walk')+key('Shift','Run')+key('Drag','Look around')):
+    }else hint.innerHTML=walk?(autoWalk?'Taking off':p.edge?key('Shift + W','Run off the edge'):key('Shift + W','Run to launch')+key('W A S D','Walk')+key('Drag','Look')):
       chute?key('W','Dive')+key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S',bare?'Spread':'Flare')+key('A / D',bare?'Turn':'Bank')+(p.canDeploy?key('SPACE','Chute'):'')
     el('phase').textContent=walk?'Summit · 01':chute?'Parachute':bare?'Freefall':gear(p.suit).name
     el('stats').hidden=walk
@@ -435,9 +461,10 @@ function hud(){
   if(!walk){
     windArrow.style.transform='rotate('+(Math.atan2(p.windX,p.windZ)-view)+'rad)'
     windText.textContent=Math.hypot(p.windX,p.windZ).toFixed(1)+' m/s'
+    if(!bare)courseHud()
     const kmh=p.airspeed*3.6
     el('speed').textContent=String(Math.round(kmh))
-    el('arc').setAttribute('stroke-dashoffset',String(Math.max(0,300-kmh)))
+    el('arc').setAttribute('stroke-dashoffset',String(300*(1-clamp(kmh/360))))
     el('height').textContent=String(Math.max(0,Math.round(p.clear)))
     el('sink').textContent=(p.sink>0?'−':'+')+Math.abs(p.sink).toFixed(1)
   }
@@ -450,7 +477,9 @@ function hud(){
       p.y<freefallCue+90?'Get ready to deploy':p.clock>2?'Aim for the upper ledge':''):
     p.clock>4&&p.clear<48?'Low clearance':
     p.terrainAhead()?'Terrain ahead':
-    p.y<275?(prefs.assist&&p.overMeadow?autoCue:deploy):''
+    p.y<=p.pullCue?(prefs.assist&&p.overMeadow?autoCue:deploy):
+    p.y<p.pullCue+65?'Get ready to deploy':
+    p.clock>6&&p.clock<12?'Bowl on the left · Notch on the right':''
   el('cue').classList.toggle('urgent',cue===deploy||cue==='Low clearance'||cue===brake)
   if(el('cue').textContent!==cue)el('cue').textContent=cue
 }
@@ -496,7 +525,7 @@ function frame(now:number){
     if(impact.playing)draw(dt)
     return
   }
-  clock+=dt;acc+=dt;elapsed+=dt
+  clock+=dt;acc+=dt*p.pace;elapsed+=dt
   while(acc>=step){acc-=step;update()}
   if(!p.reason)wind.update(p,prefs.muted)
   draw(dt)
@@ -524,13 +553,13 @@ function exposeTestControls(){
       return canvas.toDataURL('image/jpeg',.965)
     },
     run(bank:number,seconds:number){
-      restart(true);scripted=bank;launch()
+      restart(true);scripted=bank;p.z=-.62;p.push=4.65;launch()
       for(let i=0;i<Math.round(seconds/step)&&p.mode!=='end';i++)update()
       view=p.heading;tilt=.49;last=performance.now()
       if(p.mode==='end')draw(0)
     },
     freefall(seconds:number,deployAt=Infinity,brake=true){
-      restart(true);launch()
+      restart(true);p.z=-.62;launch()
       for(let i=0;i<Math.round(seconds/step)&&p.mode!=='end';i++){
         if(p.mode==='fly'&&p.clock>=deployAt)launch()
         if(brake&&p.mode==='chute'&&p.clear<=22)keys.add('KeyS')

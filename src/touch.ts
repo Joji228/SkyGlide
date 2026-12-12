@@ -34,8 +34,9 @@ export function touchControls(canvas:HTMLCanvasElement, pilot:()=>Pilot, launch:
 
   function phase(p:Pilot){
     pad.dataset.mode=p.mode
-    main.disabled=p.mode==='walk'?!p.edge:p.mode==='fly'?!p.canDeploy:false
-    main.querySelector('span')!.textContent=p.mode==='walk'?'Jump':p.mode==='fly'?'Deploy':'Brake'
+    main.hidden=p.mode==='walk'
+    main.disabled=p.mode==='fly'&&!p.canDeploy
+    main.querySelector('span')!.textContent=p.mode==='fly'?'Deploy':'Brake'
     aux.querySelector('span')!.textContent=p.mode==='walk'?'Run':'Dive'
   }
   function recenter(){
@@ -53,6 +54,7 @@ export function touchControls(canvas:HTMLCanvasElement, pilot:()=>Pilot, launch:
   }
   function reset(keepStick=false){
     if(!keepStick)recenter()
+    else state.y=0
     releaseBrake();releaseHold();camera=-1
   }
   function capture(node:HTMLElement,e:PointerEvent){

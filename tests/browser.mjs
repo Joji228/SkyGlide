@@ -43,7 +43,6 @@ if(hosted){
   await page.locator('#openShop').click({timeout:5000})
   await page.locator('#exitShop').click()
   await page.keyboard.press('r')
-  await page.keyboard.press('Space')
   await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>60,null,{timeout:6000})
   console.log('PASS public URL, shop and live launch')
 }
@@ -58,7 +57,7 @@ const view=async name=>{
 }
 if(arg==='audio'){
   await page.keyboard.press('r')
-  await page.keyboard.press('Space')
+  await page.waitForFunction(()=>study.pilot.mode==='fly')
   const sample=async()=>{
     await page.waitForTimeout(460)
     return page.evaluate(()=>window.rms())
@@ -85,7 +84,7 @@ if(arg==='freefall'){
   const click=id=>page.locator('#'+id).click()
   const tab=name=>page.locator('[aria-controls='+name+'Settings]').click()
   await key('r')
-  await key('Space')
+  await page.waitForFunction(()=>study.pilot.mode==='fly')
   await view('fall-jump')
   await page.waitForFunction(()=>study.pilot.clock>4)
   await view('fall')
@@ -134,7 +133,6 @@ if(arg==='freefall'){
   await view('after-crash')
   await click('exitShop')
   await click('retry')
-  await key('Space')
   await page.waitForFunction(()=>study.pilot.canDeploy)
   await key('Space')
   await page.waitForFunction(()=>study.pilot.opening===1)
@@ -162,7 +160,7 @@ if(arg==='shop'||hosted){
   await click('suit2')
   await view('shop-kestrel')
   await click('trial')
-  await key('Space')
+  await page.waitForFunction(()=>study.pilot.mode==='fly')
   assert.equal((await pilot()).suit,2)
   await page.evaluate(()=>{study.pilot.y=0})
   await page.waitForFunction(()=>study.pilot.mode==='end')
@@ -226,9 +224,9 @@ if(arg.startsWith('shore')){
     for(const quality of [0,1,2]){
       study.setQuality(quality)
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
-      // The faster glide reaches line stretch by 70s. Keep the final
+      // The faster glide reaches line stretch before 68s. Keep the final
       // sample over the meadow before the canopy changes the camera.
-      for(const seconds of [41,51,60,68]){
+      for(const seconds of [41,51,60,64]){
         // At the ridge the distant lake spans x=.44–.54. Exclude the
         // foreground treetops on the right, then widen as the lake grows.
         const dx=Math.round(w*(seconds===41?.40:.34)),dy=Math.round(h*.59)
@@ -292,10 +290,10 @@ if(arg==='handling'){
   const flare=await page.evaluate(()=>[study.pilot.airspeed,study.pilot.sink])
   assert.ok(flare[0]<dive[0]&&flare[1]<dive[1])
   await page.keyboard.down('a')
-  await page.waitForFunction(()=>study.pilot.roll<-.75)
+  await page.waitForFunction(()=>study.pilot.roll<-.68)
   await page.keyboard.up('a')
   await page.keyboard.down('d')
-  await page.waitForFunction(()=>study.pilot.roll>.75)
+  await page.waitForFunction(()=>study.pilot.roll>.68)
   await page.keyboard.up('d')
   await page.waitForFunction(()=>Math.abs(study.pilot.roll)<.04)
   assert.equal(await page.evaluate(()=>study.pilot.mode),'fly')
@@ -327,8 +325,8 @@ if(arg==='views'){
   await page.keyboard.up('w')
   await page.keyboard.up('Shift')
   await page.keyboard.press('r')
-  await view('edge')
-  await page.keyboard.press('Space')
+  await view('run-up')
+  await page.waitForFunction(()=>study.pilot.mode==='fly')
   await view('jump')
   for(const time of [12,17,23,25,45,65,70,75,80,85]){
     await page.evaluate(t=>study.run(-.4,t),time)
@@ -396,7 +394,6 @@ if(arg==='audit'){
   assert.deepEqual(frozen.slice(0,2),[768,450])
   assert.ok(frozen[2]>10&&frozen[3])
   await page.locator('#retry').click()
-  await key('Space')
   await page.waitForFunction(()=>study.pilot.mode==='fly'&&!document.querySelector('#hint').textContent.includes('Chute'))
   await page.waitForFunction(()=>document.querySelector('#hint').textContent.includes('Chute'))
   for(const width of [1280,1024,960,900,640,480]){
@@ -423,6 +420,7 @@ if(arg==='audit'){
   await page.locator('#retry').click()
   await page.evaluate(()=>study.run(.24,126))
   assert.equal(await page.locator('#modalName').textContent(),'Landed')
+  assert.ok(await page.evaluate(()=>JSON.parse(localStorage['skyglide-1']).record===study.pilot.split&&study.pilot.split>0))
   assert.equal(await page.locator('#cue').textContent(),'')
   assert.equal(await page.locator('#hint').textContent(),'')
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('skyglide-1')).best===study.pilot.range),true)
@@ -432,8 +430,9 @@ if(arg==='smoke'){
   const key=k=>page.keyboard.press(k)
   await page.waitForFunction(()=>study.fps>0)
   await page.keyboard.down('w')
-  await page.waitForFunction(()=>study.pilot.edge)
-  await key('Space')
+  await page.keyboard.down('Shift')
+  await page.waitForFunction(()=>study.pilot.mode==='fly')
+  await page.keyboard.up('Shift')
   await page.waitForTimeout(380)
   assert.equal(await page.evaluate(()=>study.pilot.mode),'fly')
   await page.keyboard.up('w')
@@ -466,7 +465,7 @@ if(arg==='smoke'){
   assert.equal(await page.getByText('High',{exact:true}).getAttribute('aria-pressed'),'true')
   const before=await page.evaluate(()=>({...study.memory}))
   for(let i=0;i<20;i++){
-    await key('r');await key('Space')
+    await key('r');await page.waitForFunction(()=>study.pilot.mode==='fly')
     assert.equal(await page.evaluate(()=>study.pilot.mode),'fly')
   }
   const after=await page.evaluate(()=>({...study.memory}))
@@ -478,7 +477,7 @@ if(arg==='smoke'){
   await page.evaluate(()=>study.run(.24,126))
   assert.equal(await page.evaluate(()=>study.pilot.reason),'Landed')
   await page.locator('#restart').click()
-  assert.equal(await page.evaluate(()=>study.pilot.z),-10)
+  assert.equal(await page.evaluate(()=>study.pilot.z),-12)
   console.log('PASS walk, jump, bank, pause, presets, saved settings, chute, 20 restarts, contact, landing, summit')
 }
 if(arg.startsWith('bench')){

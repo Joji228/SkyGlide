@@ -18,12 +18,12 @@ function forestShade(){
   const width=1536,height=3072,data=new Uint8Array(width*height).fill(255)
   const c=Math.cos(.64),s=Math.sin(.64)
   for(const t of trees){
-    const cx=(t.x/2400+.5)*width-t.h*.24,cy=t.z/4400*height-t.h*.19
+    const cx=(t.x/2400+.5)*width-t.h*.24,cy=t.z/6400*height-t.h*.13
     const a=t.h*.39,b=t.h*.102
     const x0=Math.max(0,Math.floor(cx-a)),x1=Math.min(width,Math.ceil(cx+a))
     const y0=Math.max(0,Math.floor(cy-a)),y1=Math.min(height,Math.ceil(cy+a))
     for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
-      const dx=x+.5-cx,dy=y+.5-cy
+      const dx=x+.5-cx,dy=(y+.5-cy)*6400/4400
       const u=(dx*c+dy*s)/a,v=(dy*c-dx*s)/b
       const coverage=Math.min(1,.5+.5*b*(1-u*u-v*v))
       const i=y*width+x
@@ -132,8 +132,8 @@ const landFrag=common+`
     col*=shade;
     float cloudShadow= smoothstep(.16,.68,b+.13*m);
     col*=.84+.16*cloudShadow;
-    if(pos.y<1450.&&abs(pos.x)<1200.&&pos.z<0.&&pos.z>-4400.){
-      col*=texture2D(shadeMap,vec2(pos.x/2400.+.5,-pos.z/4400.)).r;
+    if(pos.y<1450.&&abs(pos.x)<1200.&&pos.z<0.&&pos.z>-6400.){
+      col*=texture2D(shadeMap,vec2(pos.x/2400.+.5,-pos.z/6400.)).r;
     }
     if(pos.z< -2830.&&abs(pos.x)<510.&&pos.y<12.){
       // Keep the 50% waterline aligned with isWater even as texture LOD changes.

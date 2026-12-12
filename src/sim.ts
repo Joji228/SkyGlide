@@ -4,21 +4,30 @@ export const step=1/120
 export const autoHeight=115
 export const freefallHeight=1318
 export const freefallCue=freefallHeight+45
+export const meadow=2900
+export const startZ=-12
 export type Mode='walk'|'fly'|'chute'|'end'
 export const damp=(x:number,y:number,rate:number,dt:number)=>mix(x,y,1-Math.exp(-rate*dt))
 export const wrap=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v))
 export class Pilot {
   mode:Mode='walk'
   suit=2;tuning=0
-  x=0;z=-10;y=1650;yaw=0;heading=0
+  x=0;z=startZ;y=1650;yaw=0;heading=0
+  elapsed=0;split=0;lowPay=0;skim=0;progress=0
   stride=0;motion=0;clock=0;speed=0;sink=0;roll=0;lift=0;range=0;clear=0;opening=0
   walkX=0;walkZ=0;run=0;push=0
   windX=0;windZ=0;windUp=0;buffet=0;airspeed=0;travel=0
   left=0;right=0;tail=0;trim=0;trimRate=0;rollRate=0
   canopyPitch=0;canopyRoll=0
   reason='';launchX=0;line='';maxSpeed=0
-  get edge(){return this.z>-.98 && Math.abs(this.x)<1.86}
+  get edge(){return this.mode==='walk'&&this.z>-.64&&Math.abs(this.x)<1.86}
+  // Compress the long glide, fading back to real time as the lines load.
+  // All physics steps remain 1/120 s, independent of display refresh rate.
+  get pace(){return this.suit<0?1:1+.18*smooth(.5,3,this.clock)*(1-smooth(0,.35,this.opening))}
   get canDeploy(){return this.mode==='fly'&&this.clock>1.3}
+  // Give steep dives more warning. At normal glide speed this leaves
+  // about half a second between the manual cue and the assisted pull.
+  get pullCue(){return Math.max(autoHeight+10,this.sink*3.5)}
   get overMeadow(){return this.z>2760}
   get stepLength(){return mix(.78,1.32,this.run)}
   get stance(){return mix(.51,.305,this.run)}
@@ -29,7 +38,7 @@ export class Pilot {
     // Include lateral acceleration so banking through a notch doesn't
     // trigger a warning for the wall on the outside of the turn.
     const lateral=9.81*this.lift*Math.sin(this.roll)
-    const horizon=4-2.5*Math.abs(this.roll)
+    const horizon=4-3.3*Math.abs(this.roll)-Math.min(.85,Math.abs(this.rollRate))
     for(let t=.25;t<=horizon;t+=.25){
       const side=.5*t*t*lateral,ahead=t*this.speed
       if(this.y-this.sink*t<surface(this.x+ahead*sin+side*cos,this.z+ahead*cos-side*sin)+2)return true
@@ -59,6 +68,9 @@ export class Pilot {
     this.y=damp(this.y,footing(this.x,this.z),24,dt)
     if(speed>.08)this.yaw+=wrap(Math.atan2(this.walkX,this.walkZ)-this.yaw)*(1-Math.exp(-15*dt))
     this.stride+=speed*dt*Math.PI/this.stepLength
+    // Walking and side-stepping stop safely. A positive sprint command
+    // also lets a player who already walked to the lip run straight off.
+    return this.edge&&sprint&&dz>.45
   }
   action(){
     if(this.mode==='walk' && this.edge){
@@ -103,6 +115,7 @@ export class Pilot {
   finish(reason:string){this.reason=reason;this.mode='end'}
   tick(turn:number,pitch:number,dt=step,assist=true){
     if(this.mode==='walk'||this.mode==='end')return
+    this.elapsed+=dt/this.pace
     const t=this.clock+=dt
     const chute=this.mode==='chute'
     turn=clamp(turn,-1,1);pitch=clamp(pitch,-1,1)
@@ -116,6 +129,16 @@ export class Pilot {
     const bed=ground(this.x,this.z)
     this.clear=this.y-Math.max(lakeLevel,bed)
     if(!chute)this.range=Math.floor(Math.hypot(this.x-this.launchX,this.z))
+    if(!chute&&this.suit>=0){
+      // Only new ground down the valley earns money. Circling a slope or
+      // waiting under the parachute cannot accumulate extra distance.
+      const advance=Math.max(0,this.z-this.progress)
+      this.progress=Math.max(this.progress,this.z)
+      this.skim=this.z>300&&advance>0&&this.clear<110?
+        smooth(39,54,this.airspeed)*(1-smooth(10,110,this.clear)):0
+      this.lowPay+=advance*this.skim*.56
+      if(!this.split&&this.z>=meadow&&Math.abs(this.x)<320)this.split=this.elapsed
+    }else this.skim=0
     if(!chute&&!this.line&&this.z>900)this.line=this.x<0?'West bowl':'East notch'
     const open=chute&&this.opening===1
     const feet=mix(.32,1.02,smooth(.08,.9,this.opening))

@@ -16,13 +16,15 @@ Open **Play now** in a WebGL 2 browser. On Android, use Chrome and rotate to lan
 | Action | Phone or tablet | Keyboard and mouse |
 | --- | --- | --- |
 | Walk, run, look | Joystick, hold Run, swipe the view | WASD, Shift, drag |
-| Jump at the edge | Tap Jump | Space |
+| Run off the deck | Hold Run | Hold Shift + W |
 | Steer, dive, slow down | Stick sideways, up, down | A/D, W, S |
 | Open parachute | Tap Deploy | Space |
 | Brake for landing | Hold Brake | Hold S |
 | Shop, retry, settings | Shop or pause menu | G, R, Esc |
 
-Your first full deployment pays $40 for a patched suit. Land cleanly to double your distance pay and earn a bonus. Gear and progress save in your browser.
+Sprint to the edge to launch automatically. Walking stops at the edge. Your first full parachute deployment pays $40 for the Hand-me-down.
+
+Beat 56 seconds to the meadow, skim the slopes or push for the far bank. Land cleanly to keep the bonuses. The shop shows each suit’s estimated range on the same west bowl run. Gear and records save in your browser.
 
 Phones start on Low graphics. Use the pause menu to change quality, swap the joystick side, enable auto deploy or turn off blood effects.
 

@@ -51,9 +51,9 @@ try{
     await find('load').waitFor({state:'hidden',timeout:20000})
     assert.equal(await page.evaluate(()=>typeof window.study),'undefined')
     await tap('openShop');await tap('exitShop')
-    await tap('menu');await tap('retry');await tap('padAction')
+    await tap('menu');await tap('retry')
     await wait(()=>Number(document.getElementById('speed').textContent)>60)
-    console.log('PASS production URL, shop, retry at edge, launch and acceleration')
+    console.log('PASS production URL, shop, quick retry, launch and acceleration')
   }
   await page.goto(base+'#test')
   await wait(()=>!!window.study,20000)
@@ -64,7 +64,8 @@ try{
   })
   console.log('Touch, render dimensions, quality and triangles',info)
   assert.ok(info[0]&&info[1]*info[2]<=640000&&info[3]==='Low')
-  const controls=['menu','audio','stick','padAction','padHold']
+  const controls=['menu','audio','stick','padHold']
+  assert.ok(await find('padAction').isHidden())
   await visibleButtons(controls.concat('openShop'))
   await shot('start')
 
@@ -72,7 +73,8 @@ try{
     // Bank into the west bowl using actual thumb input. No auto-deploy
     // or scripted simulation steps. Only read state for event timing.
     await resize(844,390)
-    await tap('menu');await tap('retry');await tap('padAction')
+    await tap('menu');await tap('retry')
+    await wait(()=>study.pilot.mode==='fly')
     const stick=await pointer('stick')
     for(const [start,dir] of [[12,-1],[19,1]]){
       await page.waitForFunction(t=>study.pilot.clock>=t,start,{timeout:20000})
@@ -110,7 +112,7 @@ try{
       await shot('settings-'+id)
       await tap('resume')
       await page.evaluate(()=>study.freefall(5))
-      await visibleButtons(controls)
+      await visibleButtons(controls.concat("padAction"))
       await shot('air-'+id)
       await page.evaluate(()=>study.freefall(12,9.7))
       await shot('chute-'+id)
@@ -134,11 +136,9 @@ try{
     const run=await pointer('padHold')
     await send('touchStart',run)
     await wait(()=>study.pilot.run>.8)
-    await wait(()=>study.pilot.edge)
-    await release()
-    await shot('edge')
-    await tap('padAction')
     await wait(()=>study.pilot.mode==='fly')
+    await release()
+    await shot('takeoff')
     await wait(()=>study.pilot.clock>4)
     await shot('fall')
     await wait(()=>document.getElementById('cue').textContent==='Tap Deploy',10000)
@@ -158,7 +158,6 @@ try{
     await tap('exitShop');await tap('retry')
     assert.equal(await page.evaluate(()=>study.pilot.suit),0)
     await resize(844,390)
-    await tap('padAction')
     await wait(()=>study.pilot.clock>3)
     stick=await pointer('stick')
     const dive=await pointer('padHold',2)
