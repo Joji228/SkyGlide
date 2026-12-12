@@ -1,0 +1,227 @@
+import * as T from 'three'
+import {east,north,nx,nz,heights,rng,trees,mix,smooth,lakeLevel} from './land.ts'
+import {treesGeometry} from './models'
+
+export const sun=new T.Vector3(.69,.48,-.55).normalize()
+function randomMap(){
+  const data=new Uint8Array(256*256),roll=rng(199)
+  for(let i=0;i<data.length;i++)data[i]=roll()*256
+  const tex=new T.DataTexture(data,256,256,T.RedFormat)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.minFilter=T.LinearMipMapLinearFilter;tex.magFilter=T.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true
+  return tex
+}
+
+const common=`
+  uniform sampler2D grain;
+  uniform vec3 sunlight;
+  varying vec3 pos;
+  float n(vec2 p){return texture2D(grain,p/256.).r;}
+  float fb(vec2 p){
+    mat2 m=mat2(1.63,1.21,-1.21,1.63);
+    return .53*n(p)+.265*n(m*p)+.14*n(m*m*p)+.065*n(m*m*m*p);
+  }
+  vec3 horizon(vec3 dir){
+    float glow=pow(max(0.,dot(dir,sunlight)),5.);
+    return vec3(.79,.871,.91)+glow*vec3(.29,.145,.05);
+  }
+`
+const skyFrag=common+`
+  void main(){
+    vec3 dir=normalize(pos-cameraPosition);
+    float d=max(0.,dot(dir,sunlight)),h=max(0.,dir.y);
+    vec3 col=mix(horizon(dir),vec3(.14,.41,.69),1.-exp(-h*3.1));
+    col+=vec3(.43,.29,.15)*pow(d,15.);
+    vec2 p=dir.xz/max(.015,dir.y+.04)*1.8;
+    float f=fb(p)+.21*fb(p*6.);
+    float clouds=smoothstep(.57,.84,f)*smoothstep(.0,.13,h);
+    col=mix(col,vec3(.99,.985,.965)+.15*pow(d,8.),clouds*.86);
+    col+=vec3(1.,.86,.64)*(.5*pow(d,170.)+.95*pow(d,2400.));
+    gl_FragColor=vec4(col,1.);
+  }`
+const landFrag=common+`
+  varying vec3 nor;
+  varying float occ, lakeDepth;
+  uniform float seconds;
+  uniform float details;
+  uniform sampler2D shadeMap;
+  void main(){
+    vec3 ray=pos-cameraPosition;
+    float dist=length(ray);
+    vec3 dir=ray/dist;
+    vec3 face=normalize(cross(dFdx(pos),dFdy(pos)));
+    vec3 norm=normalize(mix(nor,face,.24));
+    if(lakeDepth>0.){
+      // Low frequency ripples in world space, filtered by distance and incidence.
+      vec2 uv=pos.xz;
+      float ripple=fb(uv*vec2(.082,.57)+seconds*vec2(.24,-.35))-.5;
+      float chop=fb(uv*vec2(.24,-.09)+seconds*vec2(.09,.15))-.5;
+      float wave=(ripple+.52*chop)*(1.-smoothstep(600.,3150.,dist));
+      vec3 reflected=reflect(dir,normalize(vec3(chop*.036,1.,wave*.115)));
+      float skyline=.19+.12*fb(reflected.xz*12.+pos.xz*.0008)+.065*fb(reflected.xz*40.);
+      float sky=smoothstep(skyline-.055,skyline+.055,reflected.y);
+      vec3 reflection=mix(vec3(.215,.355,.415)+.08*fb(reflected.xz*9.),horizon(reflected),sky);
+      float fresnel=.14+.69*pow(1.-abs(dir.y),3.);
+      vec3 water=mix(vec3(.21,.57,.53),vec3(.033,.29,.35),smoothstep(.0,24.,lakeDepth));
+      water=mix(water,reflection,fresnel)+wave*.094;
+      water+=.045*(1.-smoothstep(0.,2.+fwidth(lakeDepth),lakeDepth));
+      gl_FragColor=vec4(mix(water,vec3(.638,.771,.846),1.-exp(-dist*.000245)),1.);
+      return;
+    }
+    vec2 p=pos.xz+pos.y*vec2(.38,.94);
+    float m=fb(p*.053), b=n(p*.006);
+    float patches=n(p*.35);
+    float steep=1.-clamp(norm.y,0.,1.);
+    float snow=smoothstep(1690.,1950.,pos.y+420.*m+165.*b-425.*steep-214.);
+    float stone=smoothstep(.12,.31,steep+.31*m-.15);
+    float grass=smoothstep(.05,.79,b-.15*m);
+    vec3 meadow=mix(vec3(.58,.52,.256),vec3(.245,.372,.16),grass);
+    meadow=mix(meadow,vec3(.50,.53,.26),.64*smoothstep(1080.,1500.,pos.y));
+    meadow=mix(meadow,vec3(.225,.318,.188),.62*(1.-smoothstep(1020.,1450.,pos.y))*smoothstep(100.,390.,pos.y));
+    vec3 rock=mix(vec3(.195,.22,.262),vec3(.68,.625,.56),m);
+    rock+=.115*(fb(pos.xz*.19+vec2(pos.y*1.1,pos.y*.04))-.5);
+    rock+=.115*(patches-.5);
+    float launch=(1.-smoothstep(9.,19.,length(vec2(pos.x,pos.z-10.))))*smoothstep(1642.,1649.,pos.y);
+    vec3 col=mix(meadow,rock,max(stone,launch*.9));
+    if(dist<950.){
+      float veins=fb(vec2(pos.x*.29+pos.z*.11,pos.y*.91+pos.x*.19+pos.z*.076+m*3.));
+      veins=mix(fb(p*.17),veins,max(.05,stone));
+      float gravel=n(p*5.2);
+      col*=1.+(1.-smoothstep(260.,950.,dist))*(.32*(gravel-.5)+.78*(veins-.5));
+      if(dist<95.){
+        float grit=fb(p*18.);
+        col*=1.+(1.-smoothstep(18.,95.,dist))*((grit-.5)*.88+(n(p*57.)-.5)*.23*details);
+      }
+    }
+    col*=.68+.54*m+.17*patches;
+    col=mix(col,vec3(.89,.926,.966)*(.93+.14*patches),snow);
+    float light=max(0.,dot(norm,sunlight));
+    vec3 shade=vec3(.48,.61,.8)*(.73+.32*norm.y)+vec3(1.25,1.055,.74)*light*occ;
+    shade*=.72+.28*occ;
+    col*=shade;
+    float cloudShadow= smoothstep(.16,.68,b+.13*m);
+    col*=.84+.16*cloudShadow;
+    if(pos.y<1450.&&abs(pos.x)<1200.&&pos.z<0.&&pos.z>-4400.){
+      col*=texture2D(shadeMap,vec2(pos.x/2400.+.5,-pos.z/4400.)).r;
+    }
+    if(pos.z< -2830.&&abs(pos.x)<510.&&pos.y<12.){
+      // Keep the 50% waterline aligned with isWater even as texture LOD changes.
+      float river=abs(pos.x+193.5+43.*sin(pos.z*.011)+12.*sin(pos.z*.022));
+      float path=abs(pos.x-151.-57.*sin(pos.z*.008)-24.*sin(pos.z*.016));
+      col=mix(col,vec3(.59,.51,.36)*(.68+m*.5),.72*(1.-smoothstep(1.8,3.8,path)));
+      float edge=11.+smoothstep(3710.,4220.,-pos.z)*46.;
+      col=mix(col,vec3(.63,.64,.58)*(.76+m*.34),1.-smoothstep(edge,edge+2.+4.*m,river+3.*(b-.5)));
+      col=mix(col,vec3(.14,.465,.52)+.1*patches,1.-smoothstep(edge-2.,edge,river));
+    }
+    float depth=dist*.000177+max(0.,1100.-pos.y)*.000067;
+    vec3 mist=mix(vec3(.41,.609,.76),horizon(dir),smoothstep(400.,8500.,dist));
+    col=mix(col,mist,1.-exp(-depth));
+    col+=vec3(.18,.108,.042)*pow(max(0.,dot(dir,sunlight)),6.);
+    gl_FragColor=vec4(col,1.);
+  }`
+
+export function environment(scene:T.Scene){
+  scene.background=new T.Color(0xc9dfea)
+  scene.fog=new T.FogExp2(0x9ebcd4,.00032)
+  const shade=document.createElement('canvas')
+  shade.width=1536;shade.height=3072
+  const ctx=shade.getContext('2d')!
+  ctx.fillStyle='white';ctx.fillRect(0,0,shade.width,shade.height)
+  ctx.fillStyle='rgba(0,0,0,.32)'
+  for(const t of trees){
+    ctx.beginPath()
+    ctx.ellipse((t.x/2400+.5)*1536-t.h*.24,(1-t.z/4400)*3072+t.h*.19,t.h*.39,t.h*.102,-.64,0,6.29)
+    ctx.fill()
+  }
+  const uniforms={grain:{value:randomMap()},sunlight:{value:sun},details:{value:1},shadeMap:{value:new T.CanvasTexture(shade)},seconds:{value:0}}
+  const sky=new T.Mesh(new T.SphereGeometry(20100,32,20),new T.ShaderMaterial({
+    uniforms,side:T.BackSide,depthWrite:false,
+    vertexShader:`varying vec3 pos;void main(){pos=position+cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
+    fragmentShader:skyFrag
+  }))
+  sky.frustumCulled=false;sky.renderOrder=3;scene.add(sky)
+  const mat=new T.ShaderMaterial({
+    uniforms,vertexShader:`attribute float exposure;varying float occ,lakeDepth;varying vec3 pos,nor;
+    void main(){occ=exposure;pos=position;lakeDepth=${lakeLevel.toFixed(1)}-pos.y;pos.y=max(pos.y,${lakeLevel.toFixed(1)});nor=normal;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
+    fragmentShader:landFrag
+  })
+  const norms=new Float32Array(nx*nz*3),light=new Float32Array(nx*nz)
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+    const a=Math.max(0,i-1),b=Math.min(nx-1,i+1),c=Math.max(0,j-1),d=Math.min(nz-1,j+1)
+    const k=j*nx+i,h=heights[k]
+    const dx=(heights[j*nx+b]-heights[j*nx+a])/(east[b]-east[a])
+    const dz=(heights[d*nx+i]-heights[c*nx+i])/(north[d]-north[c])
+    const len=Math.hypot(dx,dz,1)
+    norms[3*k]=-dx/len;norms[3*k+1]=1/len;norms[3*k+2]=dz/len
+    let l=1
+    for(let s=2;s<=48 && i+s<nx && j+s<nz;s*=2){
+      const dist=Math.hypot(east[i+s]-east[i],north[j+s]-north[j])
+      l=Math.min(l,1-smooth(.39,.91,(heights[(j+s)*nx+i+s]-h)/dist))
+    }
+    light[k]=l
+  }
+  const span=90
+  for(let z=0;z<nz-1;z+=span)for(let x=0;x<nx-1;x+=span){
+    const w=Math.min(nx-x,span+1),h=Math.min(nz-z,span+1)
+    const pts:number[]=[],ns:number[]=[],lx:number[]=[],idx:number[]=[]
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+      const n=(j+z)*nx+i+x,k=j*w+i
+      pts.push(east[x+i],heights[n],-north[z+j])
+      ns.push(norms[n*3],norms[n*3+1],norms[n*3+2]);lx.push(light[n])
+    }
+    // Clip the original triangles at lake level before flattening submerged
+    // vertices in the shader. Both sides share one edge, never a depth layer.
+    const intersections=new Map<number,number>()
+    function crossing(a:number,b:number){
+      if(a>b)[a,b]=[b,a]
+      const key=a*w*h+b,known=intersections.get(key)
+      if(known!==undefined)return known
+      const t=(lakeLevel-pts[3*a+1])/(pts[3*b+1]-pts[3*a+1]),id=lx.length
+      for(let i=0;i<3;i++){
+        pts.push(i===1?lakeLevel:mix(pts[a*3+i],pts[b*3+i],t))
+        ns.push(mix(ns[a*3+i],ns[b*3+i],t))
+      }
+      lx.push(mix(lx[a],lx[b],t))
+      intersections.set(key,id)
+      return id
+    }
+    function triangle(a:number,b:number,c:number){
+      const u=pts[a*3+1]<lakeLevel,v=pts[b*3+1]<lakeLevel,r=pts[c*3+1]<lakeLevel
+      if(u===v&&v===r){idx.push(a,b,c);return}
+      if(u===v)[a,b,c]=[c,a,b]
+      else if(u===r)[a,b,c]=[b,c,a]
+      const ab=crossing(a,b),ac=crossing(a,c)
+      idx.push(a,ab,ac, ab,b,c, ab,c,ac)
+    }
+    for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){
+      const k=j*w+i
+      triangle(k,k+1,k+w);triangle(k+1,k+w+1,k+w)
+    }
+    const geo=new T.BufferGeometry()
+    geo.setIndex(idx);geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+    geo.setAttribute('normal',new T.Float32BufferAttribute(ns,3))
+    geo.setAttribute('exposure',new T.Float32BufferAttribute(lx,1))
+    geo.computeBoundingSphere()
+    const tile=new T.Mesh(geo,mat)
+    scene.add(tile)
+  }
+  const forest=treesGeometry(scene,trees)
+  const hemi=new T.HemisphereLight(0xdbedff,0xdac6ae,1.65)
+  const key=new T.DirectionalLight(0xffe6be,2.52)
+  key.position.copy(sun).multiplyScalar(44)
+  key.castShadow=true
+  Object.assign(key.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:1,far:90})
+  key.shadow.mapSize.set(2048,2048)
+  key.shadow.normalBias=.018;key.shadow.bias=-.00015
+  const rim=new T.DirectionalLight(0xfff0db,.83);rim.position.set(-5,6,3)
+  scene.add(key,key.target,rim,hemi)
+  return (cam:T.Camera,quality:number,onDeck:boolean,seconds=0)=>{
+    uniforms.seconds.value=seconds
+    if(onDeck){
+      key.target.position.set(0,1649,9)
+      key.position.copy(key.target.position).addScaledVector(sun,44)
+    }
+    uniforms.details.value=quality
+    forest(cam.position,quality)
+  }
+}

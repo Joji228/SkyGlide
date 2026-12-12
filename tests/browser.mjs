@@ -1,0 +1,255 @@
+import {chromium} from 'playwright-core'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const arg=process.argv[2]||'views'
+const channel=process.argv[3]||'chrome'
+const browser=await chromium.launch({channel,headless:!arg.includes('window'),args:['--enable-gpu','--mute-audio']})
+mkdirSync('test-output',{recursive:true})
+try{
+const page=await browser.newPage({viewport:{width:1920,height:1080}})
+const failures=[]
+page.on('pageerror',e=>{failures.push(e.message);console.log(String(e))})
+page.on('console',e=>{if(e.type()==='error'||e.type()==='warning'){console.log(e.text().slice(0,2000));if(e.type()==='error')failures.push(e.text())}})
+await page.goto(new URL('../dist/index.html#test',import.meta.url).href)
+await page.waitForFunction(()=>window.study,{},{timeout:12000})
+const gpu=await page.evaluate(()=>{let gl=document.querySelector('canvas').getContext('webgl2');return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)})
+console.log(gpu)
+const view=async name=>{
+  await page.waitForTimeout(600)
+  await page.screenshot({path:'test-output/'+name+'.jpg',quality:90})
+  console.log(name,await page.evaluate(()=>[study.fps,study.pilot.mode,study.info.calls,study.info.triangles]))
+}
+if(arg.startsWith('shore')){
+  // Make a subpixel camera pass across the lake. Count large frame-to-frame
+  // changes in the blue/green balance in the meadow and lake, excluding the pilot.
+  const rows=await page.evaluate(()=>{
+    const gl=document.querySelector('canvas').getContext('webgl2')
+    const rows=[]
+    for(const quality of [0,1,2]){
+      study.setQuality(quality)
+      const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
+      const dx=Math.round(w*.34),dy=Math.round(h*.59),sw=Math.round(w*.32),sh=Math.round(h*.22)
+      const frame=new Uint8Array(sw*sh*4)
+      const prev=new Float32Array(sw*sh)
+      for(const seconds of [53,64,76,88]){
+        let sum=0,worst=0
+        for(let i=0;i<24;i++){
+          study.run(-.575,seconds+i/120)
+          study.draw(.3)
+          gl.readPixels(dx,dy,sw,sh,gl.RGBA,gl.UNSIGNED_BYTE,frame)
+          let changed=0
+          for(let j=0;j<prev.length;j++){
+            const v=frame[4*j+2]-frame[4*j+1]
+            if(i&&Math.abs(v-prev[j])>35)changed++
+            prev[j]=v
+          }
+          sum+=changed;worst=Math.max(worst,changed)
+        }
+        rows.push({quality,seconds,sum,worst})
+      }
+    }
+    return rows
+  })
+  console.table(rows)
+  writeFileSync('test-output/'+channel+'-'+arg+'.json',JSON.stringify(rows,null,2))
+  // Allow for subpixel shoreline motion. The previous overlapping surfaces
+  // produced bursts of hundreds of pixels changing in a single frame.
+  assert.ok(rows.every(r=>r.worst<60),'Large discontinuity on the lake approach')
+}
+if(arg==='portraits'){
+  await page.setViewportSize({width:840,height:840})
+  const portraits=await page.evaluate(()=>{
+    const poses=[]
+    study.setQuality(2);study.restart(false)
+    const add=(name,...args)=>poses.push([name,study.portrait(...args)])
+    add('rear',0,.08,3.35);add('visor',2.93,.035,3.45);add('side',1.64,.1,3.5)
+    study.run(.36,14)
+    add('top',0,1.43,3.5);add('chase',0,.53,3.75);add('glide',1.47,.65,3.5)
+    study.run(.36,25);add('turn',0,.8,3.82)
+    study.run(.36,104);add('under',-.1,0,3.84)
+    return poses
+  })
+  for(const [name,url] of portraits)writeFileSync('test-output/pilot-'+name+'.jpg',Buffer.from(url.split(',')[1],'base64'))
+}
+if(arg==='views'){
+  await page.setViewportSize({width:1280,height:720})
+  await view('summit')
+  await page.keyboard.press('r')
+  await view('edge')
+  await page.keyboard.press('Space')
+  await view('jump')
+  for(const time of [12,25,48,93,94,105,117]){
+    await page.evaluate(t=>study.run(-.575,t),time)
+    await view('flight'+time)
+  }
+  await page.keyboard.press('Escape')
+  await view('pause')
+}
+if(arg.startsWith('start')){
+  console.log('Ready in ms',await page.evaluate(()=>performance.now()))
+  const report=await page.evaluate(async()=>{
+    study.setQuality(2);study.walk()
+    const data=[],start=await new Promise(requestAnimationFrame)
+    let prev=start
+    while(prev-start<9000){
+      const t=await new Promise(requestAnimationFrame)
+      data.push(t-prev);prev=t
+    }
+    data.sort((a,b)=>a-b)
+    return {mode:study.pilot.mode,frames:data.length,fps:+(data.length*1000/(prev-start)).toFixed(1),worst:+data.at(-1).toFixed(2),p99:+data[Math.floor(data.length*.99)].toFixed(2)}
+  })
+  console.log(report)
+  assert.equal(report.mode,'fly')
+  writeFileSync('test-output/'+channel+'-'+arg+'.json',JSON.stringify({gpu,channel,report},null,2))
+}
+if(arg.startsWith('full')){
+  const report=await page.evaluate(async()=>{
+    study.setQuality(2)
+    study.walk()
+    const data=[],hitches=[],start=await new Promise(requestAnimationFrame)
+    let prev=start
+    while(study.pilot.mode!=='end'&&prev-start<165000){
+      const t=await new Promise(requestAnimationFrame)
+      if(t-prev>25)hitches.push({mode:study.pilot.mode,seconds:+((t-start)/1000).toFixed(2),duration:+(t-prev).toFixed(2)})
+      data.push(t-prev);prev=t
+    }
+    data.sort((a,b)=>a-b)
+    return {reason:study.pilot.reason,distance:study.pilot.range,frames:data.length,seconds:+((prev-start)/1000).toFixed(2),fps:+(data.length*1000/(prev-start)).toFixed(1),p95:+data[Math.floor(data.length*.95)].toFixed(2),p99:+data[Math.floor(data.length*.99)].toFixed(2),worst:+data.at(-1).toFixed(2),over50:data.filter(v=>v>50).length,hitches}
+  })
+  console.log(report)
+  writeFileSync('test-output/'+channel+'-'+arg+'.json',JSON.stringify({gpu,channel,report},null,2))
+  assert.equal(report.reason,'Landed')
+}
+if(arg==='audit'){
+  const key=k=>page.keyboard.press(k)
+  await page.evaluate(()=>localStorage.setItem('skyglide-1',JSON.stringify({
+    quality:6,gain:19,assist:'no',best:'999999999',mouse:1,steady:true
+  })))
+  await page.reload()
+  await page.waitForFunction(()=>window.study)
+  await key('Escape')
+  assert.equal(await page.locator('#quality [aria-pressed=true]').textContent(),'Medium')
+  assert.equal(await page.locator('#steer [aria-pressed=true]').textContent(),'WASD')
+  assert.equal(await page.locator('#gain').inputValue(),'2.1')
+  assert.ok(await page.locator('#assist').isChecked()&&await page.locator('#motion').isChecked())
+  await page.setViewportSize({width:1024,height:600})
+  const frozen=await page.evaluate(()=>{
+    const gl=document.querySelector('canvas').getContext('webgl2'),pixel=new Uint8Array(4)
+    study.setQuality(0)
+    gl.readPixels(384,375,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+    return [gl.drawingBufferWidth,gl.drawingBufferHeight,pixel[0]+pixel[1]+pixel[2],document.querySelector('#hud').inert]
+  })
+  assert.deepEqual(frozen.slice(0,2),[768,450])
+  assert.ok(frozen[2]>10&&frozen[3])
+  await page.locator('#retry').click()
+  await key('Space')
+  await page.waitForFunction(()=>study.pilot.mode==='fly'&&!document.querySelector('#hint').textContent.includes('Chute'))
+  await page.waitForFunction(()=>document.querySelector('#hint').textContent.includes('Chute'))
+  for(const width of [1280,1024,960,900,640,480]){
+    await page.setViewportSize({width,height:600})
+    const clashes=await page.evaluate(()=>{
+      const rect=id=>document.getElementById(id).getBoundingClientRect()
+      const intersect=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top
+      return ['place','stats'].filter(id=>intersect(rect(id),rect('hint')))
+    })
+    assert.deepEqual(clashes,[],'Overlapping HUD at '+width+'px')
+  }
+  await page.setViewportSize({width:1280,height:720})
+  await key('Escape')
+  await page.getByText('WASD + mouse',{exact:true}).click()
+  await page.locator('#resume').click()
+  await page.waitForFunction(()=>document.pointerLockElement===document.querySelector('canvas'),null,{timeout:3000})
+  await page.evaluate(()=>document.exitPointerLock())
+  await page.locator('#resume').waitFor({state:'visible',timeout:3000})
+  const time=await page.evaluate(()=>study.pilot.clock)
+  await page.waitForTimeout(150)
+  assert.equal(await page.evaluate(()=>study.pilot.clock),time)
+  await page.locator('#retry').click()
+  await page.evaluate(()=>study.run(.36,126))
+  assert.equal(await page.locator('#modalName').textContent(),'Landed')
+  assert.equal(await page.locator('#cue').textContent(),'')
+  assert.equal(await page.locator('#hint').textContent(),'')
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('skyglide-1')).best===study.pilot.range),true)
+  console.log('PASS saved preferences, paused redraw, HUD layout, mouse release, landing record')
+}
+if(arg==='smoke'){
+  const key=k=>page.keyboard.press(k)
+  await page.waitForFunction(()=>study.fps>0)
+  await page.keyboard.down('w')
+  await page.waitForFunction(()=>study.pilot.edge)
+  await key('Space')
+  await page.waitForTimeout(380)
+  assert.equal(await page.evaluate(()=>study.pilot.mode),'fly')
+  await page.keyboard.up('w')
+  await page.keyboard.down('a')
+  await page.waitForFunction(()=>study.pilot.roll<-.25)
+  await page.keyboard.up('a')
+  await key('Escape')
+  assert.ok(await page.locator('#panel').isVisible())
+  const t=await page.evaluate(()=>study.pilot.clock)
+  await page.waitForTimeout(200)
+  assert.equal(await page.evaluate(()=>study.pilot.clock),t)
+  for(const name of ['Low','Medium','High']){
+    const b=page.getByRole('button',{name,exact:true})
+    await b.click()
+    assert.equal(await b.getAttribute('aria-pressed'),'true')
+  }
+  await page.getByText('WASD + mouse',{exact:true}).click()
+  await page.locator('#invert').check()
+  await page.locator('#resume').click()
+  await page.waitForFunction(()=>study.pilot.clock>1.5)
+  await key('Space')
+  await page.waitForFunction(()=>study.pilot.opening===1)
+  await key('r')
+  assert.equal(await page.evaluate(()=>study.pilot.mode),'walk')
+  await page.reload()
+  await page.waitForFunction(()=>window.study)
+  assert.ok(await page.locator('#invert').isChecked())
+  assert.equal(await page.getByText('High',{exact:true}).getAttribute('aria-pressed'),'true')
+  const before=await page.evaluate(()=>({...study.memory}))
+  for(let i=0;i<20;i++){
+    await key('r');await key('Space')
+    assert.equal(await page.evaluate(()=>study.pilot.mode),'fly')
+  }
+  const after=await page.evaluate(()=>({...study.memory}))
+  console.log('GPU resources',before,after)
+  assert.ok(after.geometries<=before.geometries+4&&after.textures<=before.textures+1)
+  await page.evaluate(()=>study.run(0,27))
+  assert.equal(await page.evaluate(()=>study.pilot.mode),'end')
+  await page.locator('#retry').click()
+  await page.evaluate(()=>study.run(.36,126))
+  assert.equal(await page.evaluate(()=>study.pilot.reason),'Landed')
+  await page.locator('#restart').click()
+  assert.equal(await page.evaluate(()=>study.pilot.z),-10)
+  console.log('PASS walk, jump, bank, pause, presets, saved settings, chute, 20 restarts, contact, landing, summit')
+}
+if(arg.startsWith('bench')){
+  assert.match(gpu,/5700 XT/)
+  await page.evaluate(sync=>study.sync(sync),arg.includes('sync'))
+  const results=[]
+  for(const quality of [1,2,0]){
+    for(const seconds of [-1,11,45]){
+      const r=await page.evaluate(async({quality,seconds})=>{
+        study.setQuality(quality)
+        const canvas=document.querySelector('canvas')
+        if(canvas.width!==(quality===0?1440:1920)||canvas.height!==(quality===0?810:1080))throw Error('Incorrect canvas size')
+        if(seconds<0)study.restart(false)
+        else study.run(-.575,seconds)
+        await new Promise(resolve=>setTimeout(resolve,900))
+        const data=[]
+        const start=await new Promise(requestAnimationFrame)
+        let prev=start
+        while(prev-start<5000){
+          const t=await new Promise(requestAnimationFrame)
+          data.push(t-prev);prev=t
+        }
+        data.sort((a,b)=>a-b)
+        return {quality,seconds,fps:+(data.length*1000/(prev-start)).toFixed(1),p95:+data[Math.floor(data.length*.95)].toFixed(2),p99:+data[Math.floor(data.length*.99)].toFixed(2),worst:+data.at(-1).toFixed(2),calls:study.info.calls,triangles:study.info.triangles,width:canvas.width,height:canvas.height}
+      },{quality,seconds})
+      results.push(r);console.log(JSON.stringify(r))
+    }
+  }
+  writeFileSync('test-output/'+channel+'-'+arg+'.json',JSON.stringify({gpu,channel,results},null,2))
+}
+assert.deepEqual(failures,[])
+}finally{await browser.close()}

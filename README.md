@@ -1,0 +1,22 @@
+# SkyGlide
+
+Fly a wingsuit through Kestrel Pass. Take the wide west bowl or thread the east notch, then land in the meadow to save your best distance.
+
+<p>
+  <img src="docs/screenshots/summit.jpg" alt="The summit launch deck above Kestrel Pass" width="49%">
+  <img src="docs/screenshots/west-bowl.jpg" alt="Banking past the rock face into the west bowl" width="49%">
+</p>
+
+## Play
+
+[Download the ZIP](https://github.com/Joji228/SkyGlide/archive/refs/heads/main.zip), extract it, and open `dist/index.html` in desktop Chrome or Edge with hardware acceleration enabled.
+
+- **Summit** · Walk with **WASD**, drag to look around, and press **Space** at the edge.
+- **Flight** · Bank with **A/D**, dive with **W**, and flare with **S**.
+- **Landing** · Press **Space** to deploy or let auto deploy take over. Steer with **A/D** and hold **S** to brake.
+
+Press **R** to retry or **Esc** for mouse steering, graphics and other settings.
+
+## Development
+
+Built with TypeScript, Three.js and Vite. With Node.js 22.18+ installed, run `npm ci` followed by `npm run dev`. Use `npm test` to run the simulation tests and `npm run build` to rebuild the standalone game.

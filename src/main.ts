@@ -1,0 +1,387 @@
+import './style.css'
+import * as T from 'three'
+import {environment} from './world'
+import {summit} from './models'
+import {avatar} from './pilot'
+import {Pilot,autoHeight,damp,step,wrap} from './sim'
+import {clamp,surface,mix,smooth} from './land'
+import {Wind} from './wind'
+
+const el=(id:string)=>document.getElementById(id)!
+const input=(id:string)=>el(id) as HTMLInputElement
+const prefs={quality:1,mouse:false,muted:false,gain:1,invert:false,steady:false,assist:true,best:0}
+const qualityNames=['LOW','MEDIUM','HIGH']
+try{
+  const saved=JSON.parse(localStorage.getItem('skyglide-1')||'{}')
+  if([0,1,2].includes(saved.quality))prefs.quality=saved.quality
+  if(Number.isFinite(saved.gain))prefs.gain=clamp(saved.gain,.3,2.1)
+  if(Number.isSafeInteger(saved.best)&&saved.best>=0)prefs.best=saved.best
+  for(const name of ['mouse','muted','invert','steady','assist'] as const){
+    if(typeof saved[name]==='boolean')prefs[name]=saved[name]
+  }
+}catch{}
+const save=()=>{try{localStorage.setItem('skyglide-1',JSON.stringify(prefs))}catch{}}
+let renderer:T.WebGLRenderer
+try{
+  renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
+}catch(err){
+  el('load').innerHTML='WebGL 2 unavailable. Enable browser hardware acceleration and reload.'
+  throw err
+}
+const canvas=renderer.domElement
+el('game').prepend(canvas)
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();el('load').hidden=false;el('load').textContent='Graphics interrupted. Restoring…'})
+canvas.addEventListener('webglcontextrestored',()=>location.reload())
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.075,23500)
+renderer.shadowMap.type=T.PCFSoftShadowMap
+const world=environment(scene),model=avatar(scene),deck=summit(scene)
+const wind=new Wind()
+let p=new Pilot(),paused=false,view=0,tilt=.168,mouseX=0,mouseY=0,drag=false
+let clock=0,acc=0,last=0,fps=0,lastFps=0,frames=0,display='',elapsed=0
+let scripted=0,autoWalk=false
+let takeoffZ=0,takeoffYaw=0
+let syncGPU=false
+const gl=renderer.getContext(),pixel=new Uint8Array(4)
+const prior=new Pilot(),pose=new Pilot()
+const keys=new Set<string>()
+const aim=new T.Vector3(),eye=new T.Vector3(),dir=new T.Vector3()
+function resize(){
+  if(!innerWidth||!innerHeight)return
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+  const scale=Math.min(1.5,devicePixelRatio)*[.75,1,1][prefs.quality]
+  renderer.setDrawingBufferSize(innerWidth,innerHeight,scale)
+  renderer.shadowMap.enabled=prefs.quality!==0
+  // Changing the drawing buffer clears it, even when the game clock is stopped.
+  if(paused||p.mode==='end'){
+    world(camera,prefs.quality,p.mode==='walk',clock)
+    renderer.render(scene,camera)
+  }
+}
+resize()
+addEventListener('resize',resize)
+function clear(){keys.clear();drag=false;mouseX=mouseY=0;acc=0}
+function setQuality(q:number){
+  if(q===prefs.quality)return
+  prefs.quality=q;resize();settings();save()
+  el('fps').textContent=qualityNames[q]
+}
+function settings(){
+  for(const [id,value] of [['quality',prefs.quality],['steer',Number(prefs.mouse)]] as const){
+    Array.from(el(id).children).forEach((btn,i)=>btn.setAttribute('aria-pressed',String(value===i)))
+  }
+  input('motion').checked=prefs.steady;input('assist').checked=prefs.assist
+  input('gain').value=String(prefs.gain);input('invert').checked=prefs.invert;el('sense').hidden=!prefs.mouse
+  el('sound').setAttribute('d',prefs.muted?'M16 9l6 6m-6 0 6-6':'M15 8q4 4 0 8m3-11q7 7 0 14')
+  el('audio').setAttribute('aria-pressed',String(!prefs.muted))
+}
+let captured=false
+function release(){
+  captured=false
+  if(document.pointerLockElement===canvas)document.exitPointerLock()
+}
+function wantsMouse(){
+  return prefs.mouse&&!paused&&(p.mode==='fly'||p.mode==='chute')
+}
+document.addEventListener('pointerlockchange',()=>{
+  if(document.pointerLockElement===canvas){
+    if(!wantsMouse())release()
+    else captured=true
+  }else if(captured){
+    // Escape may be consumed by the browser without sending a key event.
+    captured=false
+    pause()
+  }
+})
+function capture(){
+  if(!wantsMouse()||!canvas.requestPointerLock||document.pointerLockElement===canvas)return
+  try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
+}
+function pause(){
+  if(paused||p.mode==='end')return
+  paused=true;clear();release();settings();wind.update(p,true)
+  el('hud').inert=true
+  el('shade').hidden=el('settings').hidden=el('resume').hidden=false
+  el('result').hidden=true;el('retry').classList.remove('primary')
+  el('tag').textContent='Kestrel Pass';el('modalName').textContent='Paused'
+  el('resume').focus()
+}
+function resume(){
+  if(p.mode==='end')return
+  clear();paused=false;last=lastFps=performance.now();frames=0;el('shade').hidden=true
+  el('hud').inert=false
+  capture()
+}
+function restart(atEdge:boolean){
+  release();p=new Pilot();wind.reset();if(atEdge)p.z=-.66
+  tilt=atEdge?.32:.168;view=0;elapsed=0;display='';scripted=0;autoWalk=false;resume()
+  Object.assign(prior,p)
+}
+function finish(){
+  release();clear();wind.update(p,true)
+  el('hud').inert=true
+  const landed=p.reason==='Landed'
+  if(landed){prefs.best=Math.max(prefs.best,p.range);save()}
+  el('shade').hidden=el('result').hidden=false
+  el('settings').hidden=el('resume').hidden=true;el('retry').classList.add('primary')
+  el('tag').textContent=p.line||'Kestrel Pass';el('modalName').textContent=p.reason
+  const tip=landed?'Best landing · '+prefs.best.toLocaleString()+' m':
+    p.reason==='Water landing'?'Aim for the meadow between the river and the trees.':
+    p.reason==='Canopy contact'?'Leave room for the full parachute when steering past trees and slopes.':
+    p.reason==='Hard landing'?'Aim for level grass and hold S to slow your descent.':
+    p.reason==='Tree contact'?'Keep clear of the treetops and steer toward open grass.':
+    p.opening>0?'Deploy earlier to give the parachute time to open.':
+    p.range<1160?'Bank left into the bowl or slip through the notch on the right.':'Keep height for the pines. Use Space to deploy over open ground.'
+  el('result').innerHTML='<strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.clock.toFixed(1)+' s</strong><br><br>'+tip
+  el('retry').focus()
+}
+function launch(){
+  const walking=p.mode==='walk'
+  if(walking){takeoffZ=p.z;takeoffYaw=wrap(p.yaw)}
+  p.action()
+  if(walking&&p.mode==='fly'){clear();capture();elapsed=0}
+}
+function toggle(){prefs.muted=!prefs.muted;if(!prefs.muted)wind.start();save();settings()}
+function fullscreen(){
+  if(document.fullscreenElement)void document.exitFullscreen()
+  else void document.documentElement.requestFullscreen().catch(()=>{})
+}
+el('menu').onclick=el('fps').onclick=pause;el('resume').onclick=resume
+el('audio').onclick=toggle;el('screen').onclick=fullscreen
+el('retry').onclick=()=>restart(true);el('restart').onclick=()=>restart(false)
+for(const id of ['steer','quality'])Array.from(el(id).children).forEach((b,i)=>b.addEventListener('click',()=>{
+  if(id==='quality')setQuality(i)
+  else {prefs.mouse=i===1;save();settings()}
+}))
+for(const id of ['motion','gain','invert','assist'])input(id).oninput=()=>{
+  Object.assign(prefs,{steady:input('motion').checked,invert:input('invert').checked,assist:input('assist').checked,gain:Number(input('gain').value)})
+  save()
+}
+settings()
+addEventListener('blur',pause)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+addEventListener('keyup',e=>keys.delete(e.code))
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
+  if(!prefs.muted)wind.start()
+  const k=e.code
+  if(k==='Escape'){if(paused)resume();else pause();return}
+  if(k==='KeyR'){restart(true);return}
+  if(k==='KeyM'){toggle();return}
+  if(k==='KeyF'){fullscreen();return}
+  if(paused||p.mode==='end')return
+  if(k==='Space'){e.preventDefault();launch();return}
+  keys.add(k)
+})
+canvas.onpointerdown=e=>{
+  if(paused||p.mode==='end')return
+  if(!prefs.muted)wind.start()
+  drag=true
+  if(document.pointerLockElement!==canvas)canvas.setPointerCapture(e.pointerId)
+  capture()
+}
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=false}
+addEventListener('mousemove',e=>{
+  if(paused||(!drag&&document.pointerLockElement!==canvas))return
+  const dx=e.movementX*prefs.gain,dy=e.movementY*prefs.gain*(prefs.invert?-1:1)
+  if(p.mode==='walk'){view+=dx*.004;tilt=clamp(tilt+dy*.004,-.22,1.08)}
+  else if(prefs.mouse){
+    mouseX=clamp(mouseX+dx*.012,-1,1);mouseY=clamp(mouseY-dy*.012,-1,1)
+  }
+})
+const down=(k:string)=>Number(keys.has(k))
+function update(){
+  Object.assign(prior,p)
+  const x=down('KeyD')-down('KeyA'),y=down('KeyW')-down('KeyS')
+  if(p.mode==='walk'){
+    view+=(down('ArrowRight')-down('ArrowLeft'))*step*1.95
+    tilt=clamp(tilt+(down('ArrowDown')-down('ArrowUp'))*step,-.22,1.08)
+    p.move(autoWalk?1:y,x,view,step)
+    if(autoWalk&&p.edge)launch()
+  }else{
+    mouseX*=.977;mouseY*=.977
+    const t=p.clock
+    const turn=t<20?0:t<24?scripted:t<32?-scripted:t<36?scripted:0
+    p.tick(scripted?turn:x||mouseX,scripted?(p.mode==='chute'&&p.clear<15?-1:0):y||mouseY,step,prefs.assist)
+    if(p.mode==='end')finish()
+  }
+}
+function cameraRig(dt:number,p:Pilot){
+  const walk=p.mode==='walk'
+  // Pull the camera back as the lines extend, before the canopy reaches full height.
+  const f=walk?0:smooth(0,1.9,p.clock),chute=smooth(0,.76,p.opening)
+  if(!walk){
+    view+=wrap(p.heading-view)*(1-Math.exp(-dt*9))
+    const target=mix(.233+Math.atan2(p.sink,p.speed)*.65,.39,chute)
+    tilt=damp(tilt,target,4,dt)
+  }
+  const bank=prefs.steady?0:p.roll
+  const yaw=view+bank*.115
+  dir.set(Math.sin(yaw)*Math.cos(tilt),-Math.sin(tilt),-Math.cos(yaw)*Math.cos(tilt))
+  const length=mix(3.77,4.14,f)+chute*8.15
+  aim.set(p.x,p.y+(walk?1:0)+mix(.47,.67,f)+chute*1.52,-p.z)
+  eye.copy(aim).addScaledVector(dir,-length)
+  if(walk||p.clock<3||p.clear<60){
+    const blocked=(d:number)=>aim.y-dir.y*d<surface(aim.x-dir.x*d,-aim.z+dir.z*d)+.19
+    for(let i=1;i<=9;i++){
+      let hi=length*i/9,lo=length*(i-1)/9
+      if(!blocked(hi))continue
+      for(let j=0;j<6;j++){
+        const mid=(hi+lo)/2
+        if(blocked(mid))hi=mid
+        else lo=mid
+      }
+      eye.copy(aim).addScaledVector(dir,-Math.max(.5,lo))
+      break
+    }
+  }
+  camera.position.copy(eye)
+  camera.rotation.order='YXZ'
+  camera.rotation.set(-tilt,-yaw,-bank*.19,'YXZ')
+  const fov=59+f*(prefs.steady?6:clamp((Math.hypot(p.speed,p.sink)-16)*.35,1,14))-chute*6
+  if(Math.abs(camera.fov-fov)>.02){camera.fov=fov;camera.updateProjectionMatrix()}
+}
+const ticks=el('ticks')
+let bearing=-999
+const directions=['N','NE','E','SE','S','SW','W','NW']
+function compass(){
+  const deg=view*180/Math.PI,i=Math.round(deg/5)
+  if(i!==bearing){
+    bearing=i;ticks.innerHTML=''
+    for(let n=i-7;n<=i+7;n++){
+      const t=document.createElement('span'),v=((n%72)+72)%72
+      t.style.left=(n-i)*26+'px';t.textContent=v%9===0?directions[v/9]:v%3===0?String(v*5):''
+      ticks.append(t)
+    }
+  }
+  ticks.style.transform='translateX('+((i*5-deg)*5.2)+'px)'
+}
+const hint=el('hint')
+const altitude=(y:number)=>Math.round(y+1190).toLocaleString('en-US')
+const autoCue='Auto deploy · '+altitude(autoHeight)+' m ASL'
+const key=(k:string,text:string)=>'<b><kbd>'+k+'</kbd>'+text+'</b>'
+function hud(){
+  compass()
+  if(p.mode==='end'){
+    el('cue').textContent=hint.textContent=''
+    el('phase').textContent=p.reason
+    el('name').textContent=p.range.toLocaleString()+' M'
+    el('alt').textContent=altitude(p.y)+' M  /  ASL'
+    el('stats').hidden=true
+    return
+  }
+  const walk=p.mode==='walk',chute=p.mode==='chute'
+  const state=walk?(p.edge?'edge':'walk'):chute?'chute':p.canDeploy?'fly':'jump'
+  const changed=display!==state
+  if(changed){
+    display=state
+    el('cue').classList.toggle('landing',chute)
+    hint.classList.toggle('launch',state==='edge')
+    hint.innerHTML=walk?(p.edge?key('SPACE','Jump'):key('W A S D','Walk')+key('Drag','Look around')):
+      chute?key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S','Flare')+key('A / D','Bank')+(p.canDeploy?key('SPACE','Chute'):'')
+    el('phase').textContent=walk?'Summit · 01':chute?'Parachute':'Wingsuit'
+    el('stats').hidden=walk
+  }
+  if(!changed&&elapsed<.075)return
+  elapsed=0
+  el('name').textContent=walk?'KESTREL PASS':p.range.toLocaleString()+' M'
+  el('alt').textContent=altitude(p.y)+' M  /  ASL'
+  el('speed').innerHTML='<strong>'+Math.round(Math.hypot(p.speed,p.sink)*3.6)+'</strong> km/h<small>Airspeed</small>'
+  el('height').innerHTML='<strong>'+Math.max(0,Math.round(p.clear))+'</strong> m<small>Clearance</small>'
+  const cue=walk?'':chute?(p.clear<22?'Hold S to brake':''):
+    p.clock>4&&p.clear<48?'Low clearance':
+    p.terrainAhead()?'Terrain ahead':
+    p.y<275?(prefs.assist&&p.overMeadow?autoCue:'Space · Deploy parachute'):''
+  if(el('cue').textContent!==cue)el('cue').textContent=cue
+}
+function draw(dt:number){
+  const walk=p.mode==='walk'
+  Object.assign(pose,p)
+  if(p.mode===prior.mode){
+    const alpha=clamp(acc/step)
+    for(const k of ['x','y','z','yaw','heading','roll','stride','motion','clock','opening'] as const){
+      pose[k]=mix(prior[k],p[k],alpha)
+    }
+  }
+  if(!walk&&pose.clock<.42){
+    const push=1-smooth(0,.42,pose.clock)
+    pose.z+=takeoffZ*push;pose.yaw+=takeoffYaw*push
+    pose.y-=push*.092
+  }
+  cameraRig(dt,pose);model(pose,clock,view,tilt);deck(clock,Math.hypot(p.x,p.z))
+  world(camera,prefs.quality,walk,clock)
+  renderer.shadowMap.autoUpdate=walk||p.clock<2
+  renderer.render(scene,camera)
+  if(syncGPU)gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+  hud()
+}
+function frame(now:number){
+  requestAnimationFrame(frame)
+  const dt=clamp((now-last)*.001,0,.1)
+  last=now
+  if(paused||p.mode==='end')return
+  clock+=dt;acc+=dt;elapsed+=dt
+  while(acc>=step){acc-=step;update()}
+  if(!p.reason)wind.update(p,prefs.muted)
+  draw(dt)
+  if(dt>=.099&&fps===0){lastFps=now;frames=0;return}
+  frames++
+  if(now-lastFps>=750){
+    fps=Math.round(1000*frames/(now-lastFps));frames=0;lastFps=now
+    el('fps').textContent=qualityNames[prefs.quality]+'  ·  '+fps+' FPS'
+  }
+}
+function exposeTestControls(){
+  Object.assign(window,{study:{
+    get pilot(){return p},get info(){return renderer.info.render},get fps(){return fps},
+    get memory(){return renderer.info.memory},
+    setQuality,restart,resume,launch,draw,
+    sync(enabled:boolean){syncGPU=enabled},
+    portrait(yaw:number,elevation:number,distance:number){
+      // Controlled viewing angles for checking attachments and seams.
+      camera.position.set(p.x+distance*Math.sin(yaw)*Math.cos(elevation),
+        p.y+(p.mode==='walk'?1:0)+distance*Math.sin(elevation),
+        -p.z+distance*Math.cos(yaw)*Math.cos(elevation))
+      camera.lookAt(p.x,p.y+(p.mode==='walk'?1:0),-p.z)
+      camera.fov=36;camera.updateProjectionMatrix()
+      model(p,clock);renderer.render(scene,camera)
+      return canvas.toDataURL('image/jpeg',.965)
+    },
+    run(bank:number,seconds:number){
+      restart(true);scripted=bank;launch()
+      for(let i=0;i<Math.round(seconds/step)&&p.mode!=='end';i++)update()
+      view=p.heading;tilt=.49;last=performance.now()
+      if(p.mode==='end')draw(0)
+    },
+    walk(){restart(false);autoWalk=true;scripted=-.575}
+  }})
+}
+// Upload the meshes and compile the materials that are hidden on the summit.
+// Render once per pose before exposing the game to avoid first-use hitches.
+function warmUp(){
+  const sample=new Pilot()
+  sample.mode='fly';sample.clock=12;sample.z=320;sample.y=1395;sample.speed=38;sample.sink=14
+  for(const chute of [false,true]){
+    if(chute){
+      sample.mode='chute';sample.opening=1;sample.z=3460;sample.y=72;sample.clock=104
+    }
+    model(sample,0);cameraRig(.5,sample);world(camera,prefs.quality,false)
+    renderer.shadowMap.autoUpdate=false
+    renderer.render(scene,camera)
+  }
+  view=0;tilt=.168
+  draw(0)
+}
+async function start(){
+  warmUp()
+  el('fps').textContent=qualityNames[prefs.quality]
+  // Finish first-use shader compilation before the clock begins.
+  gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+  await document.fonts.ready
+  await new Promise(requestAnimationFrame)
+  el('load').hidden=true
+  await new Promise(requestAnimationFrame)
+  if(location.hash==='#test')exposeTestControls()
+  last=lastFps=performance.now()
+  requestAnimationFrame(frame)
+}
+void start()

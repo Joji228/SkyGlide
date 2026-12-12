@@ -1,0 +1,11 @@
+node_modules/
+dist/*
+!dist/index.html
+test-output/
+*.log
+.env
+.env.*
+PLAN.md
+PERFORMANCE.md
+planning/
+docs/local-guide.md

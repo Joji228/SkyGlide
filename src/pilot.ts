@@ -1,0 +1,407 @@
+import * as T from 'three'
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {group,mesh,oval,box,rod,line,canvasMap,type Paint} from './models'
+import {membranes,type Limb} from './fabric'
+import {clamp,surface,mix,smooth,rng} from './land'
+import {wrap,type Pilot} from './sim'
+
+const ink=0x141d2a, carbon=0x232e3b, slate=0x465564, trim=0xe6e7dc
+const blaze=0xff5214, orange=0xff8421, rubber=0x0d1117, buckle=0x8999a2
+const TAU=Math.PI*2
+const signed=(a:number,p:number)=>Math.sign(a)*Math.pow(Math.abs(a),p)
+type Ring=[height:number,halfWidth:number,halfDepth:number,back?:number,offset?:number]
+
+// Cross-sections are listed from bottom to top in metres. Blend the outlines
+// with cubic curves, then wrap a fabric grain and local folds around the form.
+function loft(parent:T.Object3D,paint:Paint,sections:Ring[],power=.9,wrinkle=0){
+  const n=32,steps=(sections.length-1)*3
+  const p:number[]=[],tri:number[]=[],uv:number[]=[],shades:number[]=[]
+  const value=(i:number,j:number)=>sections[clamp(i,0,sections.length-1)][j]??0
+  for(let k=0;k<=steps;k++){
+    const row=Math.min(Math.floor(k/3),sections.length-2),t=k/3-row
+    function interp(j:number){
+      const a=value(row-1,j),b=value(row,j),c=value(row+1,j),d=value(row+2,j)
+      return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
+    }
+    const y=interp(0),w=interp(1),r=interp(2),z=interp(3),x=interp(4)
+    for(let i=0;i<=n;i++){
+      const u=i/n,angle=(u-.5)*TAU
+      const fold=wrinkle*(.62*Math.sin(74*y+3*Math.sin(angle*2)+1.4*Math.cos(5*angle))+
+        .38*Math.cos(41*y-4*angle+2*Math.cos(3*angle)))*Math.sin(Math.PI*k/steps)
+      p.push(x+signed(Math.sin(angle),power)*(w+fold),y,z+signed(Math.cos(angle),power)*(r+fold))
+      uv.push(u,(y-sections[0][0])/(sections.at(-1)![0]-sections[0][0]))
+      const v=.93+fold*9
+      shades.push(v,v,v)
+      const idx=k*(n+1)+i
+      if(i<n&&k<steps)tri.push(idx,idx+1,idx+n+1,idx+1,idx+n+2,idx+n+1)
+    }
+  }
+  for(const idx of [0,steps*(n+1)])for(let i=1;i<n-1;i++){
+    if(idx)tri.push(idx,idx+i,idx+i+1)
+    else tri.push(idx,idx+i+1,idx+i)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setIndex(tri);geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setAttribute('color',new T.Float32BufferAttribute(shades,3))
+  geo.computeVertexNormals()
+  return mesh(parent,geo,paint,0,0,0)
+}
+
+function cord(parent:T.Object3D,c:Paint,r:number,...pts:number[][]){
+  const path=new T.CatmullRomCurve3(pts.map(a=>new T.Vector3(...a)))
+  return mesh(parent,new T.TubeGeometry(path,Math.max(6,pts.length*3),r,6),c,0,0,0)
+}
+
+// Merge the static detail of each rigid segment in its own local space.
+// Tinted hardware, boots and tapes share a single draw per joint.
+function tailor(parent:T.Group,cloth:T.Material){
+  const parts:T.BufferGeometry[]=[]
+  const remove:T.Object3D[]=[]
+  for(const o of parent.children){
+    if(!(o instanceof T.Mesh)||o.material.map||o.material.metalness>0)continue
+    o.updateMatrix()
+    const g:T.BufferGeometry=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()
+    g.applyMatrix4(o.matrix)
+    const rgb=o.material.color, count=g.getAttribute('position').count
+    const colors=g.getAttribute('color')||new T.BufferAttribute(new Float32Array(count*3).fill(1),3)
+    for(let i=0;i<count;i++)colors.setXYZ(i,colors.getX(i)*rgb.r,colors.getY(i)*rgb.g,colors.getZ(i)*rgb.b)
+    g.setAttribute('color',colors)
+    g.deleteAttribute('uv')
+    parts.push(g);remove.push(o)
+  }
+  if(parts.length){
+    parent.remove(...remove)
+    mesh(parent,mergeGeometries(parts),cloth,0,0,0)
+  }
+}
+
+function packPrint(){
+  const map=canvasMap(1024,640,g=>{
+    g.fillStyle='#192330';g.fillRect(0,0,1024,640)
+    function stroke(path:string,width:number,color:string){
+      g.strokeStyle=color;g.lineWidth=width;g.stroke(new Path2D(path))
+    }
+    for(const s of [-1,1]){
+      g.save();g.translate(512,0);g.scale(s,1)
+      g.fillStyle='#344153';g.fill(new Path2D('M0 16H178L129 198L0 272Z'))
+      g.fillStyle='#0c1521';g.fill(new Path2D('M0 407L158 282V475L0 550Z'))
+      stroke('M173 5 Q158 133 119 189L-2 268',13,'#0e131c')
+      stroke('M177 5 Q162 136 123 193L-2 272',2,'#82909d')
+      stroke('M147 317L0 424',6,'#354554')
+      stroke('M201 -1L143 238L161 490L189 640',22,'#ff5314')
+      stroke('M181 -1L130 238L145 490L167 640',4,'#ffa04b')
+      stroke('M66 109L0 149',19,'#fffaf1')
+      stroke('M43 149L0 175',11,'#ff6727')
+      g.setLineDash([6,4])
+      stroke('M172 36L121 236L132 491L161 639',2,'#85919c')
+      g.restore()
+    }
+    g.fillStyle='#e3ecf1';g.textAlign='center';g.font='italic bold 27px Arial'
+    g.fillText('SKYGLIDE',512,348)
+    g.fillStyle='#11161f';g.fillRect(414,505,196,45)
+    g.fillStyle='#acb6bd';g.font='bold 18px monospace';g.fillText('KESTREL  /  01',512,535,137)
+    const random=rng(43)
+    for(let i=0;i<20000;i++){
+      g.fillStyle=random()>.5?'#ffffff0d':'#0000001a'
+      g.fillRect(random()*1024,random()*640,2.1,1.3)
+    }
+  })
+  return new T.MeshStandardMaterial({map,roughness:.72})
+}
+
+function rig(body:T.Group,cloth:T.Material){
+  const torso=group(body)
+  loft(torso,carbon,[
+    [-.105,.161,.115,.016],[-.045,.202,.139,.01],[.05,.195,.133],
+    [.15,.174,.127],[.275,.183,.156,-.006],[.39,.212,.165,-.012],
+    [.485,.244,.146],[.534,.226,.119],[.598,.096,.091]
+  ],.82,.006)
+  loft(torso,rubber,[[.54,.12,.116],[.598,.1,.104],[.679,.081,.087]],.95,.002)
+  loft(torso,ink,[[.028,.208,.15],[.088,.205,.157]],.77)
+  for(const s of [-1,1]){
+    // Padded shoulder yoke, reserve handle, waist webbing and hip clips.
+    cord(torso,ink,.039,[s*.167,.16,-.085],[s*.14,.38,-.146],[s*.14,.525,-.109],[s*.14,.555,.008],[s*.137,.486,.142],[s*.142,.2,.161])
+    cord(torso,slate,.012,[s*.14,.33,-.177],[s*.14,.503,-.144],[s*.14,.589,.006],[s*.14,.536,.129])
+    box(torso,buckle,s*.151,.28,-.141,.061,.071,.024,.008)
+    box(torso,ink,s*.151,.283,-.153,.038,.045,.009)
+    box(torso,s>0?orange:0xce2c17,s*.146,.227,-.149,.043,.081,.021,.009)
+    cord(torso,ink,.028,[s*.196,.05,-.012],[s*.182,.117,.091],[s*.14,.21,.188])
+    box(torso,slate,s*.194,.068,.075,.033,.076,.044,.008)
+  }
+  box(torso,ink,0,.37,-.177,.28,.044,.015)
+  box(torso,buckle,.02,.37,-.188,.045,.053,.011)
+  cord(torso,blaze,.004,[0,.104,-.142],[0,.336,-.181],[0,.49,-.155],[0,.58,-.10])
+  const pack=group(body)
+  loft(pack,packPrint(),[
+    [.006,.105,.041,.177],[.036,.163,.067,.185],[.15,.182,.087,.179],
+    [.286,.162,.083,.18],[.416,.145,.07,.175],[.51,.118,.053,.164],[.552,.066,.029,.135]
+  ],.55,.002)
+  for(const s of [-1,1]){
+    cord(pack,ink,.014,[s*.095,.018,.206],[s*.159,.065,.216],[s*.177,.156,.207],[s*.139,.435,.194],[s*.103,.49,.138])
+    cord(pack,slate,.004,[s*.09,.02,.217],[s*.156,.067,.23],[s*.171,.155,.225],[s*.136,.429,.214])
+  }
+  cord(pack,ink,.019,[-.132,.037,.239],[0,.022,.226],[.158,.039,.242])
+  rod(pack,0xde3617,.157,.021,.235,.022,.087).rotation.z=1.38
+  tailor(torso,cloth);tailor(pack,cloth)
+  return pack
+}
+
+function helmet(body:T.Group,cloth:T.Material){
+  const head=group(body,0,.594,-.01)
+  const lacquer=new T.MeshStandardMaterial({color:0xf7f8f2,roughness:.26,metalness:.1})
+  loft(head,lacquer,[
+    [.02,.084,.085,.014],[.048,.119,.122,.01],[.105,.136,.154,-.002],
+    [.176,.138,.159,-.008],[.229,.122,.137],[.266,.091,.106,.007],[.288,.057,.063,.01],[.296,.009,.012,.01]
+  ],.88)
+  loft(head,rubber,[[.0,.091,.106],[.016,.115,.118],[.045,.122,.136],[.064,.122,.131]],.86)
+  // Wide mirrored visor with a painted sky gradient and a dark gasket.
+  const lens=canvasMap(512,256,g=>{
+    const tint=g.createLinearGradient(0,0,0,256)
+    for(const [at,color] of [[0,'#152637'],[.22,'#1b4964'],[.42,'#d7f0ff'],[.46,'#ffad45'],[.64,'#893a16'],[1,'#141423']] as const)tint.addColorStop(at,color)
+    g.fillStyle=tint;g.fillRect(0,0,512,256)
+    for(let i=0;i<512;i++){
+      g.fillStyle='#152834bd';g.fillRect(i,121+Math.sin(i*.082)*10+Math.sin(i*.23)*3,1,71)
+    }
+  })
+  // Wrap the shield around the cheekbones. Both the rim and shield are
+  // curved sections with the same profile.
+  const visor=new T.MeshStandardMaterial({map:lens,metalness:.16,roughness:.17})
+  for(const border of [true,false]){
+    const xyz:number[]=[],uv:number[]=[],idx:number[]=[]
+    for(let j=0;j<=12;j++)for(let i=0;i<=36;i++){
+      const u=i/36,v=j/12,t=(u-.5)*(border?2.91:2.79)
+      const mid=Math.cos(t),curve=Math.sin(v*Math.PI)
+      const y=.15+(v-.5)*((border?.125:.11)+.04*mid)+.009*mid
+      const d=(border?0:.004)+.011*curve
+      xyz.push((.14+d*.7)*Math.sin(t),y,-.028-(.167+d)*mid)
+      uv.push(u,v)
+      const k=j*37+i
+      if(i<36&&j<12)idx.push(k,k+37,k+1,k+1,k+37,k+38)
+    }
+    const geo=new T.BufferGeometry()
+    geo.setIndex(idx);geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals()
+    mesh(head,geo,border?rubber:visor,0,0,0)
+  }
+  loft(head,ink,[[.008,.085,.123,-.042],[.045,.123,.149,-.038],[.084,.13,.155,-.039],[.101,.113,.121,-.02]],.69)
+  for(let i=-2;i<=2;i++)box(head,slate,i*.014,.057,-.19,.006,.02,.005)
+  for(const s of [-1,1]){
+    const path=[[s*.048,.05,.14],[s*.05,.123,.155],[s*.049,.205,.143],[s*.036,.28,.066],[s*.029,.292,-.028],[s*.031,.244,-.116]]
+    cord(head,blaze,.011,...path)
+    cord(head,ink,.005,...path.map(([x,y,z])=>[x+s*.013,y-.001,z-.002]))
+    oval(head,carbon,s*.126,.119,-.006,.023,.056,.057)
+    oval(head,buckle,s*.146,.119,-.006,.005,.021,.02)
+    oval(head,ink,s*.15,.119,-.006,.004,.013,.012)
+    for(let j=0;j<3;j++)box(head,ink,s*(.066+.017*j),.098+.007*j,.14-.014*j,.014,.032,.008,.003).rotation.z=-s*.48
+    box(head,trim,s*.026,.164,.158,.061,.012,.009,.003).rotation.z=s*.48
+  }
+  box(head,ink,0,.157,.154,.094,.049,.012,.007)
+  oval(head,blaze,0,.065,.142,.03,.008,.006)
+  // Compact helmet camera with a recessed lens and rear indicator.
+  box(head,carbon,0,.291,-.044,.067,.012,.062,.005)
+  box(head,rubber,0,.307,-.044,.045,.022,.027,.005)
+  box(head,carbon,0,.34,-.05,.072,.054,.041,.006)
+  box(head,ink,0,.34,-.028,.06,.04,.004)
+  box(head,0x596a76,0,.34,-.025,.052,.033,.003)
+  oval(head,0xec4520,.024,.351,-.023,.004,.004,.002)
+  rod(head,ink,.014,.343,-.074,.018,.016).rotation.x=Math.PI/2
+  oval(head,0x334863,.014,.343,-.084,.014,.014,.004)
+  tailor(head,cloth)
+  return head
+}
+
+// Print the seam allowances, reinforcements and reflective trim on one
+// continuous shell, so bending a limb never exposes a second sleeve.
+function sleeve(kind:'upper'|'forearm'|'shin'){
+  const map=canvasMap(512,512,g=>{
+    const upper=kind==='upper',leg=kind==='shin'
+    g.fillStyle='#1b2636';g.fillRect(0,0,512,512)
+    const band=(y:number,h:number,ink:string)=>{
+      g.beginPath()
+      for(let j=0;j<=2;j++){
+        for(let i=0;i<=64;i++){
+          const x=j===1?512-8*i:8*i
+          const off=12*Math.sin(x*TAU/512)+8*Math.cos(x*TAU/256)
+          g.lineTo(x,y+(j===1?h:0)+off)
+        }
+      }
+      g.closePath();g.fillStyle=ink;g.fill()
+    }
+    const start=upper?196:leg?175:157,end=upper?421:leg?322:388
+    band(start,end-start,'#fc5413')
+    band(start+11,15,'#fe7828')
+    if(upper||leg)band(upper?start:end-25,33,'#fff6df')
+    band(end+18,5,'#515d68')
+    for(let i=0;i<5;i++)band(end+33+i*9,3,'#334254')
+    for(const x of [115,397]){
+      g.fillStyle='#162031';g.fillRect(x-12,0,24,512)
+      g.fillStyle='#fa7327';g.fillRect(x-5,0,5,512)
+      g.fillStyle='#b3bcca'
+      for(let y=0;y<512;y+=9)g.fillRect(x+5,y,1.3,5)
+    }
+    if(upper){
+      for(const x of [158,354]){
+        g.fillStyle='#141e2e';g.fillRect(x-26,284,52,68)
+        g.fillStyle='#e7e7e1';g.font='bold 20px Arial';g.textAlign='center';g.fillText('01',x,327)
+      }
+    }
+    const r=rng(476)
+    for(let i=0;i<512;i++){
+      g.fillStyle='rgba(5,16,30,'+(r()*.07)+')';g.fillRect(i,0,1,512);g.fillRect(0,i,512,1)
+    }
+  })
+  return new T.MeshStandardMaterial({map,vertexColors:true,roughness:.65})
+}
+function limb(body:T.Group,s:number,cloth:T.Material,panels:T.Material[]):Limb{
+  const arm=group(body,s*.205,.486,0)
+  loft(arm,panels[0],[
+    [-.321,.074,.078],[-.275,.083,.089],[-.22,.087,.092],[-.164,.093,.099],[-.106,.094,.102],[-.047,.098,.101],
+    [.031,.087,.091],[.071,.058,.068],[.081,.018,.026]
+  ],.87,.0035)
+  const fore=group(arm,0,-.309,0)
+  loft(fore,panels[1],[
+    [-.28,.052,.056,-.015],[-.206,.062,.069,-.01],[-.179,.071,.077,-.01],[-.102,.082,.088],[-.033,.079,.084],[.034,.073,.075],[.061,.042,.044]
+  ],.87,.003)
+  loft(fore,ink,[[-.282,.06,.062,-.017],[-.24,.061,.071,-.015]],.81)
+  for(const a of [-.259,-.233])rod(fore,slate,0,a,-.013,.064,.007,.064,20)
+  if(s<0){
+    box(fore,rubber,s*.063,-.203,-.023,.022,.086,.073,.007)
+    box(fore,slate,s*.075,-.203,-.023,.009,.071,.061,.003)
+    box(fore,0xb6c7bd,s*.081,-.203,-.023,.004,.049,.043)
+  }
+  const hand=group(fore,0,-.273,-.018)
+  loft(hand,rubber,[[-.112,.037,.051],[-.072,.043,.059],[-.012,.045,.052],[.01,.04,.039]],.74)
+  for(let f=0;f<4;f++){
+    const z=(f-1.5)*.026
+    oval(hand,ink,-s*.008,-.119+f*.004,z,.029,.039,.015)
+    oval(hand,slate,s*.034,-.084,z,.007,.014,.011)
+  }
+  oval(hand,carbon,-s*.024,-.065,-.054,.024,.044,.024)
+  box(hand,blaze,s*.043,-.047,.003,.009,.011,.072,.004)
+  const hip=group(body,s*.107,.003,0)
+  loft(hip,ink,[
+    [-.45,.082,.085,-.013],[-.39,.091,.092,-.008],[-.28,.099,.106,-.011],
+    [-.102,.117,.123],[-.03,.115,.126],[.053,.088,.092]
+  ],.89,.005)
+  loft(hip,carbon,[[-.163,.118,.128],[-.113,.119,.13]],.88,.002)
+  box(hip,slate,s*.088,-.138,.079,.049,.055,.036,.008)
+  cord(hip,blaze,.012,[s*.079,-.387,.036],[s*.088,-.27,.039],[s*.106,-.143,.048],[s*.087,-.032,.065])
+  const knee=group(hip,0,-.425,-.011)
+  loft(knee,panels[2],[
+    [-.424,.069,.073,.01],[-.342,.079,.093,.018],[-.265,.082,.094,.019],[-.221,.09,.105,.02],
+    [-.108,.091,.105,.018],[-.016,.087,.095],[.061,.079,.084]
+  ],.79,.004)
+  const boot=group(knee,0,-.411,.012)
+  loft(boot,ink,[
+    [-.09,.076,.148,-.057],[-.048,.077,.139,-.055],[-.01,.071,.114,-.035],[.049,.068,.084],[.091,.066,.079]
+  ],.65,.002)
+  // Toe cap, heel counter, midsole and individual tread blocks.
+  box(boot,rubber,0,-.059,-.15,.146,.067,.112,.028)
+  box(boot,slate,0,-.076,-.056,.158,.031,.302,.015)
+  box(boot,rubber,0,-.095,-.057,.16,.026,.307,.014)
+  for(let j=0;j<7;j++){
+    const z=.065-j*.04
+    for(const dir of [-1,1]){
+      const tread=box(boot,j===1||j===5?carbon:ink,dir*.037,-.112,z,.068,.012,.024,.004)
+      tread.rotation.y=dir*(j>3?.3:-.3)
+    }
+  }
+  box(boot,blaze,0,-.033,.088,.034,.054,.009,.004)
+  for(const piece of [arm,fore,hand,hip,knee,boot])tailor(piece,cloth)
+  return {arm,fore,hand,hip,knee,boot}
+}
+
+function canopy(root:T.Group,cloth:T.Material){
+  const rig=group(root)
+  for(let i=-6;i<=6;i++){
+    const x=i*.548,y=5.75-i*i*.033
+    const color=Math.abs(i)===5?trim:Math.abs(i)>3?ink:blaze
+    const tube=loft(rig,color,[
+      [-1.34,.265,.022,-.073],[-1.21,.273,.077,-.047],[-.84,.276,.142,.004],
+      [-.26,.28,.218,.048],[.37,.282,.252,.071],[.91,.282,.228,.045],[1.20,.279,.154,-.033],[1.28,.275,.071,-.06]
+    ],.65,.003)
+    tube.position.set(x,y,0)
+    tube.rotation.set(-Math.PI*.5,0,-i*.112,'ZXY')
+    if(i%2===0)for(const d of [-1,1]){
+      const side=Math.sign(i||d)
+      line(rig,trim,[side*.318,1.08,-.048],[x,y-.068,d*.94],.008)
+    }
+  }
+  for(const s of [-1,1])line(rig,ink,[s*.148,.48,.07],[s*.318,1.1,-.048],.021,.028)
+  tailor(rig,cloth)
+  return rig
+}
+
+export function avatar(scene:T.Scene){
+  const root=group(scene),body=group(root)
+  const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.71,metalness:.015})
+  const pack=rig(body,cloth),head=helmet(body,cloth)
+  const panels=[sleeve('upper'),sleeve('forearm'),sleeve('shin')]
+  const limbs=[limb(body,-1,cloth,panels),limb(body,1,cloth,panels)]
+  const shape=membranes(body,limbs)
+  const chute=canopy(root,cloth)
+  const steering=limbs.map(()=>rod(root,orange,0,0,0,.009,1))
+  const axis=new T.Vector3(0,1,0),delta=new T.Vector3(),grip=new T.Vector3()
+  const shade=new T.MeshBasicMaterial({
+    map:canvasMap(96,96,g=>{
+      const grad=g.createRadialGradient(48,48,1,48,48,48)
+      grad.addColorStop(0,'#0009');grad.addColorStop(1,'#0000')
+      g.fillStyle=grad;g.fillRect(0,0,96,96)
+    }),transparent:true,depthWrite:false})
+  const shadow=mesh(scene,new T.PlaneGeometry(1.11,1.11),shade,0,0,0)
+  shadow.rotation.x=-Math.PI/2;shadow.castShadow=false
+  return (p:Pilot,time:number,view=p.yaw,tilt=.17)=>{
+    const walk=p.mode==='walk',open=smooth(.08,.9,p.opening)
+    const reach=walk?0:smooth(.09,1.53,p.clock)*(1-smooth(0,.54,p.opening))
+    const pressure=walk?0:smooth(.62,2.52,p.clock)*(1-smooth(0,.48,p.opening))
+    const glide=walk?0:smooth(.03,1.53,p.clock)*(1-open)
+    const speed=p.motion*(walk?1:1-smooth(0,.31,p.clock)),cycle=Math.sin(p.stride)*speed
+    const roll=p.roll,attack=clamp(p.lift-1,-.53,.55)*glide
+    const breath=Math.sin(time*2.7),twist=roll*glide
+    const idle=walk?1-speed:0
+    const shift=.009*idle*Math.sin(1.34*time)+.021*Math.cos(p.stride)*speed
+    root.position.set(p.x+shift*Math.cos(p.yaw),p.y+(walk?.944+.021*Math.abs(cycle):0),-p.z+shift*Math.sin(p.yaw))
+    root.rotation.y=-p.yaw
+    shadow.visible=walk||p.clear<32
+    if(shadow.visible)shadow.position.set(p.x,(walk?p.y:surface(p.x,p.z))+.022,-p.z)
+    shadow.scale.setScalar(walk?1:p.opening>.8?6:2)
+    shade.opacity=walk?1:1-smooth(3,32,p.clear)
+    const pitch=Math.atan2(p.sink,p.speed)
+    body.rotation.set(-.047-.062*speed-.009*breath-glide*(1.145+Math.min(.86,pitch))+.13*attack,
+      -.08*cycle-.038*twist,-roll*.94+.028*cycle+.68*shift,'ZXY')
+    const look=walk?clamp(wrap(p.yaw-view),-.85,.85):0
+    head.rotation.set(.051+.86*glide+.012*breath-(walk?.6*(tilt-.17):0),
+      look-.31*roll+.062*Math.sin(time*.96),roll*.18,'YXZ')
+    pack.scale.z=1-.24*open
+    for(let i=0;i<2;i++){
+      const s=i*2-1,{arm,fore,hand,hip,knee,boot}=limbs[i]
+      const swing=s*cycle,flex=Math.max(0,-s*Math.cos(p.stride))*speed
+      const elbow=1-reach
+      const brake=open*clamp((6.8-p.sink)/4.1+s*roll*1.6)
+      arm.rotation.set(-.255*elbow-.40*swing-.068*reach+.055*open+.14*s*twist+.036*idle*s*breath,0,
+        s*(.225+reach*(.89+.13*attack)+2.195*open+.017*breath*elbow-.35*brake),'ZXY')
+      fore.rotation.set(.44*elbow+.062*reach+.01*open,0,s*(.037*reach+1.07*open-.084*elbow+.59*brake))
+      hand.rotation.set(-.05,.24*s*elbow,.05*s)
+      hip.rotation.set(.465*swing+.104*speed-.061*glide+.55*open+.055*twist*s,
+        s*(.04+.23*reach),s*(.089+.314*reach+.032*open),'ZXY')
+      knee.rotation.x=-.044-.62*flex-.06*reach-.52*open
+      boot.rotation.set(.08*flex-.095*glide,s*(.09+.38*reach),s*(.07*reach-.089*(1-reach)))
+    }
+    shape(reach,pressure,time,twist,open)
+    chute.visible=p.opening>.001
+    chute.scale.set(.01+.99*smooth(.16,1,p.opening),smooth(0,.64,p.opening),p.opening)
+    for(let i=0;i<2;i++){
+      const cord=steering[i]
+      cord.visible=open>.8
+      if(!cord.visible)continue
+      limbs[i].hand.updateWorldMatrix(true,false)
+      grip.set(0,-.077,0).applyMatrix4(limbs[i].hand.matrixWorld)
+      root.worldToLocal(grip)
+      delta.set((i*2-1)*.318*chute.scale.x,1.1*chute.scale.y,-.048*chute.scale.z).sub(grip)
+      cord.position.copy(grip).addScaledVector(delta,.5)
+      cord.scale.y=delta.length()
+      cord.quaternion.setFromUnitVectors(axis,delta.normalize())
+    }
+  }
+}
