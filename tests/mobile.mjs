@@ -114,7 +114,26 @@ try{
       await release()
     }
     await shot('bowl')
-    await wait(()=>study.pilot.y<=125||study.pilot.reason,160000)
+    // Read the same cues a player sees. Use real touches, including
+    // release and response time, for the remaining bends and approach.
+    await wait(()=>study.pilot.z>=2350||study.pilot.reason,40000)
+    let held=0
+    const start=Date.now()
+    while(Date.now()-start<150000){
+      const cue=await find('cue').textContent()
+      if(cue==='Tap Deploy'||await page.evaluate(()=>!!study.pilot.reason))break
+      const input=cue.endsWith('left')?-1:cue.endsWith('right')?1:0
+      if(input!==held){
+        if(held)await release()
+        if(input){
+          await send('touchStart',stick)
+          await send('touchMove',{...stick,x:stick.x+input*44})
+        }
+        held=input
+      }
+      await page.waitForTimeout(225)
+    }
+    if(held)await release()
     assert.equal(await page.evaluate(()=>study.pilot.mode),'fly')
     await tap('padAction')
     await wait(()=>study.pilot.clear<=20||study.pilot.reason,22000)
@@ -125,7 +144,7 @@ try{
     const result=await page.evaluate(()=>[study.pilot.reason,study.pilot.range,JSON.parse(localStorage['skyglide-career-1']).credits])
     console.log('Muses bowl, touch only',result)
     assert.equal(result[0],'Landed')
-    assert.ok(result[1]>3000&&result[2]>450)
+    assert.ok(result[1]>6100&&result[2]>450)
   }else if(mode==='crag'){
     for(const [w,h] of [[568,320],[740,360],[844,390],[1024,768]]){
       await resize(w,h)

@@ -510,7 +510,7 @@ if(arg==='maps'||arg==='online-maps'){
   await view('mountains')
   await page.keyboard.press('Escape')
   await page.waitForSelector('#mapSelect',{state:'hidden'})
-  for(const time of [9,20,36,55,78,115,157]){
+  for(const time of [9,20,36,50,59,78,96,115,132,157]){
     await page.evaluate(t=>study.run(-.4,t),time)
     await view('olympus'+time)
   }
@@ -540,7 +540,7 @@ if(arg==='maps'||arg==='online-maps'){
   const second=await bank()
   assert.equal(second.balance,first.balance+second.total)
   assert.ok(await page.evaluate(()=>{const r=JSON.parse(localStorage['skyglide-1']).records
-    return r.olympus.best>13000&&r.kestrel.best>13000&&r.olympus.best!==r.kestrel.best}))
+    return r.olympus.best>12400&&r.kestrel.best>12400&&r.olympus.best!==r.kestrel.best}))
   await page.click('#restart')
   await page.click('#maps')
   await page.click('#olympus')

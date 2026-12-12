@@ -1,4 +1,4 @@
-import {launchHeight,rise,leftLine,rightLine,gapName} from './course.ts'
+import {launchHeight,rise,leftLine,rightLine,gapName,bends} from './course.ts'
 import {canopy,fly,freefall,windAt} from './air.ts'
 import {sprintSpeed} from './gear.ts'
 import {clamp,footing,ground,hitsTree,isWater,lakeLevel,props,smooth,mix,surface} from './land.ts'
@@ -6,6 +6,7 @@ export const step=1/120
 export const autoHeight=115
 export const freefallHeight=1318+rise
 export const freefallCue=freefallHeight+45
+const runout={z:12700,x:0,name:'Open ground'}
 export const meadow=2900
 export const startZ=-12
 export type Mode='walk'|'fly'|'chute'|'end'
@@ -50,6 +51,19 @@ export class Pilot {
     if(crossing< -60)return gapName+' · Ease right'
     if(crossing>74)return gapName+' · Ease left'
     return this.z<1560?gapName+' · Aim between the spires':''
+  }
+  // Estimate where the current bank will carry the pilot after release.
+  // Leave a wide deadband: the whole valley is usable, not just its centre.
+  bendHint(){
+    if(this.z<2350||Math.cos(this.heading)<.62)return ''
+    const bend=bends.find(b=>b.z>this.z+115)??runout
+    if(bend===runout&&this.z>13400)return ''
+    const distance=bend.z-this.z
+    const heading=this.heading+.42*9.81*this.lift*Math.sin(this.roll)/Math.max(20,this.speed)
+    const error=bend.x-this.x-Math.max(330,distance-120)*Math.tan(heading)
+    const margin=bend===runout?Math.max(90,distance*.08):clamp(distance*.066,46,126)
+    if(Math.abs(error)<margin)return Math.abs(this.roll)>.32?bend.name+' · Ease off':''
+    return bend.name+(error<0?' · Bank left':' · Bank right')
   }
   // Advisory only. Project the current glide over the terrain at HUD frequency.
   terrainAhead(){
@@ -120,6 +134,15 @@ export class Pilot {
     }
     return false
   }
+  // Pay for a close pass beside a cliff even when the floor is far below.
+  // A pair of probes across the flight path only runs near the bends.
+  private proximity(){
+    const below=1-smooth(10,110,this.clear)
+    if(below>=.5||this.z<2800||this.z>11100)return below
+    const dx=42*Math.cos(this.heading),dz=42*Math.sin(this.heading)
+    const wall=Math.max(ground(this.x+dx,this.z-dz),ground(this.x-dx,this.z+dz))
+    return Math.max(below,.5*smooth(-10,65,wall-this.y))
+  }
   private wingContact(){
     const span=.87*this.spanScale*Math.cos(this.roll)
     const dx=span*Math.cos(this.yaw),dz=-span*Math.sin(this.yaw),dy=-.85*this.spanScale*Math.sin(this.roll)
@@ -176,8 +199,7 @@ export class Pilot {
       const advance=Math.max(0,this.z-this.progress)
       if(this.progress<2220&&this.z>=2220&&Math.abs(this.x)<78&&this.clear<100)this.throughGap=true
       this.progress=Math.max(this.progress,this.z)
-      this.skim=this.z>300&&advance>0&&this.clear<110?
-        smooth(39,54,this.airspeed)*(1-smooth(10,110,this.clear)):0
+      this.skim=this.z>300&&advance>0?smooth(39,54,this.airspeed)*this.proximity():0
       this.lowPay+=advance*this.skim*.56
       if(!this.split&&this.z>=meadow&&Math.abs(this.x)<320)this.split=this.elapsed
     }else this.skim=0

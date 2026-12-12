@@ -1,5 +1,5 @@
 import {loading} from './loading.ts'
-import {olympus,rise,launchHeight} from './course.ts'
+import {olympus,rise,launchHeight,bends} from './course.ts'
 // Simulation coordinates: east, elevation and down-valley. Render at (x, y, -z).
 export const clamp=(v:number,a=0,b=1)=>Math.max(a,Math.min(v,b))
 export const mix=(a:number,b:number,t:number)=>a+(b-a)*t
@@ -130,9 +130,37 @@ function basinFloor(x:number,z:number,y:number){
 }
 // Both runs start above a hanging valley. The gorge has two traversable
 // shoulders outside the central channel, separated by broken spurs.
+export function gorgeOffset(z:number){
+  const [a,b]=bends
+  return a.x*smooth(2390,a.z,z)+(b.x-a.x)*smooth(a.z,b.z,z)-b.x*smooth(b.z,6940,z)
+}
+
+// A rocky shoulder projects into each bend from one side. Vary the
+// ridgeline and the slope, leaving the opposite bank broad and flyable.
+function promontory(x:number,z:number,rough:number){
+  let peak=0
+  for(let i=0;i<bends.length;i++){
+    const bend=bends[i]
+    if(Math.abs(z-bend.z)>1080)continue
+    const inland=(bend.x-x)*Math.sign(bend.x)
+    if(inland<90||inland>1420)continue
+    const root=smooth(90,240,inland)
+    const edge=inland+root*(noise(x/95,z/77)*20+rough*28)
+    const crest=z-bend.z-(edge-220)*(i%2?.29:-.24)-rough*65
+    const width=180+smooth(100,610,edge)*235
+    const crown=bell(crest/width)
+    const foothills=bell((crest+95)/480)
+    const relief=.9+rough*.25+.16*noise(x/80,z/133)+.1*noise(x/200,z/220)
+    const height=i<2?1360:i===2?610:760
+    const mass=smooth(i<2?101:98,i<2?224:302,edge)*(1-smooth(425,1420,inland))
+    peak=Math.max(peak,height*mass*(.74*crown+.26*foothills)*relief*(1-smooth(750,1060,Math.abs(z-bend.z))))
+  }
+  return peak
+}
+
 export function stream(z:number){
   return olympus?
-    -391+69*Math.sin(z*.0042)+24*Math.sin(z*.012)+290*(1-smooth(5000,6900,z)):
+    gorgeOffset(z)+48*Math.sin(z*.0042)+18*Math.sin(z*.012)-391*smooth(5850,6980,z):
     3*(-193.5+43*Math.sin((z-2300)*.0055)+12*Math.sin((z-2300)*.011))
 }
 export function elevation(x:number,z:number){
@@ -145,11 +173,12 @@ export function elevation(x:number,z:number){
   const out=smooth(5020,6950,z)
   const mid=olympus?-32+82*Math.sin(z*.0042):60*Math.cos(z*.0034)
   const floor=Math.max(0,(6680-z)*.334)+(olympus?0:400*(1-smooth(3460,6640,z)))
-  const rock=x-mid+erosion*.43
+  const localX=x-gorgeOffset(z)
+  const rock=localX-mid+erosion*.43
   const wall=smooth(178,570,Math.abs(rock)+94*ridge)
-  const ramp=smooth(385,870,ax)
+  const ramp=smooth(385,870,Math.abs(localX))
   const finger=(center:number,peak:number,width:number,length:number)=>
-    bell((rock-center)/width)*bell((z-peak-.46*x)/length)
+    bell((rock-center)/width)*bell((z-peak-.46*localX)/length)
   const spurs=olympus?
     430*finger(-238,3230,77,278)+495*finger(382,4110,97,252)+360*finger(-276,5240,92,274)+345*finger(313,5890,83,319):
     525*finger(236,3510,74,325)+450*finger(-307,4240,87,283)+486*finger(346,5030,103,298)+332*finger(-245,5780,73,230)
@@ -187,6 +216,14 @@ export function elevation(x:number,z:number){
       y=mix(y,Math.min(y,1.1+.5*noise(x/86,z/65)),cut)
       y+=smooth(17100,18950,z)*(1390+ridge*345+erosion*3)
     }
+  }
+  // Carve the stream through the outer slopes, retaining a lower bypass.
+  const cut=olympus?smooth(35,222,river):z>7000?smooth(88,280,river):1
+  y+=promontory(x,z,rough)*cut
+  if(olympus&&z>6830&&z<7830){
+    // A broad terrace above the fields supports the village on level rock.
+    const terrace=Math.max(Math.abs(x-560)/280,Math.abs(z-7330)/500)
+    y=mix(13+.035*(x-560)+noise(x/60,z/70),y,smooth(.6,1,terrace))
   }
   return y
 }
@@ -240,7 +277,8 @@ for(let i=0;i<87000;i++){
   const y=ground(x,z)
   const limit=olympus?2250:rise+1420
   if(z<55||y>limit||isWater(x,z,y)||z<320&&Math.abs(x)<40)continue
-  if(z>6160&&Math.abs(x)<490||z>2790&&z<=6160&&Math.abs(x)<72)continue
+  if(olympus&&z>7030&&z<7630&&Math.abs(x-560)<170)continue
+  if(z>6160&&Math.abs(x)<490||z>2790&&z<=6160&&Math.abs(x-gorgeOffset(z))<95)continue
   if(noise(x/90,z/110)+roll()*.81<(lower?.5:.15))continue
   if(Math.abs(ground(x+4,z)-y)>4||Math.abs(ground(x,z+4)-y)>4)continue
   const h=(8+roll()*15)*(1-.44*smooth(limit-320,limit,y)),t={x,z,y,h}

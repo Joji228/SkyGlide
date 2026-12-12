@@ -22,7 +22,9 @@ Olympus follows the E4 trail past Spilios Agapitos and Prionia, then opens into 
 
 Your first jump is a short parachute lesson. Sprint off the deck, deploy when prompted and brake over the grassy ledge. Your first full deployment pays the $40 you need for the Hand-me-down wingsuit.
 
-With a wingsuit, bank into the broad bowl on the left or try the narrow notch on the right for extra cash. Beat 56 seconds to the 2,900 m split and skim the terrain for proximity pay. Land to keep your bonuses. A clean glide with the starter wingsuit lasts about two minutes.
+With a wingsuit, bank into the broad bowl on the left or try the narrow notch on the right for extra cash. After the spires, follow the bends with short taps. Olympus goes left first and Kestrel goes right. Ease off as the valley opens ahead of you.
+
+Beat 56 seconds to the 2,900 m split and skim the slopes or cliff faces for proximity pay. Land to keep your bonuses. A clean glide with the starter wingsuit lasts about two minutes.
 
 <p align="center">
   <img src="docs/screenshots/kestrel-lake.jpg" width="49%" alt="Approaching the glacial lake on Kestrel Pass">

@@ -1,3 +1,4 @@
+import {replayBank} from '../src/replay.ts'
 import {leftLine,rightLine} from '../src/course.ts'
 import {Pilot,step,freefallCue} from '../src/sim.ts'
 import {reward,coursePay,readCareer,chooseSuit,collect,suits,tracks} from '../src/career.ts'
@@ -10,19 +11,23 @@ function play({suit=0,side=-1,a=0,b=0,tilt=0,drop=.4,brake=.4,dive=0,standard=fa
   while(!p.move(1,0,0,step,true))if(++n>480)throw Error('Failed to launch')
   p.action()
   const west=side<0
+  let bankKey=0
   let pull=Infinity,slow=Infinity,correction=0,correctUntil=0
   for(let i=0;i<34000&&!p.reason;i++){
     const t=i*step
     const bank=west?-.4:.24
-    const phase=(t-(west?12:14.5))/(west?5.75:4)
-    const analog=phase<0?0:phase<1?bank:phase<3?-bank:phase<4?bank:0
+    const analog=replayBank(p,t,bank)
     // Sample the hint once, then allow one more key tap. No autopilot.
     if(correct&&!correctUntil&&p.z>=1280){
       const hint=p.cragHint()
       correction=hint.endsWith('left')?-1:hint.endsWith('right')?1:0
       correctUntil=t+.5
     }
-    const digital=t>=12&&t<12+(west?1.75:.5)+a?side:
+    if(i%42===0&&p.z>=2350){
+      const hint=p.bendHint()
+      bankKey=hint.endsWith('left')?-1:hint.endsWith('right')?1:0
+    }
+    const digital=p.z>=2350?bankKey:t>=12&&t<12+(west?1.75:.5)+a?side:
       t>=19&&t<19+(west?2.1:.5)+b?-side:t<correctUntil?correction:0
     if(p.mode==='fly'&&p.y<(suit<0?freefallCue:p.pullCue))pull=Math.min(pull,p.elapsed+drop)
     if(p.canDeploy&&p.elapsed>=pull)p.action()
@@ -37,7 +42,7 @@ const counts=flights=>{
   return result
 }
 const errors=[-.1,-.05,0,.05,.1]
-console.log('Two key holds, independently varied by up to 100 ms of simulation time')
+console.log('Two opening key holds varied by up to 100 ms, then follow bend cues every 350 ms')
 for(const suit of [0,1,2,3])for(const side of [-1,1]){
   const runs=errors.flatMap(a=>errors.map(b=>play({suit,side,a,b})))
   console.log(suits[suit].name,side<0?leftLine:rightLine,counts(runs))

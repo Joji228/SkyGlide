@@ -120,24 +120,24 @@ export function reward(range:number,landed:boolean,line:string,firstCanopy=false
 }
 export const money=(n:number)=>'$'+n.toLocaleString('en-US')
 
-// Reference distances from neutral left-bowl runs, in metres before
+// Reference distances from banked left-bowl runs, in metres before
 // deployment. Show the real equipment trade-off before spending credits.
 const reference=olympus?[
-  [7090,7180,7270,7360,7420,7530],
-  [7980,8110,8240,8370,8530,8690],
-  [8920,9100,9280,9470,9680,9890],
-  [13790,14280,14770,15320,15930,16610]
+  [6890,6970,7060,7160,7270,7380],
+  [7860,7990,8140,8290,8440,8590],
+  [8820,8980,9140,9310,9500,9710],
+  [13220,13680,14170,14640,15220,15890]
 ]:[
-  [7400,7470,7550,7630,7690,7780],
-  [8190,8300,8430,8560,8700,8840],
-  [9080,9230,9400,9580,9760,9950],
-  [13250,13630,14030,14480,15000,15540]
+  [7300,7380,7460,7550,7640,7730],
+  [8110,8230,8350,8480,8610,8750],
+  [8980,9130,9280,9460,9660,9860],
+  [12880,13250,13670,14110,14550,15050]
 ]
 export const estimate=(suit:number,tuning:number)=>reference[suit][tuning]
 export const destinations=[
   {name:landmark,z:2900,bonus:0},
   {name:olympus?'Litochoro':'River bend',z:7800,bonus:25},
-  {name:olympus?'Pieria plain':'Lake approach',z:8800,bonus:75},
+  {name:olympus?'Pieria plain':'Lake approach',z:8700,bonus:75},
   {name:olympus?'Aegean coast':'Far bank',z:12400,bonus:180}
 ]
 export function coursePay(split:number,progress:number,lowPay:number,landed:boolean){

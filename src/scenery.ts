@@ -28,7 +28,7 @@ function refuge(scene:T.Scene){
 function village(scene:T.Scene){
   const village=group(scene),roll=rng(404)
   for(let i=0;i<80;i++){
-    const x=515+roll()*350,z=7650+roll()*670+.7*(x-515)
+    const x=445+roll()*228,z=7080+roll()*385+.47*(x-445)
     const y=ground(x,z),width=10+8*roll()
     box(village,0xead8b9,x,y-1,-z,width,16,11)
     for(const s of [-1,1])box(village,i%3?0xb45534:0x9d694d,x,y+8,-z+3*s,width+1,.6,6.8).rotation.x=.32*s

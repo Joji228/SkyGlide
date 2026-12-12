@@ -1,4 +1,5 @@
-import {olympus,rise,launchHeight,leftLine,rightLine} from '../src/course.ts'
+import {replayBank} from '../src/replay.ts'
+import {olympus,rise,launchHeight,leftLine,rightLine,bends} from '../src/course.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Pilot,step,freefallCue} from '../src/sim.ts'
@@ -7,10 +8,6 @@ const start=()=>{
   const p=new Pilot()
   p.z=-.42;p.action();return p
 }
-function route(t,bank){
-  const phase=(t-(bank<0?12:14.5))/(bank<0?5.75:4)
-  return phase<0?0:phase<1?bank:phase<3?-bank:phase<4?bank:0
-}
 function run(bank,brake=true,rate=120,suit=2,tuning=0) {
   const p=start()
   p.suit=suit;p.tuning=tuning
@@ -18,7 +15,7 @@ function run(bank,brake=true,rate=120,suit=2,tuning=0) {
   for(let f=1;f<=rate*280&&p.mode!=='end';f++){
     while(n<Math.floor(f*120/rate)&&p.mode!=='end'){
       const t=n++/120
-      p.tick(route(t,bank),
+      p.tick(replayBank(p,t,bank),
         p.mode==='chute'&&p.clear<15&&brake?-1:0)
     }
   }
@@ -197,7 +194,7 @@ test('lake clearance, wing contact and parachute touchdown use the water surface
   assert.equal(wing.reason,'Wing contact')
 })
 test('valley floor is grass, river is water',()=>{
-  const z=8020,x=stream(z)
+  const z=7400,x=stream(z)
   assert.ok(ground(0,z)>lakeLevel&&!isWater(0,z))
   for(const [east,reason] of [[0,'Landed'],[x,'Water landing']]){
     const p=descending(east,ground(east,z)+1.03,z)
@@ -226,7 +223,7 @@ test('rock warning gives time to turn, and the chute prompt follows deployment a
     const clear=start()
     for(let n=0;n<34000&&clear.mode==='fly';n++){
       const t=n*step
-      clear.tick(route(t,bank),0)
+      clear.tick(replayBank(clear,t,bank),0)
       if(n%9===0)assert.equal(clear.terrainAhead(),false,'False warning at '+t+' s')
     }
     assert.equal(clear.mode,'chute')
@@ -269,7 +266,7 @@ test('a running launch unlocks different destinations and matches the shop estim
     p.action()
     let pull=0
     for(let i=0;i<34000&&!p.reason;i++){
-      p.tick(route(i*step,-.4),p.mode==='chute'&&p.clear<=20?-1:0)
+      p.tick(replayBank(p,i*step,-.4),p.mode==='chute'&&p.clear<=20?-1:0)
       if(!pull&&p.mode==='chute')pull=p.elapsed
     }
     assert.ok(pull>=90)
@@ -292,7 +289,7 @@ test('the manual pull prompt leaves time to respond on both approaches',()=>{
     for(let n=0;n<34000&&!p.reason;n++){
       if(p.y<=p.pullCue)cue=Math.min(cue,p.elapsed)
       if(p.canDeploy&&p.elapsed>=cue+delay)p.action()
-      p.tick(route(n*step,bank),p.mode==='chute'&&p.clear<=20?-1:0,step,false)
+      p.tick(replayBank(p,n*step,bank),p.mode==='chute'&&p.clear<=20?-1:0,step,false)
     }
     assert.ok(p.split&&p.range>2900)
     assert.equal(p.reason,'Landed',JSON.stringify({bank,suit,delay,z:p.z}))
@@ -312,10 +309,15 @@ test('worn wings retain less ram pressure at the same airspeed',async()=>{
 test('digital key holds can clear either route and land without analog input',()=>{
   for(const [side,duration] of [[-1,1.75],[1,.5]]){
     const p=start()
+    let key=0
     for(let n=0;n<34000&&p.mode!=='end';n++){
       const t=n*step
       // Extend the return bank from the west to line up with Split Crag.
-      const turn=t>=12&&t<12+duration?side:t>=19&&t<19+(side<0?2.1:duration)?-side:0
+      if(n%42===0&&p.z>=2350){
+        const cue=p.bendHint()
+        key=cue.endsWith('left')?-1:cue.endsWith('right')?1:0
+      }
+      const turn=p.z>=2350?key:t>=12&&t<12+duration?side:t>=19&&t<19+(side<0?2.1:duration)?-side:0
       p.tick(turn,p.mode==='chute'&&p.clear<20?-1:0)
     }
     assert.equal(p.reason,'Landed')
@@ -326,7 +328,7 @@ test('manual deployment stays in the hands of the player when assist is off',()=
   const p=start()
   for(let n=0;n<34000&&p.mode!=='end';n++){
     const t=n*step,b=.24
-    p.tick(route(t,b),0,step,false)
+    p.tick(replayBank(p,t,b),0,step,false)
   }
   assert.equal(p.opening,0);assert.equal(p.mode,'end')
   assert.ok(p.range>3500)
@@ -336,6 +338,42 @@ test('an unsteered flight hits rock and an unbraked landing fails',()=>{
   assert.ok(['Terrain impact','Wing contact'].includes(p.reason));assert.ok(p.range>=810&&p.range<900)
   assert.ok(p.clear<6)
   assert.equal(run(.24,false).reason,'Hard landing')
+})
+test('coasting after the opening spires cannot complete either standard line',()=>{
+  for(const suit of [0,1,2,3])for(const rank of [0,5])for(const bank of [-.4,.24]){
+    const p=Object.assign(new Pilot(),{suit,tuning:rank,boots:rank,brakes:rank,diveKit:rank,slider:rank,pitchKit:rank})
+    for(let i=0;i<400&&!p.move(1,0,0,step,true);i++){}
+    p.action()
+    let cue=0
+    for(let i=0;i<13000&&!p.reason;i++){
+      p.tick(p.z<2340?replayBank(p,i*step,bank):0,0)
+      if(!cue&&p.bendHint().includes('Bank'))cue=p.elapsed
+    }
+    assert.ok(cue>0&&p.elapsed-cue>=7)
+    assert.ok(p.z>3000&&p.z<bends[1].z+400)
+    assert.ok(['Wing contact','Terrain impact','Tree contact'].includes(p.reason))
+  }
+})
+test('guidance changes sides between bends and quiets down on a good line',()=>{
+  const p=new Pilot()
+  for(const b of bends){
+    Object.assign(p,{z:b.z-900,x:0,speed:60})
+    assert.ok(p.bendHint().endsWith(b.x<0?'left':'right'))
+    p.x=b.x
+    assert.equal(p.bendHint(),'')
+  }
+})
+test('a fast pass beside a rock face scores even with open air below',()=>{
+  const b=bends[0]
+  const side=Math.sign(b.x)
+  const p=Object.assign(start(),{speed:65,sink:20,clock:60,z:b.z,x:b.x-side*135})
+  const wall=ground(p.x-side*42,p.z)
+  p.y=wall-80
+  p.tick(0,0)
+  assert.ok(p.clear>110&&p.skim>.4&&p.lowPay>0)
+  p.progress=p.z+100
+  p.tick(0,0)
+  assert.equal(p.skim,0)
 })
 test('flight outcomes agree for 30, 60, 120 and 180 Hz display frames',()=>{
   for(const bank of [-.4,.24,0]){
@@ -401,7 +439,7 @@ test('a one-second delay after the diving canopy warning leaves time to flare',(
     for(let i=0;i<34000&&!p.reason;i++){
       if(p.brakeNow)cue=Math.min(cue,p.elapsed)
       if(p.elapsed>=cue)assert.ok(p.brakeNow)
-      p.tick(route(i*step,bank),p.mode==='chute'?(p.elapsed>=cue+1?-1:1):0)
+      p.tick(replayBank(p,i*step,bank),p.mode==='chute'?(p.elapsed>=cue+1?-1:1):0)
     }
     assert.ok(Number.isFinite(cue))
     assert.equal(p.reason,'Landed')
@@ -455,7 +493,7 @@ test('a canopy dive builds speed and a timely brake recovers on either route',()
     const p=start()
     let dive=false
     for(let i=0;i<34000&&p.mode!=='end';i++){
-      p.tick(route(i*step,bank),p.mode==='chute'?(p.clear<22?-1:1):0)
+      p.tick(replayBank(p,i*step,bank),p.mode==='chute'?(p.clear<22?-1:1):0)
       if(p.speed>26&&p.sink>22&&p.canopyPitch>.4)dive=true
     }
     assert.ok(dive&&p.canopyPitch<-.1&&p.sink<5)
@@ -495,7 +533,7 @@ test('every equipment tier has usable landing zones on both routes',()=>{
       const p=Object.assign(new Pilot(),{suit,tuning,boots:rank,brakes:rank,diveKit:rank,slider:rank,pitchKit:rank})
       for(let i=0;i<400&&!p.move(1,0,0,step,true);i++){}
       p.action()
-      for(let i=0;i<34000&&!p.reason;i++)p.tick(route(i*step,bank),p.mode==='chute'&&p.clear<=20?-1:0)
+      for(let i=0;i<34000&&!p.reason;i++)p.tick(replayBank(p,i*step,bank),p.mode==='chute'&&p.clear<=20?-1:0)
       assert.equal(p.reason,'Landed',JSON.stringify({suit,bank,tuning,rank,x:p.x,z:p.z}))
     }
   }
@@ -504,7 +542,7 @@ test('holding tuck trades height for airspeed and forward speed across all suits
   for(let suit=0;suit<4;suit++)for(const rank of [0,5]){
     const p=Object.assign(new Pilot(),{suit,tuning:rank,diveKit:rank,z:-.4,push:6.35})
     p.action()
-    for(let i=0;i<27*120;i++)p.tick(route(i*step,-.4),0,step,false)
+    for(let i=0;i<27*120;i++)p.tick(replayBank(p,i*step,-.4),0,step,false)
     const normal=Object.assign(new Pilot(),p)
     for(let i=0;i<600;i++){
       const before=p.tuck

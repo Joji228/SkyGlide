@@ -16,3 +16,17 @@ export function region(z:number){
   for(let i=regions.length-1;i>0;i--)if(z>=regions[i][0])return regions[i][1]
   return regions[0][1]
 }
+
+// Down-valley distance and lateral position of the open side of each spur.
+// The first two follow the gorge. The lower two flank the landing meadows.
+export const bends=olympus?[
+  {z:3690,x:-245,name:'Enipeas'},
+  {z:5570,x:220,name:'Myli bend'},
+  {z:8210,x:-168,name:'Foothills'},
+  {z:10300,x:185,name:'Pieria ridge'}
+]:[
+  {z:3850,x:248,name:'Pine bend'},
+  {z:5800,x:-230,name:'Narrows'},
+  {z:8410,x:178,name:'River bend'},
+  {z:10380,x:-168,name:'Lake point'}
+]

@@ -1,4 +1,4 @@
-import {olympus,launchHeight} from './course.ts'
+import {olympus,launchHeight,bends} from './course.ts'
 import * as T from 'three'
 import {east,north,nx,nz,heights,rng,trees,mix,smooth,lakeLevel} from './land.ts'
 import {treesGeometry} from './models'
@@ -39,7 +39,11 @@ function forestShade(){
 const common=`
   const bool greece=${olympus};
   const float summit=${launchHeight.toFixed(1)};
-  float gorge(float d){return -391.+69.*sin(d*.0042)+24.*sin(d*.012)+290.*(1.-smoothstep(5000.,6900.,d));}
+  float gorge(float d){
+    float shift=${bends[0].x}.0*smoothstep(2390.,${bends[0].z}.0,d)
+      +(${bends[1].x-bends[0].x}.0)*smoothstep(${bends[0].z}.0,${bends[1].z}.0,d)
+      -(${bends[1].x}.0)*smoothstep(${bends[1].z}.0,6940.,d);
+    return shift+48.*sin(d*.0042)+18.*sin(d*.012)-391.*smoothstep(5850.,6980.,d);}
   uniform sampler2D grain;
   uniform vec3 sunlight;
   uniform float details;
@@ -118,7 +122,7 @@ const landFrag=common+`
     float bankBlend=1.-smoothstep(0.,1.35,abs(lakeDepth)/footprint);
     vec3 haze=mix(vec3(.41,.545,.46),vec3(.638,.771,.846),1.-exp(-dist*.000245));
     float local=(d-2300.)*.5;
-    bool valley=greece?d>3090.&&abs(pos.x)<530.:d>7050.&&abs(pos.x)<810.&&pos.y<12.;
+    bool valley=greece?d>3090.&&abs(pos.x)<610.:d>7050.&&abs(pos.x)<810.&&pos.y<12.;
     float river=0.,edge=0.;
     if(valley){
       if(greece){
@@ -179,7 +183,7 @@ const landFrag=common+`
     vec3 col=mix(meadow,rock,max(stone,launch*.9));
     // The E4 path traverses the upper ridge in switchbacks, passes the
     // refuge and follows the bends of the Enipeas toward Litochoro.
-    if(greece&&d>0.&&d<7900.&&abs(pos.x)<570.){
+    if(greece&&d>0.&&d<7900.&&abs(pos.x)<690.){
       float switchback=abs(fract(d/240.)-.5)-.25;
       float ridge=(155.+58.*sin(d*.006)+switchback*205.)*smoothstep(0.,260.,d);
       float trail=mix(ridge,gorge(d)+64.*sin(.0049*d)+18.*sin(.019*d),smoothstep(2530.,3050.,d));
@@ -371,7 +375,7 @@ export function environment(scene:T.Scene){
       bounds.getBoundingSphere(geo.boundingSphere!)
     }
     const waterside=bounds.min.y<=lakeLevel||
-      (olympus?bounds.min.z< -3090&&bounds.min.x<530&&bounds.max.x> -530:
+      (olympus?bounds.min.z< -3090&&bounds.min.x<610&&bounds.max.x> -610:
         bounds.min.y<12&&bounds.min.z< -7050&&bounds.min.x<810&&bounds.max.x> -810)
     const tile=new T.Mesh(geo,waterside?wet:mat)
     tile.matrixAutoUpdate=false

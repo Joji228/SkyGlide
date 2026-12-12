@@ -1,3 +1,4 @@
+import {replayBank} from './replay'
 import {loading} from './loading'
 import {scenery} from './scenery'
 import './style.css'
@@ -13,7 +14,7 @@ import {Impact,fatal} from './impact'
 import {touchControls,touchDevice} from './touch'
 import './touch.css'
 import './mountains.css'
-import {mapId,mapName,approach,landmark,rightLine,olympus,region,rise} from './course.ts'
+import {mapId,mapName,approach,landmark,rightLine,olympus,region,rise,bends} from './course.ts'
 import {createShop} from './shop'
 
 const el=(id:string)=>document.getElementById(id)!
@@ -301,6 +302,7 @@ function finish(){
   el('settings').hidden=el('resume').hidden=true;el('restart').classList.add('primary')
   el('tag').textContent=impact.visible?p.reason:p.line+(course.place?' · '+course.place.name:'')||gear(p.suit).name
   el('modalName').textContent=impact.visible?'You died':p.reason
+  const bend=bends.find(b=>p.z>b.z-600&&p.z<b.z+400)
   const tip=testFlight?'Kestrel test complete. Return to the summit with your equipped suit.':
     pay.starter?'Your first wingsuit is ready. Buy the Hand-me-down in the suit shop.':
     p.suit<0&&!deployed?(touch.active?'Tap Deploy at the prompt. Hold Brake near the ground.':
@@ -312,6 +314,7 @@ function finish(){
     p.reason==='Tree contact'?'Keep clear of the treetops and steer toward open grass.':
     p.opening>0?'Deploy earlier to give the parachute time to open.':
     p.range<1160?'Bank left into the bowl or slip through the notch on the right.':
+    bend?'Pass '+bend.name+' on the '+(bend.x<0?'left':'right')+'. Bank back toward the valley as you clear the rock.':
     p.z>1900&&p.z<2510?'Line up with the gap between the two spires after the first ridge.':'Keep height for the pines. Deploy over open ground.'
   const delta=previous?Math.abs(p.split-previous).toFixed(2):''
   const comparison=testFlight?'Practice':!landed?'Land to save time':
@@ -458,10 +461,8 @@ function update(){
     if(p.move(forward,x,view,step,run))launch()
   }else{
     mouseX*=.977;mouseY*=.977
-    // Keep scripted bank transitions on the exact step used by the route tests.
-    const t=(Math.round(p.clock/step)*step-(scripted<0?12:14.5))/(scripted<0?5.75:4)
-    const turn=t<0?0:t<1?scripted:t<3?-scripted:t<4?scripted:0
-    p.tick(scripted?turn:x||mouseX,scripted?(p.mode==='chute'&&p.clear<15?-1:0):y||mouseY,step,!!scripted||prefs.assist,!scripted&&(touch.tuck||shift))
+    const turn=scripted?replayBank(p,Math.round(p.clock/step)*step,scripted):x||mouseX
+    p.tick(turn,scripted?(p.mode==='chute'&&p.clear<15?-1:0):y||mouseY,step,!!scripted||prefs.assist,!scripted&&(touch.tuck||shift))
     if(p.mode==='end')finish()
   }
 }
@@ -613,7 +614,7 @@ function hud(){
     p.y<=p.pullCue?(prefs.assist&&p.overMeadow?autoCue:deploy):
     p.y<p.pullCue+65?'Get ready to deploy':
     !prefs.hints?'':
-    p.clock>6&&p.clock<12?'Bowl on the left · Notch on the right':p.cragHint()
+    p.clock>6&&p.clock<12?'Bowl on the left · Notch on the right':p.cragHint()||p.bendHint()
   el('cue').classList.toggle('urgent',cue===deploy||cue==='Low clearance'||cue===brake)
   if(el('cue').textContent!==cue)el('cue').textContent=cue
 }
