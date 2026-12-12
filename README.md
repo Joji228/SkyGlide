@@ -44,7 +44,7 @@ You keep **$100 per km** even if you crash. Land safely for **$150 per km** plus
 
 | Action | Keyboard and mouse | [Phone or tablet](docs/screenshots/summit.jpg) |
 | --- | --- | --- |
-| Walk and look | WASD and drag | Joystick and swipe |
+| Walk and look | WASD to walk. Click the deck or start walking, then move the mouse to look around. Tab shows the cursor. | Joystick and swipe |
 | Launch automatically | Hold Shift + W | Hold Run |
 | Turn, dive, slow down | A/D, W, S | Stick sideways, up, down |
 | Tuck wings for speed | Hold Shift | Hold Tuck |
@@ -52,6 +52,8 @@ You keep **$100 per km** even if you crash. Land safely for **$150 per km** plus
 | Brake for landing | Hold S | Hold Brake |
 | Flight log | L | Log icon |
 | Shop, return to summit, pause | G, R, Esc | Shop or pause menu |
+
+Flight uses WASD by default. To keep steering with the mouse after takeoff, choose **WASD + mouse** under **Settings → Flight**.
 
 Tucking reduces lift and makes turns wider. Release before a bend to spread your wings and recover lift. Tuck is available only in a wingsuit.
 

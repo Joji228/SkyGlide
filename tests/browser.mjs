@@ -367,6 +367,48 @@ if(arg==='tuck'||hosted){
   assert.equal(await page.textContent('#speedLabel'),'Airspeed')
   console.log('PASS both Shift keys, held sprint, reopening, deployment and HUD')
 }
+if(arg==='deck'){
+  const waitLock=locked=>page.waitForFunction(expected=>
+    (document.pointerLockElement===document.querySelector('#game>canvas'))===expected,locked,{timeout:3500})
+  const moveMouse=(dx,dy)=>page.evaluate(([movementX,movementY])=>{
+    document.querySelector('#game>canvas').dispatchEvent(new MouseEvent('mousemove',{bubbles:true,movementX,movementY}))
+  },[dx,dy])
+  await atSummit()
+  await page.mouse.click(840,480)
+  await waitLock(true)
+  const bearing=await page.textContent('#ticks')
+  await moveMouse(150,25)
+  await page.waitForFunction(old=>document.querySelector('#ticks').textContent!==old,bearing,{timeout:2500})
+  await page.keyboard.press('Tab')
+  await waitLock(false)
+  await page.click('#maps',{timeout:3000})
+  await page.click('#closeMaps')
+  await page.keyboard.press('r')
+  await sprint(async()=>{await waitLock(true)})
+  await waitLock(false)
+  // Wait for the suit to pressurise before comparing the same input in both modes.
+  await page.waitForFunction(()=>study.pilot.clock>6)
+  await moveMouse(180,100)
+  await page.waitForTimeout(300)
+  assert.ok(await page.evaluate(()=>Math.abs(study.pilot.roll)<.08&&Math.abs(study.pilot.trim)<.08))
+  await page.keyboard.press('Space')
+  await page.waitForFunction(()=>study.pilot.opening===1)
+  await waitLock(false)
+  await page.keyboard.press('r')
+  await page.click('#menu')
+  assert.equal(await page.textContent('#steer [aria-pressed=true]'),'WASD')
+  await page.getByText('WASD + mouse',{exact:true}).click()
+  await page.click('#resume')
+  await sprint(async()=>{await waitLock(true)})
+  await waitLock(true)
+  await page.waitForFunction(()=>study.pilot.clock>6)
+  await moveMouse(180,0)
+  await page.waitForFunction(()=>study.pilot.roll>.13,null,{timeout:2000})
+  await page.keyboard.press('r')
+  await waitLock(false)
+  await atSummit()
+  console.log('PASS deck click and WASD look, toolbar release, keyboard-only flight and chute, optional mouse steering')
+}
 if(arg==='controls'){
   await page.evaluate(()=>{
     document.addEventListener('contextmenu',e=>window.menuBlocked=e.defaultPrevented)

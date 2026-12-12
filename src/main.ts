@@ -133,7 +133,7 @@ const interpolated=['x','y','z','yaw','headYaw','heading','roll','stride','motio
 const keys=new Set<string>()
 const aim=new T.Vector3(),eye=new T.Vector3(),dir=new T.Vector3()
 const touch=touchControls(canvas,()=>p,launch,()=>{
-  display='';settings();resize()
+  release();display='';settings();resize()
 },(dx,dy)=>{
   view+=dx*.007;tilt=clamp(tilt+dy*.006,-.22,1.08)
 },()=>{if(!prefs.muted)wind.start()})
@@ -274,31 +274,41 @@ function settings(){
   input('stickGain').nextElementSibling!.textContent=Math.round(prefs.stickGain*100)+'%'
   input('motion').checked=prefs.steady;input('assist').checked=prefs.assist
   input('gain').nextElementSibling!.textContent=Math.round(prefs.gain*100)+'%'
-  input('gain').value=String(prefs.gain);input('invert').checked=prefs.invert;el('sense').hidden=!prefs.mouse
+  input('gain').value=String(prefs.gain);input('invert').checked=prefs.invert
   el('sound').setAttribute('d',prefs.muted?'M16 9l6 6m-6 0 6-6':'M15 8q4 4 0 8m3-11q7 7 0 14')
   el('audio').setAttribute('aria-pressed',String(!prefs.muted))
 }
-let captured=false
+let captured=false,lockPending=false,dragOnly=!canvas.requestPointerLock
 function release(){
+  if(captured)display=''
   captured=false
   if(document.pointerLockElement===canvas)document.exitPointerLock()
 }
 function wantsMouse(){
-  return !touch.active&&prefs.mouse&&!paused&&(p.mode==='fly'||p.mode==='chute')
+  return !touch.active&&!paused&&!portrait.matches&&
+    (p.mode==='walk'||prefs.mouse&&(p.mode==='fly'||p.mode==='chute'))
 }
 document.addEventListener('pointerlockchange',()=>{
+  lockPending=false
   if(document.pointerLockElement===canvas){
     if(!wantsMouse())release()
-    else captured=true
+    else {captured=true;dragOnly=false;display=''}
   }else if(captured){
     // Escape may be consumed by the browser without sending a key event.
-    captured=false
+    captured=false;display=''
     pause()
   }
 })
+function lockFailed(){
+  lockPending=false
+  dragOnly=true
+  display=''
+}
+document.addEventListener('pointerlockerror',lockFailed)
 function capture(){
-  if(!wantsMouse()||!canvas.requestPointerLock||document.pointerLockElement===canvas)return
-  try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
+  if(!wantsMouse()||lockPending||!canvas.requestPointerLock||document.pointerLockElement===canvas)return
+  lockPending=true
+  try{canvas.requestPointerLock()?.catch(lockFailed)}catch{lockFailed()}
 }
 let resultTitle='',resultDetails=''
 function updateMenuBalance(){
@@ -348,7 +358,8 @@ function resume(){
   if(p.mode==='end')return
   clear();paused=false;last=lastFps=performance.now();frames=0;el('shade').hidden=true
   el('hud').inert=false
-  capture()
+  // Keep the summit toolbar accessible until the player clicks the deck or walks.
+  if(p.mode!=='walk')capture()
 }
 function restart(trial=false){
   resetImpact();release();testFlight=trial;p=equippedPilot(trial);wind.reset()
@@ -470,7 +481,9 @@ function launch(){
     flightDay=calendar();lastSky=p.weather
     tape.start(p)
     track=journal.ghost&&!testFlight&&p.suit>=0?localTrack(p.suit):[]
-    clear(true);capture();elapsed=0
+    clear(true);elapsed=0
+    if(prefs.mouse)capture()
+    else release()
   }
 }
 function toggle(){prefs.muted=!prefs.muted;settings();if(!prefs.muted)wind.start();save()}
@@ -601,6 +614,10 @@ addEventListener('keydown',e=>{
   if(k==='KeyM'){toggle();return}
   if(k==='KeyF'){fullscreen();return}
   if(paused||p.mode==='end')return
+  if(p.mode==='walk'){
+    if(k==='Tab'&&captured){e.preventDefault();release();return}
+    if(k==='KeyW'||k==='KeyA'||k==='KeyS'||k==='KeyD')capture()
+  }
   if(k==='Space'){e.preventDefault();if(p.canDeploy)launch();return}
   keys.add(k)
 })
@@ -626,7 +643,7 @@ canvas.onpointerup=canvas.onlostpointercapture=()=>{drag=false}
 canvas.onpointercancel=e=>{if(e.pointerType!=='touch')releaseSteering()}
 addEventListener('mousemove',e=>{
   if(!(e.buttons&1))drag=false
-  if(paused||e.buttons&2||(!drag&&document.pointerLockElement!==canvas))return
+  if(paused||e.buttons&2||(!drag&&!captured))return
   const dx=e.movementX*prefs.gain,dy=e.movementY*prefs.gain*(prefs.invert?-1:1)
   if(p.mode==='walk'){view+=dx*.004;tilt=clamp(tilt+dy*.004,-.22,1.08)}
   else if(prefs.mouse){
@@ -795,7 +812,8 @@ function hud(){
     if(touch.active){
       hint.textContent=walk?(p.edge?'Hold Run to launch':'Hold Run to launch · Swipe to look'):
         chute?'Use the stick to turn':'← → Turn · ↑ Dive · ↓ Slow down'
-    }else hint.innerHTML=walk?(p.edge?key('Shift + W','Run off the edge'):key('Shift + W','Run to launch')+key('W A S D','Walk')+key('Drag','Look')):
+    }else hint.innerHTML=walk?(p.edge?key('Shift + W','Run off the edge'):key('Shift + W','Run to launch')+key('W A S D','Walk')+
+      (captured?key('Tab','Show cursor'):key(dragOnly?'Drag':'Click','Look around'))):
       chute?key('W','Dive')+key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S','Slow down')+key('A / D','Turn')+(bare?'':key('Shift','Speed up'))+(p.canDeploy?key('SPACE','Parachute'):'')
     el('phase').textContent=walk?approach:chute?'Parachute':bare?'Freefall':testFlight?'Kestrel · Practice':gear(p.suit).name
     el('stats').hidden=walk
