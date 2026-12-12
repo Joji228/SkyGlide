@@ -22,7 +22,11 @@ export function windAt(p:Pilot,dt:number){
   // Broad rising and sinking columns drift down the valley. Let these
   // decay near the ground where the slope and small eddies take over.
   const thermal=1.5*(1-ridge)*noise(5+(x-.3*t)/175,(z-.6*t)/330)
-  p.windUp=mix(p.windUp,fade*(thermal+(olympus?3.9*smooth(2340,3620,z)*smooth(30,180,p.clear):0)+.9*gust+(.45+ridge)*eddy+ridge*upwash),1-Math.exp(-7*dt))
+  // Valley lift is strongest in the open air above the gorge and
+  // fades out over the plain, leaving the landing approach sheltered.
+  const valley=smooth(2340,3620,z)*smooth(30,180,p.clear)
+  const rising=valley*((olympus?3.9:0)+(olympus?1.1:2.35)*(1-smooth(9800,12300,z)))
+  p.windUp=mix(p.windUp,fade*(thermal+rising+.9*gust+(.45+ridge)*eddy+ridge*upwash),1-Math.exp(-7*dt))
   // Only a *difference* in upwash across the span tries to roll the
   // pilot. Resolve the local swirl at the projected wingtip positions.
   const span=mix(.87*p.spanScale*Math.cos(p.roll),3.288*Math.cos(.58*p.canopyRoll),smooth(.37,.96,p.opening))

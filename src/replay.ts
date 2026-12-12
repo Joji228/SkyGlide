@@ -9,9 +9,9 @@ export function replayBank(p:Pilot,t:number,bank:number){
     const phase=(t-(bank<0?12:14.5))/(bank<0?5.75:4)
     return phase<0?0:phase<1?bank:phase<3?-bank:phase<4?bank:0
   }
-  const bend=bends.find(b=>b.z>p.z+125)
+  const bend=bends.find(b=>b.z>p.z+p.speed*p.speed*.04)
   const target=bend?.x??0
-  const forward=bend?Math.max(390,bend.z-p.z-185):Math.max(800,12600-p.z)
+  const forward=bend?Math.max(270,bend.z-p.z):Math.max(800,15600-p.z)
   const heading=Math.atan2(target-p.x,forward)
-  return Math.max(-.75,Math.min(.75,(heading-p.heading)*p.speed*.078-p.roll*.15))
+  return Math.max(-.84,Math.min(.84,(heading-p.heading)*p.speed*.095-p.roll*.18))
 }

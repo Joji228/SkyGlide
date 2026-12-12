@@ -6,7 +6,7 @@ import * as T from 'three'
 import {environment} from './world'
 import {summit} from './models'
 import {avatar} from './pilot'
-import {Pilot,autoHeight,freefallHeight,freefallCue,damp,step,wrap} from './sim'
+import {Pilot,freefallCue,damp,step,wrap} from './sim'
 import {clamp,surface,mix,smooth} from './land'
 import {Wind} from './wind'
 import {readCareer,redeem,reward,coursePay,destinations,suits,gear,money,saveKey,testSuit,capacity,installed,equipment,challenges,collect} from './career'
@@ -302,30 +302,31 @@ function finish(){
   el('settings').hidden=el('resume').hidden=true;el('restart').classList.add('primary')
   el('tag').textContent=impact.visible?p.reason:p.line+(course.place?' · '+course.place.name:'')||gear(p.suit).name
   el('modalName').textContent=impact.visible?'You died':p.reason
-  const bend=bends.find(b=>p.z>b.z-600&&p.z<b.z+400)
-  const tip=testFlight?'Kestrel test complete. Return to the summit with your equipped suit.':
+  const bend=bends.find(b=>p.z>b.z-550&&p.z<b.z+340)
+  const tip=testFlight?'Practice over. Return to the summit to fly in your own suit.':
     pay.starter?'Your first wingsuit is ready. Buy the Hand-me-down in the suit shop.':
-    p.suit<0&&!deployed?(touch.active?'Tap Deploy at the prompt. Hold Brake near the ground.':
-      'Press Space when the deployment prompt appears. Hold S near the ground to brake.'):
+    p.suit<0&&!deployed?(touch.active?'Tap Deploy when asked. Hold Brake just before landing.':
+      'Press Space when asked. Hold S just before landing.'):
     landed?'Best landing · '+prefs.best.toLocaleString()+' m':
-    p.reason==='Water landing'?'Aim for the meadow between the river and the trees.':
-    p.reason==='Canopy contact'?'Leave room for the full parachute when steering past trees and slopes.':
-    p.reason==='Hard landing'?'Aim for level grass and hold '+(touch.active?'Brake':'S')+' to slow your descent.':
-    p.reason==='Tree contact'?'Keep clear of the treetops and steer toward open grass.':
-    p.opening>0?'Deploy earlier to give the parachute time to open.':
-    p.range<1160?'Bank left into the bowl or slip through the notch on the right.':
-    bend?'Pass '+bend.name+' on the '+(bend.x<0?'left':'right')+'. Bank back toward the valley as you clear the rock.':
-    p.z>1900&&p.z<2510?'Line up with the gap between the two spires after the first ridge.':'Keep height for the pines. Deploy over open ground.'
+    p.reason==='Water landing'?'Aim for flat grass away from the water.':
+    p.reason==='Canopy contact'?'Your parachute hit something. Give trees and rocks more room.':
+    p.reason==='Hard landing'?'Aim for level grass and hold '+(touch.active?'Brake':'S')+' to slow down.':
+    p.reason==='Tree contact'?'Fly above the trees. Look for open grass.':
+    p.opening>0?'Open your parachute earlier.':
+    p.range<1160?'Go left around the first rock. The gap on the right is narrower.':
+    bend?'Stay to the '+(bend.x<0?'left':'right')+' of this cliff. Start your next turn as you pass it.':
+    p.z<2510?'After the first turn, fly through the gap between the two rocks.':
+    p.y<150?'Open your parachute over flat grass.':'Start your turn earlier. Let go when you face the gap.'
   const delta=previous?Math.abs(p.split-previous).toFixed(2):''
-  const comparison=testFlight?'Practice':!landed?'Land to save time':
+  const comparison=testFlight?'Practice':!landed?'Land to save your time':
     !previous?'First time with this suit':delta==='0.00'?'Matched best':
     improved?delta+' s faster':delta+' s behind best'
   const time=p.split?'<br>'+landmark+' · '+p.split.toFixed(2)+' s · '+comparison+
     (record?' · Overall best':'')+'<br>'+gear(p.suit).name+' · '+p.line:''
   const stats='<div class="summary"><strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.elapsed.toFixed(1)+' s</strong><br>Peak airspeed · '+Math.round(p.maxSpeed*3.6)+' km/h'+time+'<div class="flightTip">'+tip+'</div></div>'
   const breakdown:[string,number][]=[
-    ['Distance',pay.distance],['First deployment',pay.starter],['Safe landing',pay.landing],
-    [rightLine,pay.notch],['Proximity',course.close],['Speed bonus',course.speed],
+    ['Distance',pay.distance],['First parachute jump',pay.starter],['Safe landing',pay.landing],
+    ['Right route',pay.notch],['Close passes',course.close],['Speed bonus',course.speed],
     [course.place?.name||'',course.distance]
   ]
   for(const c of earned)breakdown.push(['✓ '+c.name,c.prize])
@@ -523,7 +524,7 @@ function compass(){
 const hint=el('hint')
 const altitude=(y:number)=>Math.round(y).toLocaleString('en-US')
 const windArrow=el('airflow').querySelector('svg')!,windText=el('airflow').querySelector('span')!
-const autoCue='Auto deploy · '+altitude(autoHeight)+' m ASL'
+const autoCue='Parachute opens automatically'
 const key=(k:string,text:string)=>'<b><kbd>'+k+'</kbd>'+text+'</b>'
 function courseHud(){
   const deployed=p.mode==='chute'
@@ -531,19 +532,19 @@ function courseHud(){
   const gap=target?Math.ceil(target.z-p.progress):0
   const time=p.split||p.elapsed
   const goal=p.split?landmark+' '+time.toFixed(2)+' s':deployed?'Deployed':time.toFixed(1)+' s'
-  el('target').textContent=deployed?(testFlight?'Practice':'Land to bank bonuses'):
+  el('target').textContent=deployed?(testFlight?'Practice':'Land to keep bonuses'):
     target?target.name+' · '+gap.toLocaleString()+' m':destinations[destinations.length-1].name+' reached'
   const best=p.line&&!testFlight?times[routeIndex(p)]:0
   el('timer').textContent=goal+(best&&!p.split&&!deployed?' · Best '+best.toFixed(1):'')
   const near=el('near')
   near.hidden=testFlight||p.lowPay<1
   near.classList.toggle('scoring',p.skim>.015)
-  near.textContent='Proximity +'+money(Math.floor(p.lowPay))
+  near.textContent='Close passes +'+money(Math.floor(p.lowPay))
   const pinned=el('pinned'),challenge=challenges[career.pin]
   pinned.hidden=!challenge||testFlight
   if(!pinned.hidden){
     const done=challenge.done(p)
-    pinned.textContent=done?'✓ '+challenge.name+' · Land to claim':challenge.hint
+    pinned.textContent=done?'✓ '+challenge.name+' · Land to get paid':challenge.hint
     pinned.classList.toggle('scoring',done)
   }
 }
@@ -575,15 +576,15 @@ function hud(){
     el('airflow').hidden=walk
     el('loadout').textContent=testFlight?'Kestrel · Test flight':!walk?'':bare?
       (career.highest>=0?'Freefall · Parachute only':career.credits>=suits[0].price?
-        'Freefall · '+(touch.active?'Visit shop':'G')+' to buy your first suit':'Freefall · Deploy to earn $40'):
+        'Freefall · '+(touch.active?'Visit shop':'G')+' to buy your first suit':'Open your parachute to earn $40'):
       gear(p.suit).name+' · '+(installed(career)?'Upgrades '+installed(career)+'/'+capacity:'Stock')
     el('cue').classList.toggle('landing',chute)
     hint.classList.toggle('launch',state==='edge')
     if(touch.active){
       hint.textContent=walk?(p.edge?'Hold Run to launch':'Hold Run to launch · Swipe to look'):
-        chute?'Steer with the stick':bare?'↑ Dive · ↓ Spread':'← → Bank · ↓ Flare'
+        chute?'Use the stick to turn':'← → Turn · ↑ Dive · ↓ Slow down'
     }else hint.innerHTML=walk?(p.edge?key('Shift + W','Run off the edge'):key('Shift + W','Run to launch')+key('W A S D','Walk')+key('Drag','Look')):
-      chute?key('W','Dive')+key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S',bare?'Spread':'Flare')+key('A / D',bare?'Turn':'Bank')+(bare?'':key('Shift','Tuck'))+(p.canDeploy?key('SPACE','Chute'):'')
+      chute?key('W','Dive')+key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S','Slow down')+key('A / D','Turn')+(bare?'':key('Shift','Speed up'))+(p.canDeploy?key('SPACE','Parachute'):'')
     el('phase').textContent=walk?approach:chute?'Parachute':bare?'Freefall':testFlight?'Kestrel · Practice':gear(p.suit).name
     el('stats').hidden=walk
   }
@@ -602,20 +603,21 @@ function hud(){
     el('height').textContent=String(Math.max(0,Math.round(p.clear)))
     el('sink').textContent=(p.sink>0?'−':'+')+Math.abs(p.sink).toFixed(1)
   }
-  const deploy=touch.active?'Tap Deploy':'Space · Deploy parachute'
+  const deploy=touch.active?'Tap Deploy':'Press Space to open parachute'
   const brake=touch.active?'Hold Brake':'Hold S to brake'
-  const cue=walk?'':chute?(
-    p.brakeNow?brake:
-    p.opening<.2?'Pilot chute':p.opening<.43?'Lines extending':p.opening<1?'Canopy inflating':''):
-    bare?(p.y<freefallCue?(prefs.assist?'Auto deploy · '+altitude(freefallHeight)+' m ASL':deploy):
-      p.y<freefallCue+90?'Get ready to deploy':p.clock>1.3?(prefs.assist?'Aim for the upper ledge':'Wait for the orange deploy cue'):''):
-    p.clock>4&&p.clear<48?'Low clearance':
-    p.terrainAhead()?'Terrain ahead':
+  const warning=!walk&&!chute&&!bare&&p.clock>4&&p.clear<48
+  const ahead=!walk&&!chute&&!bare&&p.terrainAhead()
+  const guide=prefs.hints&&!walk&&!chute&&!bare?p.cragHint()||p.bendHint():''
+  const turn=guide==='Turn left'||guide==='Turn right'
+  const direction=turn&&!touch.active&&!prefs.mouse?(guide==='Turn left'?'A · ':'D · ')+guide:guide
+  const cue=walk?'':chute?(p.brakeNow?brake:p.opening<1?'Parachute opening':''):
+    bare?(p.y<freefallCue?(prefs.assist?autoCue:deploy):
+      p.y<freefallCue+90?'Get ready to open':p.clock>1.3?(prefs.assist?'Aim for flat grass':'Wait to open your parachute'):''):
     p.y<=p.pullCue?(prefs.assist&&p.overMeadow?autoCue:deploy):
-    p.y<p.pullCue+65?'Get ready to deploy':
-    !prefs.hints?'':
-    p.clock>6&&p.clock<12?'Bowl on the left · Notch on the right':p.cragHint()||p.bendHint()
-  el('cue').classList.toggle('urgent',cue===deploy||cue==='Low clearance'||cue===brake)
+    ahead||warning?(turn?direction:ahead?'Rock ahead':'Close to the ground'):
+    p.y<p.pullCue+65?'Get ready to open':
+    !prefs.hints?'':p.clock>6&&p.clock<15?'Left is wider · Right pays more':direction
+  el('cue').classList.toggle('urgent',cue===deploy||cue===brake||warning||ahead)
   if(el('cue').textContent!==cue)el('cue').textContent=cue
 }
 function draw(dt:number){
@@ -739,7 +741,7 @@ async function start(){
   // Paint an urgent cue behind the loader. On some GPUs the first alert
   // otherwise stalls compositing precisely when clearance is low.
   el('cue').classList.add('urgent')
-  el('cue').textContent=touch.active?'Tap Deploy':'Space · Deploy parachute'
+  el('cue').textContent=touch.active?'Tap Deploy':'Press Space to open parachute'
   await loading(96,'Setting up instruments')
   await document.fonts.ready
   await new Promise(requestAnimationFrame)

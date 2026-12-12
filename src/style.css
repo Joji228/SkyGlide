@@ -70,8 +70,7 @@ label{gap:6px}input{accent-color:var(--accent)}
 #resume,#restart.primary{background:#f7591c}
 #resume:hover,#restart.primary:hover{background:#ec480d}
 /* Keep the underlying HUD in the paint pass during warm-up. */
-@media(min-width:951px) and (max-width:1100px){#hint{bottom:180px}}
-@media(max-width:950px){#bearing{display:none}#hint{bottom:145px}#panel{padding:22px}#cue.landing{bottom:91px}#dial{width:110px}#dial #speed{font-size:38px}#dial small{margin-top:6px}}
+@media(max-width:950px){#bearing{display:none}#panel{padding:22px}#cue.landing{bottom:91px}#dial{width:110px}#dial #speed{font-size:38px}#dial small{margin-top:6px}}
 @media(max-width:650px){#telemetry div:last-child{display:none}#dial{width:90px}#dial #speed{font-size:31px}#dial small{font-size:8px}#cue.landing{bottom:auto;top:15%}}
 @media(max-width:540px){#fps{display:none}.brand{font-size:22px}.brand svg{width:31px}#hint{font-size:12px;gap:10px;padding:9px}#stats{gap:10px}#stats strong{font-size:27px}.segments button{padding:6px}#panel{padding:14px}.setting{font-size:13px}}
 #airflow{display:flex;align-items:center;gap:6px;margin-top:5px;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
@@ -94,7 +93,16 @@ label{gap:6px}input{accent-color:var(--accent)}
 .crashed #hud{display:none}
 .crashed #shade{backdrop-filter:none;background:linear-gradient(90deg,transparent 30%,#100c11ba);justify-items:end;padding-right:6vw}
 .crashed #modalName{color:#ff7359}
-@media(max-width:1100px){#hint{gap:12px;padding:10px;font-size:13px}}
+@media(max-width:1210px){
+  #hint{gap:10px;padding:8px;font-size:13px}
+  #hint b{gap:5px}
+  #hint kbd{padding:0 4px}
+}
+@media(max-width:1060px){
+  body:not(.touch) #hint{bottom:10px}
+  body:not(.touch) #hud:has(#hint:not([hidden])) :is(#place,#stats){bottom:60px}
+  body:not(.touch) #cue.landing{top:17%;bottom:auto}
+}
 @media(max-width:850px){.crashed #shade{justify-items:center;padding:0;background:#08121b87}}
 @media(max-width:540px){#categories{gap:13px}#categories button{font-size:14px}}
 @media(max-height:650px){#panel{padding:18px}#settings{min-height:0}#panel h1{font-size:38px;margin-bottom:14px}#shade{align-items:safe center}}

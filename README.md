@@ -22,9 +22,9 @@ Olympus follows the E4 trail past Spilios Agapitos and Prionia, then opens into 
 
 Your first jump is a short parachute lesson. Sprint off the deck, deploy when prompted and brake over the grassy ledge. Your first full deployment pays the $40 you need for the Hand-me-down wingsuit.
 
-With a wingsuit, bank into the broad bowl on the left or try the narrow notch on the right for extra cash. After the spires, follow the bends with short taps. Olympus goes left first and Kestrel goes right. Ease off as the valley opens ahead of you.
+In a wingsuit, go left around the first rock for more room or take the narrow gap on the right for extra cash. Fly between the next two rocks. The valley then turns left on Olympus and right on Kestrel. Start your next turn just before you pass each cliff.
 
-Beat 56 seconds to the 2,900 m split and skim the slopes or cliff faces for proximity pay. Land to keep your bonuses. A clean glide with the starter wingsuit lasts about two minutes.
+Fly 2,900 m down the valley in under 43 seconds for a speed bonus. Fly close to the ground or a cliff for extra money. Land safely to keep your bonuses. A clean glide with the starter wingsuit lasts about 100 seconds.
 
 <p align="center">
   <img src="docs/screenshots/kestrel-lake.jpg" width="49%" alt="Approaching the glacial lake on Kestrel Pass">
@@ -40,7 +40,7 @@ Each upgrade has five levels. Tune glide, sprint speed, dive drag, parachute ope
 | --- | --- | --- |
 | Walk and look | WASD and drag | Joystick and swipe |
 | Launch automatically | Hold Shift + W | Hold Run |
-| Bank, dive, flare | A/D, W, S | Stick sideways, up, down |
+| Turn, dive, slow down | A/D, W, S | Stick sideways, up, down |
 | Tuck wings for speed | Hold Shift | Hold Tuck |
 | Deploy parachute | Space | Tap Deploy |
 | Brake for landing | Hold S | Hold Brake |

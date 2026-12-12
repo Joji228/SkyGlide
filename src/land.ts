@@ -128,32 +128,39 @@ function basinFloor(x:number,z:number,y:number){
   const channel=(1-smooth(5,38,riverOffset(x,z)-riverWidth(z)))*smooth(4020,4160,z)*(1-smooth(6190,6520,z))
   return mix(bedHeight,Math.min(bedHeight,-.7+.0031*Math.max(0,z-5050)),channel)
 }
-// Both runs start above a hanging valley. The gorge has two traversable
-// shoulders outside the central channel, separated by broken spurs.
+// The upper river follows the first four turns, then drains to the
+// side of the landing meadows. The trail shader uses the same points.
+export const gorge=[{z:2390,x:0},...bends.slice(0,4),{z:7040,x:0}]
 export function gorgeOffset(z:number){
-  const [a,b]=bends
-  return a.x*smooth(2390,a.z,z)+(b.x-a.x)*smooth(a.z,b.z,z)-b.x*smooth(b.z,6940,z)
+  for(let i=1;i<gorge.length;i++){
+    const a=gorge[i-1],b=gorge[i]
+    if(z<=b.z)return mix(a.x,b.x,smooth(a.z,b.z,z))
+  }
+  return 0
 }
 
-// A rocky shoulder projects into each bend from one side. Vary the
-// ridgeline and the slope, leaving the opposite bank broad and flyable.
+// Alternate rocky ridges on the inside of a turn. A narrow, eroded
+// prow gives way to a broader shoulder as it joins the valley wall.
 function promontory(x:number,z:number,rough:number){
   let peak=0
-  for(let i=0;i<bends.length;i++){
-    const bend=bends[i]
-    if(Math.abs(z-bend.z)>1080)continue
+  for(const bend of bends){
+    const along=z-bend.z
+    if(along< -1050)break
+    if(along>1050)continue
     const inland=(bend.x-x)*Math.sign(bend.x)
-    if(inland<90||inland>1420)continue
-    const root=smooth(90,240,inland)
-    const edge=inland+root*(noise(x/95,z/77)*20+rough*28)
-    const crest=z-bend.z-(edge-220)*(i%2?.29:-.24)-rough*65
-    const width=180+smooth(100,610,edge)*235
+    // Broaden the foot of the pass on the way out of each lower
+    // turn so that there is flat ground for the parachute approach.
+    const toe=bend.z<6400?(olympus?61:50)+.078*Math.abs(along):
+      72+.48*Math.hypot(28,along)
+    if(inland<toe||inland>1460)continue
+    const edge=inland+smooth(toe,toe+95,inland)*(noise(x/95,z/77)*16+rough*20)
+    const crest=along-(edge-155)*.28*Math.sin(bend.z*.005)-rough*58
+    const width=bend.width*.86+smooth(100,670,edge)*178
     const crown=bell(crest/width)
-    const foothills=bell((crest+95)/480)
-    const relief=.9+rough*.25+.16*noise(x/80,z/133)+.1*noise(x/200,z/220)
-    const height=i<2?1360:i===2?610:760
-    const mass=smooth(i<2?101:98,i<2?224:302,edge)*(1-smooth(425,1420,inland))
-    peak=Math.max(peak,height*mass*(.74*crown+.26*foothills)*relief*(1-smooth(750,1060,Math.abs(z-bend.z))))
+    const foothills=bell((crest+95)/440)
+    const relief=1+rough*.12+.092*noise(x/80,z/133)+.07*noise(x/200,z/220)
+    const mass=smooth(toe,toe+98,edge)*(1-smooth(500,1460,inland))
+    peak=Math.max(peak,bend.height*mass*(.86*crown+.14*foothills)*relief*(1-smooth(760,1050,Math.abs(along))))
   }
   return peak
 }
@@ -217,9 +224,19 @@ export function elevation(x:number,z:number){
       y+=smooth(17100,18950,z)*(1390+ridge*345+erosion*3)
     }
   }
-  // Carve the stream through the outer slopes, retaining a lower bypass.
-  const cut=olympus?smooth(35,222,river):z>7000?smooth(88,280,river):1
-  y+=promontory(x,z,rough)*cut
+  // Join the spurs to the surrounding ridges. The outer valley
+  // otherwise becomes a long straight shortcut above the river.
+  const side=smooth(460,990,ax+erosion+ridge*68)
+  const relief=1290*(1-smooth(6800,15000,z))*(1-smooth(970,2310,ax))
+  const outer=side*smooth(3450,6100,z)*relief*(.83+rough*.29+ridge*.23+.22*Math.sin(z*.004+x*.002))
+  // The far shore and the coastal hills turn back in towards the river.
+  const bluff=smooth(395,730,ax+erosion)*(1-smooth(990,1720,ax))*
+    bell((z-12500+.46*x)/580)*(651+erosion*2+ridge*120)
+  const crest=Math.max(outer,bluff)
+  const rockFace=promontory(x,z,rough)
+  const cut=olympus?smooth(12,65,river):
+    1-smooth(6950,7050,z)*(1-smooth(20,88,river-57*smooth(10200,10900,z)))
+  y+=(Math.max(crest,rockFace)+.12*Math.min(crest,rockFace))*cut
   if(olympus&&z>6830&&z<7830){
     // A broad terrace above the fields supports the village on level rock.
     const terrace=Math.max(Math.abs(x-560)/280,Math.abs(z-7330)/500)

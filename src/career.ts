@@ -1,9 +1,9 @@
 import {olympus,rightLine,gapName,landmark} from './course.ts'
 export const rig={name:'Freefall',style:'Parachute only',color:'#ffbd50',price:0,
-  description:'Jump without wings. Deploy over the upper ledge, steer for clear ground and brake before touchdown.'}
+  description:'Open your parachute when asked. Aim for flat grass and brake just before landing.'}
 export const suits=[
-  {name:'Hand-me-down',style:'Patched · forgiving',color:'#66b6b0',price:40,description:'Worn panels leak pressure. Start with the wide bowl on the left and leave room over the trees.'},
-  {name:'Ridge',style:'Agile · tight turns',color:'#5189ff',price:200,description:'Quick to bank and quick to roll level. Make short corrections to slip through the notch on the right.'},
+  {name:'Hand-me-down',style:'Patched · forgiving',color:'#66b6b0',price:40,description:'This worn suit loses height quickly. Go left at the first rock and stay above the trees.'},
+  {name:'Ridge',style:'Agile · tight turns',color:'#5189ff',price:200,description:'Turns quickly. Use short taps to fly through the narrow gap on the right.'},
   {name:'Kestrel',style:'Balanced · all-round',color:'#ff732f',price:740,description:'The original orange suit. Smooth handling and predictable recovery make it a good fit for either route.'},
   {name:'Apex',style:'Race · long range',color:'#ff4444',price:1580,description:'Built for speed and range. Set up turns early and give yourself room to recover from a dive.'}
 ]
@@ -45,15 +45,15 @@ export function equipment(c:Career):Equipment{
 }
 type Flight={throughGap:boolean;progress:number;split:number;lowPay:number;line:string}
 export const challenges=[
-  {name:gapName,goal:'Fly between the spires below 100 m clearance at 2,220 m.',hint:'Crag · Under 100 m',prize:180,
+  {name:gapName,goal:'At 2,220 m, fly between the rocks less than 100 m above the ground.',hint:'Stay below 100 m in the gap',prize:180,
     done:(f:Flight)=>f.throughGap},
-  {name:'Needle thread',goal:'Take the right notch and reach '+landmark+' in your suit.',hint:rightLine+' → '+landmark,prize:230,
+  {name:'Right turn',goal:'Go right at the first rock and reach '+landmark+' in your suit.',hint:'Go right, then reach '+landmark,prize:230,
     done:(f:Flight)=>f.line===rightLine&&f.split>0},
-  {name:'Low line',goal:'Earn $90 in proximity pay on one flight.',hint:'Proximity · $90',prize:320,
+  {name:'Close passes',goal:'Earn $90 in one flight by flying close to cliffs or the ground.',hint:'Earn $90 from close passes',prize:320,
     done:(f:Flight)=>f.lowPay>=90},
-  {name:'Against time',goal:'Reach '+landmark+' in under 46 seconds.',hint:landmark+' · Under 46 s',prize:400,
-    done:(f:Flight)=>f.split>0&&f.split<46},
-  {name:olympus?'Coastal run':'Lake crossing',goal:'Glide 12,400 m down the valley before opening the chute.',hint:'Glide · 12,400 m',prize:550,
+  {name:'Against time',goal:'Reach '+landmark+' in under 35 seconds.',hint:'Reach '+landmark+' in under 35 s',prize:400,
+    done:(f:Flight)=>f.split>0&&f.split<35},
+  {name:olympus?'Coastal run':'Lake crossing',goal:'Glide 12,400 m down the valley before opening the chute.',hint:'Glide 12,400 m',prize:550,
     done:(f:Flight)=>f.progress>=12400}
 ]
 export function collect(c:Career,f:Flight){
@@ -123,15 +123,15 @@ export const money=(n:number)=>'$'+n.toLocaleString('en-US')
 // Reference distances from banked left-bowl runs, in metres before
 // deployment. Show the real equipment trade-off before spending credits.
 const reference=olympus?[
-  [6890,6970,7060,7160,7270,7380],
-  [7860,7990,8140,8290,8440,8590],
-  [8820,8980,9140,9310,9500,9710],
-  [13220,13680,14170,14640,15220,15890]
+  [7090,7170,7250,7350,7450,7560],
+  [8010,8150,8290,8430,8570,8720],
+  [8910,9040,9180,9350,9540,9740],
+  [12670,12980,13420,13910,14320,14810]
 ]:[
-  [7300,7380,7460,7550,7640,7730],
-  [8110,8230,8350,8480,8610,8750],
-  [8980,9130,9280,9460,9660,9860],
-  [12880,13250,13670,14110,14550,15050]
+  [7460,7550,7650,7740,7840,7940],
+  [8370,8490,8610,8740,8880,9020],
+  [9190,9310,9430,9540,9680,9840],
+  [12470,12710,13010,13340,13650,13980]
 ]
 export const estimate=(suit:number,tuning:number)=>reference[suit][tuning]
 export const destinations=[
@@ -142,7 +142,7 @@ export const destinations=[
 ]
 export function coursePay(split:number,progress:number,lowPay:number,landed:boolean){
   const place=destinations.filter(d=>progress>=d.z).pop()
-  const speed=landed&&split>0?Math.max(0,Math.floor(5*(56-split))):0
+  const speed=landed&&split>0?Math.max(0,Math.floor(7*(43-split))):0
   const close=landed?Math.floor(lowPay):0
   const distance=landed&&split>0&&place?place.bonus:0
   return {place,speed,close,distance,total:speed+close+distance}

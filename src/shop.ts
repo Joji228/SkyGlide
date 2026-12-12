@@ -92,8 +92,8 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
     for(const id of ['suits','parts','goals'])get(id+'Tab').setAttribute('aria-pressed',String(page===id))
     get('partsCount').textContent=installed(career)+'/'+capacity
     get('shopNote').textContent=goals?'Land to collect each reward once. All challenges are active, even without a pin.':
-      parts?'Installed upgrades carry over to future suits. Test flights use stock gear.':
-      'First deployment +$40. Land to double distance pay and keep bonuses.'
+      parts?'Upgrades work on all your suits. Practice flights use no upgrades.':
+      'First parachute jump +$40. Land to double distance pay and keep bonuses.'
     const item=parts?track.items[level]:gear(selected)
     const owned=!parts&&selected<=career.highest
     const locked=parts?career.highest<0:selected>career.highest+1
@@ -108,7 +108,7 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
     if(goals){
       const complete=!!(career.badges&(1<<goal))
       action.disabled=complete
-      action.textContent=complete?'Reward collected':career.pin===goal?'Unpin from HUD':'Pin to flight HUD'
+      action.textContent=complete?'Reward collected':career.pin===goal?'Hide during flight':'Show during flight'
       stat.textContent=task.name+' · '+money(task.prize)
       description.textContent=task.goal
       challenges.forEach((c,i)=>{

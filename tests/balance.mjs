@@ -1,7 +1,8 @@
-import {replayBank} from '../src/replay.ts'
-import {leftLine,rightLine} from '../src/course.ts'
-import {Pilot,step,freefallCue} from '../src/sim.ts'
-import {reward,coursePay,readCareer,chooseSuit,collect,suits,tracks} from '../src/career.ts'
+if(process.argv[2]==='kestrel')globalThis.location={search:'?map=kestrel'}
+const {replayBank}=await import('../src/replay.ts')
+const {leftLine,rightLine}=await import('../src/course.ts')
+const {Pilot,step,freefallCue}=await import('../src/sim.ts')
+const {reward,coursePay,readCareer,chooseSuit,collect,suits,tracks}=await import('../src/career.ts')
 
 // Scripted inputs measure sensitivity and progression. They are not player data.
 function play({suit=0,side=-1,a=0,b=0,tilt=0,drop=.4,brake=.4,dive=0,standard=false,walkFirst=false,rank=0,correct=false}={}){
@@ -11,7 +12,7 @@ function play({suit=0,side=-1,a=0,b=0,tilt=0,drop=.4,brake=.4,dive=0,standard=fa
   while(!p.move(1,0,0,step,true))if(++n>480)throw Error('Failed to launch')
   p.action()
   const west=side<0
-  let bankKey=0
+  let bankKey=0,nextLook=0
   let pull=Infinity,slow=Infinity,correction=0,correctUntil=0
   for(let i=0;i<34000&&!p.reason;i++){
     const t=i*step
@@ -23,7 +24,8 @@ function play({suit=0,side=-1,a=0,b=0,tilt=0,drop=.4,brake=.4,dive=0,standard=fa
       correction=hint.endsWith('left')?-1:hint.endsWith('right')?1:0
       correctUntil=t+.5
     }
-    if(i%42===0&&p.z>=2350){
+    if(p.z>=2350&&p.elapsed>=nextLook){
+      nextLook=p.elapsed+.35
       const hint=p.bendHint()
       bankKey=hint.endsWith('left')?-1:hint.endsWith('right')?1:0
     }

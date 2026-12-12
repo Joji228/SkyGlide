@@ -76,7 +76,8 @@ if(hosted){
   await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>60,null,{timeout:6000})
   console.log('PASS public URL, cheat code, shop and live launch')
 }
-await page.goto(hosted?site+'?check='+Date.now()+'#test':new URL('../dist/index.html#test',import.meta.url).href)
+const local=arg.startsWith('bench-kestrel')?'../dist/index.html?map=kestrel#test':'../dist/index.html#test'
+await page.goto(hosted?site+'?check='+Date.now()+'#test':new URL(local,import.meta.url).href)
 await page.waitForFunction(()=>window.study,{},{timeout:12000})
 const gpu=await page.evaluate(()=>{let gl=document.querySelector('canvas').getContext('webgl2');return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)})
 console.log(gpu)
@@ -513,6 +514,11 @@ if(arg==='maps'||arg==='online-maps'){
   for(const time of [9,20,36,50,59,78,96,115,132,157]){
     await page.evaluate(t=>study.run(-.4,t),time)
     await view('olympus'+time)
+    if(time===9){
+      assert.equal(await page.textContent('#cue'),'Left is wider · Right pays more')
+      assert.match(await page.textContent('#hint'),/Slow down.*Turn.*Speed up.*Parachute/)
+      assert.ok(await page.evaluate(()=>study.pilot.pace>=1.5))
+    }
   }
   const bank=async()=>{
     const [sum,total,balance]=await page.evaluate(()=>{
@@ -628,14 +634,17 @@ if(arg==='audit'){
   await page.locator('#restart').click()
   await atSummit()
   await sprint()
-  await page.waitForFunction(()=>study.pilot.mode==='fly'&&!document.querySelector('#hint').textContent.includes('Chute'))
-  await page.waitForFunction(()=>document.querySelector('#hint').textContent.includes('Chute'))
+  await page.waitForFunction(()=>study.pilot.mode==='fly'&&!document.querySelector('#hint').textContent.includes('Parachute'))
+  await page.waitForFunction(()=>document.querySelector('#hint').textContent.includes('Parachute'))
   for(const width of [1280,1024,960,900,800,640]){
     await page.setViewportSize({width,height:600})
     const clashes=await page.evaluate(()=>{
       const rect=id=>document.getElementById(id).getBoundingClientRect()
       const intersect=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top
-      return ['place','stats'].filter(id=>intersect(rect(id),rect('hint')))
+      const pilot={left:innerWidth*.42,right:innerWidth*.58,top:innerHeight*.47,bottom:innerHeight*.72}
+      const hits=['place','stats'].filter(id=>intersect(rect(id),rect('hint')))
+      if(intersect(pilot,rect('hint')))hits.push('pilot')
+      return hits
     })
     assert.deepEqual(clashes,[],'Overlapping HUD at '+width+'px')
   }
@@ -737,7 +746,7 @@ if(arg.startsWith('bench')){
   await page.evaluate(sync=>study.sync(sync),arg.includes('sync'))
   const results=[]
   for(const quality of [1,2,0]){
-    for(const seconds of [-1,11,45]){
+    for(const seconds of [-1,11,45,80]){
       const r=await page.evaluate(async({quality,seconds})=>{
         study.setQuality(quality)
         const canvas=document.querySelector('canvas')

@@ -235,7 +235,7 @@ test('both routes work and the notch returns extra distance',()=>{
   assert.equal(a.line,leftLine);assert.equal(b.line,rightLine)
   assert.ok(a.range>8000&&b.range>a.range)
   for(const p of [a,b]){
-    assert.ok(p.elapsed<180&&p.elapsed>120)
+    assert.ok(p.elapsed<125&&p.elapsed>90)
     assert.ok(p.maxSpeed*3.6>240&&p.maxSpeed*3.6<270)
   }
 })
@@ -269,7 +269,7 @@ test('a running launch unlocks different destinations and matches the shop estim
       p.tick(replayBank(p,i*step,-.4),p.mode==='chute'&&p.clear<=20?-1:0)
       if(!pull&&p.mode==='chute')pull=p.elapsed
     }
-    assert.ok(pull>=90)
+    assert.ok(pull>=90&&pull<130,`Unexpected glide duration ${pull}`)
     assert.equal(p.reason,'Landed')
     assert.ok(Math.abs(estimate(suit,tuning)-p.range)<25)
     assert.ok(p.split>0)
@@ -347,26 +347,83 @@ test('coasting after the opening spires cannot complete either standard line',()
     let cue=0
     for(let i=0;i<13000&&!p.reason;i++){
       p.tick(p.z<2340?replayBank(p,i*step,bank):0,0)
-      if(!cue&&p.bendHint().includes('Bank'))cue=p.elapsed
+      if(!cue&&p.bendHint().includes('Turn'))cue=p.elapsed
     }
-    assert.ok(cue>0&&p.elapsed-cue>=7)
-    assert.ok(p.z>3000&&p.z<bends[1].z+400)
+    assert.ok(cue>0&&p.elapsed-cue>=4)
+    assert.ok(p.z>2750&&p.z<bends[0].z+150)
     assert.ok(['Wing contact','Terrain impact','Tree contact'].includes(p.reason))
   }
 })
+test('more turns are needed after the first bend, including above the lower valley in Apex',()=>{
+  for(const suit of [0,1,2,3])for(const rank of [0,5]){
+    const p=Object.assign(new Pilot(),{suit,tuning:rank,boots:rank})
+    for(let i=0;i<400&&!p.move(1,0,0,step,true);i++){}
+    assert.ok(p.edge)
+    p.action()
+    // Let go after the pilot has begun to turn. Retain the actual roll,
+    // direction and speed. Keep the final approach clear for deployment.
+    const count=[2,3,4,8][suit]
+    for(const bend of bends.slice(0,count)){
+      while(p.mode==='fly'&&p.z<bend.z+60&&p.clock<260)p.tick(replayBank(p,Math.round(p.clock/step)*step,-.4),0)
+      assert.equal(p.mode,'fly')
+      const idle=Object.assign(new Pilot(),p)
+      while(idle.mode==='fly'&&idle.elapsed-p.elapsed<35)idle.tick(0,0)
+      assert.ok(['Wing contact','Terrain impact','Tree contact'].includes(idle.reason),
+        `Coasted through the valley in suit ${suit} level ${rank} from ${bend.z} m`)
+    }
+  }
+})
+test('turn hints leave time for a delayed key press and release on every suit',()=>{
+  for(const suit of [0,1,2,3])for(const rank of [0,5])for(const bank of [-.4,.24]){
+    const p=Object.assign(new Pilot(),{suit,tuning:rank,boots:rank,brakes:rank,slider:rank})
+    for(let i=0;i<400&&!p.move(1,0,0,step,true);i++){}
+    p.action()
+    // Sample at the HUD refresh rate. React to the last visible hint
+    // after 310 ms, using only full key presses or releases.
+    const pending=[]
+    let read=0,key=0
+    for(let i=0;i<32000&&!p.reason;i++){
+      if(p.z>=2350&&p.mode==='fly'){
+        if(p.elapsed>read){
+          const cue=p.bendHint()
+          pending.push([p.elapsed+.31,cue==='Turn left'?-1:cue==='Turn right'?1:0])
+          read=p.elapsed+.08
+        }
+        if(pending.length&&p.elapsed>=pending[0][0])key=pending.shift()[1]
+      }
+      const turn=p.mode==='chute'?0:p.z>=2350?key:replayBank(p,i*step,bank)
+      p.tick(turn,p.mode==='chute'&&p.clear<=20?-1:0)
+    }
+    assert.equal(p.reason,'Landed',JSON.stringify({suit,rank,bank,z:p.z}))
+  }
+})
+test('glide speeds up after launch but opens and lands at normal speed',()=>{
+  const p=start()
+  assert.equal(p.pace,1)
+  for(let n=0;n<8*120;n++)p.tick(0,0)
+  assert.ok(p.pace>=1.5&&p.elapsed<6.4)
+  p.action()
+  for(let n=0;n<120;n++)p.tick(0,0)
+  assert.equal(p.pace,1)
+  const rig=Object.assign(start(),{suit:-1})
+  for(let n=0;n<8*120;n++)rig.tick(0,0)
+  assert.equal(rig.pace,1)
+})
 test('guidance changes sides between bends and quiets down on a good line',()=>{
-  const p=new Pilot()
+  const p=start()
   for(const b of bends){
-    Object.assign(p,{z:b.z-900,x:0,speed:60})
+    Object.assign(p,{z:b.z-660,x:0,speed:60})
     assert.ok(p.bendHint().endsWith(b.x<0?'left':'right'))
     p.x=b.x
     assert.equal(p.bendHint(),'')
   }
+  p.mode='chute';p.x=0
+  assert.equal(p.bendHint(),'')
 })
 test('a fast pass beside a rock face scores even with open air below',()=>{
   const b=bends[0]
   const side=Math.sign(b.x)
-  const p=Object.assign(start(),{speed:65,sink:20,clock:60,z:b.z,x:b.x-side*135})
+  const p=Object.assign(start(),{speed:65,sink:20,clock:60,z:b.z,x:b.x-side*92})
   const wall=ground(p.x-side*42,p.z)
   p.y=wall-80
   p.tick(0,0)

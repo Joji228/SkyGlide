@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 
 const mode=process.argv[2]||'play'
+const kestrel=process.argv[3]==='kestrel'
 const base=mode==='online'?'https://joji228.github.io/SkyGlide/?touch='+Date.now():
-  new URL('../dist/index.html',import.meta.url).href
+  new URL('../dist/index.html',import.meta.url).href+(kestrel?'?map=kestrel':'')
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--mute-audio']})
 mkdirSync('test-output',{recursive:true})
 try{
@@ -142,7 +143,7 @@ try{
     await release()
     await shot('touchdown')
     const result=await page.evaluate(()=>[study.pilot.reason,study.pilot.range,JSON.parse(localStorage['skyglide-career-1']).credits])
-    console.log('Muses bowl, touch only',result)
+    console.log(kestrel?'Kestrel Pass':'Mount Olympus','touch only',result)
     assert.equal(result[0],'Landed')
     assert.ok(result[1]>6100&&result[2]>450)
   }else if(mode==='crag'){

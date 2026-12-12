@@ -1,6 +1,6 @@
-import {olympus,launchHeight,bends} from './course.ts'
+import {olympus,launchHeight} from './course.ts'
 import * as T from 'three'
-import {east,north,nx,nz,heights,rng,trees,mix,smooth,lakeLevel} from './land.ts'
+import {east,north,nx,nz,heights,rng,trees,mix,smooth,lakeLevel,gorge} from './land.ts'
 import {treesGeometry} from './models'
 
 export const sun=new T.Vector3(.69,.48,-.55).normalize()
@@ -40,9 +40,8 @@ const common=`
   const bool greece=${olympus};
   const float summit=${launchHeight.toFixed(1)};
   float gorge(float d){
-    float shift=${bends[0].x}.0*smoothstep(2390.,${bends[0].z}.0,d)
-      +(${bends[1].x-bends[0].x}.0)*smoothstep(${bends[0].z}.0,${bends[1].z}.0,d)
-      -(${bends[1].x}.0)*smoothstep(${bends[1].z}.0,6940.,d);
+    float shift=0.;
+    ${gorge.slice(1).map((b,i)=>`shift+=(${b.x-gorge[i].x}.0)*smoothstep(${gorge[i].z}.0,${b.z}.0,d);`).join('\n    ')}
     return shift+48.*sin(d*.0042)+18.*sin(d*.012)-391.*smoothstep(5850.,6980.,d);}
   uniform sampler2D grain;
   uniform vec3 sunlight;
@@ -226,7 +225,9 @@ const landFrag=common+`
       }
     }
     #endif
-    float depth=dist*.000177+max(0.,1100.-pos.y)*.000067;
+    // Local haze separates overlapping cliffs in the tight turns.
+    float valleyMist=smoothstep(2300.,3100.,d)*(1.-smoothstep(10200.,13800.,d));
+    float depth=dist*.000177+max(0.,1100.-pos.y)*.000067+.23*valleyMist*smoothstep(100.,1400.,dist);
     vec3 mist=mix(vec3(.41,.609,.76),horizon(dir),smoothstep(400.,8500.,dist));
     col=mix(col,mist,1.-exp(-depth));
     col+=vec3(.18,.108,.042)*pow(max(0.,dot(dir,sunlight)),6.);

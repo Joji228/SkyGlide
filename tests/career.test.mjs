@@ -104,9 +104,9 @@ test('tuning carries over between suits and stops at the last upgrade',()=>{
 })
 test('speed, proximity and far bank pay only after landing',async()=>{
   const {coursePay}=await import('../src/career.ts')
-  assert.equal(coursePay(42,12500,46.8,false).total,0)
-  assert.equal(coursePay(42,12500,46.8,true).total,70+180+46)
-  assert.equal(coursePay(58,3100,6.4,true).total,6)
+  assert.equal(coursePay(33,12500,46.8,false).total,0)
+  assert.equal(coursePay(33,12500,46.8,true).total,70+180+46)
+  assert.equal(coursePay(43,3100,6.4,true).total,6)
   assert.equal(coursePay(0,0,0,true).total,0)
 })
 test('all equipment lines are independent, persistent and capped',()=>{
@@ -128,7 +128,7 @@ test('all equipment lines are independent, persistent and capped',()=>{
 })
 test('challenge prizes can stack and cannot be claimed again after reloading',()=>{
   const c=readCareer('{"highest":2,"equipped":1,"pin":1}')
-  const f={throughGap:true,split:45.99,progress:3300,line:rightLine,lowPay:89.99}
+  const f={throughGap:true,split:34.99,progress:3300,line:rightLine,lowPay:89.99}
   assert.deepEqual(collect(c,f).map(t=>t.prize),[180,230,400])
   assert.equal(c.pin,-1)
   const reload=readCareer(JSON.stringify(c))

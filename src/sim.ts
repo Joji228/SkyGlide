@@ -1,4 +1,4 @@
-import {launchHeight,rise,leftLine,rightLine,gapName,bends} from './course.ts'
+import {launchHeight,rise,leftLine,rightLine,bends} from './course.ts'
 import {canopy,fly,freefall,windAt} from './air.ts'
 import {sprintSpeed} from './gear.ts'
 import {clamp,footing,ground,hitsTree,isWater,lakeLevel,props,smooth,mix,surface} from './land.ts'
@@ -6,7 +6,6 @@ export const step=1/120
 export const autoHeight=115
 export const freefallHeight=1318+rise
 export const freefallCue=freefallHeight+45
-const runout={z:12700,x:0,name:'Open ground'}
 export const meadow=2900
 export const startZ=-12
 export type Mode='walk'|'fly'|'chute'|'end'
@@ -29,7 +28,11 @@ export class Pilot {
   get edge(){return this.mode==='walk'&&this.z>-.64&&Math.abs(this.x)<1.86}
   // Compress the long glide, fading back to real time as the lines load.
   // All physics steps remain 1/120 s, independent of display refresh rate.
-  get pace(){return this.suit<0?1:1+.18*smooth(.5,3,this.clock)*(1-smooth(0,.35,this.opening))}
+  get pace(){
+    if(this.suit<0||this.opening>=.35)return 1
+    const cruise=.2+.33*smooth(150,300,this.y)
+    return 1+cruise*smooth(.5,4,this.clock)*(1-smooth(0,.35,this.opening))
+  }
   get spanScale(){return 1-.29*this.tuck}
   get canDeploy(){return this.mode==='fly'&&this.clock>1.3}
   // Give steep dives more warning. At normal glide speed this leaves
@@ -43,27 +46,25 @@ export class Pilot {
   get stepLength(){return mix(.78,1.32,this.run)+.47*smooth(4,8.85,this.push)}
   get stance(){return mix(.51,.265,this.run)-.072*smooth(4,8.85,this.push)}
   get spring(){return this.run*smooth(-2.75,-1.42,this.z)*(1-smooth(-1.42,-.64,this.z))}
-  // Coach the approach, never override the player's steering. Project the
-  // current ground track only while level enough to hold that course.
   cragHint(){
     if(this.z<1210||this.z>1840||Math.cos(this.heading)<.75||Math.abs(this.roll)>.32)return ''
     const crossing=this.x+(2220-this.z)*Math.tan(this.heading)
-    if(crossing< -60)return gapName+' · Ease right'
-    if(crossing>74)return gapName+' · Ease left'
-    return this.z<1560?gapName+' · Aim between the spires':''
+    if(crossing< -60)return 'Turn right'
+    if(crossing>74)return 'Turn left'
+    return this.z<1560?'Fly between the rocks':''
   }
   // Estimate where the current bank will carry the pilot after release.
-  // Leave a wide deadband: the whole valley is usable, not just its centre.
+  // At high speed, start the next turn before passing the tip of the ridge.
   bendHint(){
-    if(this.z<2350||Math.cos(this.heading)<.62)return ''
-    const bend=bends.find(b=>b.z>this.z+115)??runout
-    if(bend===runout&&this.z>13400)return ''
-    const distance=bend.z-this.z
-    const heading=this.heading+.42*9.81*this.lift*Math.sin(this.roll)/Math.max(20,this.speed)
-    const error=bend.x-this.x-Math.max(330,distance-120)*Math.tan(heading)
-    const margin=bend===runout?Math.max(90,distance*.08):clamp(distance*.066,46,126)
-    if(Math.abs(error)<margin)return Math.abs(this.roll)>.32?bend.name+' · Ease off':''
-    return bend.name+(error<0?' · Bank left':' · Bank right')
+    if(this.mode!=='fly'||this.z<2350||Math.cos(this.heading)<.62)return ''
+    const bend=bends.find(b=>b.z>this.z+this.speed*this.speed*.04)
+    if(!bend&&this.z>15000)return ''
+    const distance=Math.max(270,(bend?.z??15600)-this.z)
+    const heading=this.heading+.55*9.81*this.lift*Math.sin(this.roll)/Math.max(20,this.speed)
+    const error=(bend?.x??0)-this.x-distance*Math.tan(heading)
+    const margin=clamp(distance*.065,32,90)
+    if(Math.abs(error)<margin)return Math.abs(this.roll)>.32?'Stop turning':''
+    return error<0?'Turn left':'Turn right'
   }
   // Advisory only. Project the current glide over the terrain at HUD frequency.
   terrainAhead(){
@@ -138,7 +139,7 @@ export class Pilot {
   // A pair of probes across the flight path only runs near the bends.
   private proximity(){
     const below=1-smooth(10,110,this.clear)
-    if(below>=.5||this.z<2800||this.z>11100)return below
+    if(below>=.5||this.z<2800||this.z>14500)return below
     const dx=42*Math.cos(this.heading),dz=42*Math.sin(this.heading)
     const wall=Math.max(ground(this.x+dx,this.z-dz),ground(this.x-dx,this.z+dz))
     return Math.max(below,.5*smooth(-10,65,wall-this.y))

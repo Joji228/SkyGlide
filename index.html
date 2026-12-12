@@ -54,7 +54,7 @@
         <path fill="#2c514a" d="M0 66 64 85 105 75 172 97 226 85 300 76V108H0"/>
       </svg>
       <small>Greece · 2,918 m</small><strong>Mount Olympus</strong>
-      <span>Mytikas to the Aegean via Enipeas gorge</span>
+      <span>Long turns through the Enipeas gorge</span>
     </a>
     <a id="kestrel" href="?map=kestrel">
       <svg viewBox="0 0 300 108" aria-hidden="true">
@@ -65,7 +65,7 @@
         <path fill="#6ba6b8" d="M86 108 155 94 201 96 184 100 256 108"/>
       </svg>
       <small>Alps · 3,340 m</small><strong>Kestrel Pass</strong>
-      <span>Split Crag, pine valleys and a glacial lake</span>
+      <span>Tighter turns and a lake to cross</span>
     </a>
   </nav>
   <p>Changing mountains starts a new run. Your gear and wallet travel with you.</p>
@@ -103,7 +103,7 @@
     <div id="hint"></div>
     <div id="stats" hidden>
       <div id="telemetry">
-        <div><strong id="height">0</strong> m<small>Clearance</small></div>
+        <div><strong id="height">0</strong> m<small>Height</small></div>
         <div><strong id="sink">0</strong> m/s<small>Vertical</small></div>
       </div>
       <div id="dial">
@@ -161,12 +161,12 @@
           <label class="setting touchOnly">Stick sensitivity<input id="stickGain" type="range" min="0.6" max="1.5" step="0.05"><output for="stickGain"></output></label>
           <label class="setting touchOnly">Left-handed buttons <input id="swap" type="checkbox"></label>
           <label class="setting">Auto deploy <input id="assist" type="checkbox"></label>
-          <p><span class="desktopOnly">Press Space</span><span class="touchOnly">Tap Deploy</span> to open your parachute. Auto deploy can help on the first jump and in the lower valley. Watch for rising terrain.</p>
+          <p><span class="desktopOnly">Press Space</span><span class="touchOnly">Tap Deploy</span> to open your parachute. Auto deploy can help on the first jump and in the lower valley. Steer around rocks yourself.</p>
         </div>
         <div id="displaySettings" hidden>
           <div class="setting">Graphics <div class="segments" id="quality"><button>Low</button><button>Medium</button><button>High</button></div></div>
           <label class="setting">Steady camera <input id="motion" type="checkbox"></label>
-          <label class="setting">Show control hints <input id="hints" type="checkbox"></label>
+          <label class="setting">Show controls and turn hints <input id="hints" type="checkbox"></label>
           <label class="setting">Blood effects <input id="blood" type="checkbox"></label>
         </div>
         <div id="audioSettings" hidden>
@@ -178,17 +178,17 @@
         <div id="guide" hidden>
           <div class="touchOnly">
             <p><b>Summit</b> · Drag the stick to walk. Swipe to look. Hold Run down the deck to take off automatically.</p>
-            <p><b>Flight</b> · Steer sideways, push up to dive and pull down to slow. Hold Tuck for speed at the cost of height. Bank left into the bowl or right through the notch.</p>
+            <p><b>Flight</b> · Move the stick left or right to turn. Push up to dive or down to slow down. Hold Tuck for speed. Let go before a turn.</p>
             <p><b>Parachute</b> · Tap Deploy. Steer with the stick, hold Dive for speed and hold Brake near the ground.</p>
           </div>
           <div class="desktopOnly">
           <p><b>Summit</b> · WASD to walk, drag to look. Hold Shift + W to run off the deck and launch.</p>
-          <p><b>Flight</b> · A / D to bank, W to dive, S to slow down. Hold Shift to tuck your wings for speed. Release to regain lift. Fly left into the bowl or right through the notch.</p>
-          <p><b>Parachute</b> · Space to deploy. A / D to turn, W for a steep dive. Release W before landing, then hold S to brake.</p>
+          <p><b>Flight</b> · A / D to turn, W to dive, S to slow down. Hold Shift for speed. Let go before a turn.</p>
+          <p><b>Parachute</b> · Press Space to open. A / D to turn, W for a steep dive. Release W before landing, then hold S to brake.</p>
           <p><b>Shortcuts</b> · R to return to the summit, G shop, M mute, F fullscreen, Esc pause.</p>
           </div>
-          <p><b>Valley bends</b> · Follow the open side of each ridge. Use short banks, then steer back as you clear the rock. Switch off hints to read the terrain yourself.</p>
-          <p><b>Bonuses</b> · Reach the 2,900 m split in under 56 seconds. Skim the slopes or fly beside a cliff for proximity pay. Land to bank your bonuses.</p>
+          <p><b>Turns</b> · Go left around the first rock for more room, or right for extra money. Fly between the next two rocks. Start each turn just before you pass a cliff.</p>
+          <p><b>Bonuses</b> · Fly 2,900 m down the valley in under 43 seconds. Fly close to the ground or a cliff for extra money. Land safely to keep your bonuses.</p>
         </div>
       </div>
       <div class="destinations"><button id="menuShop">Suit shop</button><button id="menuMaps">Maps</button></div>

@@ -17,16 +17,28 @@ export function region(z:number){
   return regions[0][1]
 }
 
-// Down-valley distance and lateral position of the open side of each spur.
-// The first two follow the gorge. The lower two flank the landing meadows.
+// Centre of the clear passage, with the height and reach of each spur.
+// The lake opens out between the last two headlands at Kestrel.
 export const bends=olympus?[
-  {z:3690,x:-245,name:'Enipeas'},
-  {z:5570,x:220,name:'Myli bend'},
-  {z:8210,x:-168,name:'Foothills'},
-  {z:10300,x:185,name:'Pieria ridge'}
+  {z:3370,x:-205,height:980,width:220},
+  {z:4530,x:158,height:1390,width:180},
+  {z:5460,x:-124,height:1320,width:150},
+  {z:6590,x:184,height:1620,width:188},
+  {z:7750,x:-174,height:1480,width:180},
+  {z:8870,x:146,height:1320,width:156},
+  {z:10260,x:-213,height:1120,width:223},
+  {z:11360,x:135,height:920,width:168},
+  {z:12690,x:-182,height:650,width:185},
+  {z:14170,x:168,height:430,width:220}
 ]:[
-  {z:3850,x:248,name:'Pine bend'},
-  {z:5800,x:-230,name:'Narrows'},
-  {z:8410,x:178,name:'River bend'},
-  {z:10380,x:-168,name:'Lake point'}
+  {z:3180,x:193,height:1090,width:171},
+  {z:4140,x:-145,height:1310,width:150},
+  {z:5210,x:172,height:1640,width:168},
+  {z:6130,x:-133,height:1800,width:146},
+  {z:7170,x:172,height:1820,width:190},
+  {z:8130,x:-152,height:1560,width:157},
+  {z:9400,x:206,height:1380,width:196},
+  {z:10570,x:-188,height:1130,width:196},
+  {z:12340,x:245,height:875,width:266},
+  {z:13630,x:-185,height:490,width:181}
 ]
