@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Pilot,step} from '../src/sim.ts'
+import {Pilot,step,freefallCue} from '../src/sim.ts'
 import {east,north,nx,heights,ground,hitsTree,trees,lakeLevel,isWater} from '../src/land.ts'
 const start=()=>{
   const p=new Pilot()
@@ -242,14 +242,92 @@ test('diving trades altitude for speed, then flaring spends speed',()=>{
   for(let i=0;i<350;i++)b.tick(0,-1)
   assert.ok(b.sink<sink-5)
 })
-test('deployment locks distance, opening spans several steps',()=>{
+test('line stretch precedes inflation and deployment locks distance',()=>{
   const p=start()
   for(let i=0;i<1200;i++)p.tick(0,0)
-  p.action();const meters=p.range
-  for(let i=0;i<100;i++)p.tick(0,0)
-  assert.ok(p.opening>0&&p.opening<1)
+  p.action();const meters=p.range,initial=p.speed
+  for(let i=0;i<36;i++)p.tick(0,0)
+  assert.ok(p.opening>0&&p.opening<.18&&p.speed===initial)
+  for(let i=0;i<64;i++)p.tick(0,0)
+  assert.ok(p.opening>.42&&p.opening<.5&&p.speed<initial&&p.canopyPitch<-.1)
   for(let i=0;i<200;i++)p.tick(0,0)
-  assert.equal(p.opening,1);assert.equal(p.range,meters);assert.ok(p.speed<14)
+  assert.equal(p.opening,1);assert.equal(p.range,meters);assert.ok(p.speed>16&&p.speed<19)
+})
+test('the first jump can land on the upper shelf with assist or a manual pull',()=>{
+  for(const push of [0,1.85,4.65]){
+    for(const assist of [true,false]){
+      const p=Object.assign(new Pilot(),{suit:-1,push,z:-.42})
+      p.action()
+      for(let i=0;i<3600&&p.mode!=='end';i++){
+        if(!assist&&i===1200)p.action()
+        p.tick(0,p.mode==='chute'&&p.clear<22?-1:0,step,assist)
+      }
+      assert.equal(p.reason,'Landed')
+      assert.ok(p.range>50&&p.range<100&&p.z<180)
+      assert.equal(p.left+p.right+p.tail,0)
+    }
+  }
+})
+test('a range of reaction times to the manual cue reaches the first landing',()=>{
+  for(const push of [0,1.85,4.65])for(const pitch of [-1,0,1]){
+    for(const delay of [0,.25,.5,.75,1]){
+      const p=Object.assign(new Pilot(),{suit:-1,push,z:-.42})
+      p.action()
+      let cue=Infinity
+      for(let n=0;n<3000&&!p.reason;n++){
+        if(p.y<freefallCue)cue=Math.min(cue,p.clock)
+        if(p.canDeploy&&p.clock>=cue+delay)p.action()
+        p.tick(0,p.mode==='fly'?pitch:p.clear<=22?-1:0,step,false)
+      }
+      assert.equal(p.reason,'Landed',JSON.stringify({push,pitch,delay,z:p.z}))
+    }
+  }
+})
+test('freefall responds to body position and missing the pull results in impact',()=>{
+  const fall=(bank,pitch)=>{
+    const p=Object.assign(start(),{suit:-1})
+    for(let i=0;i<960;i++)p.tick(bank,pitch,step,false)
+    return p
+  }
+  assert.ok(fall(-.3,0).x<-10&&fall(.3,0).x>10)
+  assert.ok(fall(0,1).sink>fall(0,-1).sink+9)
+  const p=fall(0,0)
+  for(let i=0;i<600&&p.mode!=='end';i++)p.tick(0,0,step,false)
+  assert.equal(p.reason,'Terrain impact');assert.equal(p.opening,0)
+  assert.ok(p.sink>45)
+})
+test('the four suits trade bank response against cruising speed',()=>{
+  const [patched,ridge,kestrel,apex]=[0,1,2,3].map(suit=>{
+    const p=Object.assign(start(),{suit})
+    for(let i=0;i<1440;i++)p.tick(0,0)
+    for(let i=0;i<18;i++)p.tick(1,1)
+    return p
+  })
+  assert.ok(patched.roll<apex.roll&&apex.roll<kestrel.roll&&kestrel.roll<ridge.roll)
+  assert.ok(ridge.trim>kestrel.trim&&kestrel.trim>patched.trim)
+  assert.ok(run(-.4,true,120,3).maxSpeed>run(-.4,true,120,1).maxSpeed+3)
+})
+test('the open canopy drifts, rolls in gusts and banks into a turn',async()=>{
+  const {canopy}=await import('../src/air.ts')
+  const p=Object.assign(descending(0,200,3800),{speed:17,sink:11,windX:4,windZ:-2,buffet:.4})
+  for(let i=0;i<120;i++)canopy(p,0,0,step)
+  assert.ok(Math.abs(p.x-4)<1e-8&&Math.abs(p.z-3798)<1e-8)
+  assert.ok(p.canopyRoll>.05&&p.heading>0)
+  for(let i=0;i<120;i++)canopy(p,-1,0,step)
+  assert.ok(p.canopyRoll<-.4&&p.heading<-.3&&p.sink>13)
+})
+test('a canopy dive builds speed and a timely brake recovers on either route',()=>{
+  for(const bank of [-.4,.24]){
+    const p=start()
+    let dive=false
+    for(let i=0;i<15000&&p.mode!=='end';i++){
+      p.tick(route(i*step,bank),p.mode==='chute'?(p.clear<22?-1:1):0)
+      if(p.speed>26&&p.sink>22&&p.canopyPitch>.4)dive=true
+    }
+    assert.ok(dive&&p.canopyPitch<-.1&&p.sink<5)
+    assert.equal(p.reason,'Landed')
+    assert.ok(p.clock<run(bank).clock-2)
+  }
 })
 test('aggressive alternating controls stay finite and bounded',()=>{
   for(let j=1;j<=16;j++){

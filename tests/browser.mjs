@@ -11,6 +11,29 @@ const failures=[]
 page.on('pageerror',e=>{failures.push(e.message);console.log(String(e))})
 page.on('console',e=>{if(e.type()==='error'||e.type()==='warning'){console.log(e.text().slice(0,2000));if(e.type()==='error')failures.push(e.text())}})
 const hosted=arg.startsWith('online')
+if(arg==='audio'){
+  await page.addInitScript(()=>{
+    // Measure the actual Web Audio output before headless Chrome's mute.
+    const make=AudioContext.prototype.createDynamicsCompressor
+    AudioContext.prototype.createDynamicsCompressor=function(){
+      const out=make.call(this),meter=this.createAnalyser()
+      meter.fftSize=4096
+      const data=new Float32Array(meter.fftSize)
+      out.connect(meter)
+      window.rms=()=>{
+        meter.getFloatTimeDomainData(data)
+        return Math.sqrt(data.reduce((sum,v)=>sum+v*v,0)/data.length)
+      }
+      return out
+    }
+  })
+}
+if(!hosted&&arg!=='shop'&&arg!=='freefall'){
+  // Start route and regression cases from a legacy save with the first suit.
+  await page.addInitScript(()=>{
+    if(!localStorage.getItem('skyglide-career-1'))localStorage.setItem('skyglide-career-1',JSON.stringify({highest:0,equipped:0,credits:0,tuning:0}))
+  })
+}
 const site='https://joji228.github.io/SkyGlide/'
 if(hosted){
   const response=await page.goto(site)
@@ -33,13 +56,104 @@ const view=async name=>{
   await page.screenshot({path:'test-output/'+name+'.jpg',quality:90})
   console.log(name,await page.evaluate(()=>[study.fps,study.pilot.mode,study.info.calls,study.info.triangles]))
 }
+if(arg==='audio'){
+  await page.keyboard.press('r')
+  await page.keyboard.press('Space')
+  const sample=async()=>{
+    await page.waitForTimeout(460)
+    return page.evaluate(()=>window.rms())
+  }
+  const launch=await sample()
+  await page.evaluate(()=>study.run(-.4,15))
+  const flight=await sample()
+  await page.keyboard.press('m')
+  const muted=await sample()
+  await page.keyboard.press('m')
+  const restored=await sample()
+  await page.keyboard.press('Space')
+  await page.waitForFunction(()=>study.pilot.opening===1)
+  const gliding=await sample()
+  await page.keyboard.press('Escape')
+  const paused=await sample()
+  console.log('Final mix RMS', {launch,flight,muted,restored,gliding,paused})
+  assert.ok(flight>.005&&restored>.005&&gliding>.001)
+  assert.ok(muted<.0001&&paused<.0001)
+}
+if(arg==='freefall'){
+  await page.setViewportSize({width:1280,height:720})
+  const key=k=>page.keyboard.press(k)
+  const click=id=>page.locator('#'+id).click()
+  const tab=name=>page.locator('[aria-controls='+name+'Settings]').click()
+  await key('r')
+  await key('Space')
+  await view('fall-jump')
+  await page.waitForFunction(()=>study.pilot.clock>4)
+  await view('fall')
+  await page.waitForFunction(()=>document.querySelector('#cue').textContent.includes('Space'))
+  await view('deploy-now')
+  await key('Space')
+  await view('opening')
+  await page.waitForFunction(()=>study.pilot.opening===1,null,{timeout:3500})
+  await view('open')
+  await page.waitForFunction(()=>study.pilot.clear<=22)
+  await page.keyboard.down('s')
+  await page.waitForFunction(()=>study.pilot.mode==='end')
+  await page.keyboard.up('s')
+  await view('first-result')
+  assert.equal(await page.evaluate(()=>study.pilot.reason),'Landed')
+  await key('r')
+  await key('Escape')
+  await tab('audio')
+  await page.locator('#windLevel').press('Home')
+  await page.locator('#effectsLevel').press('ArrowLeft')
+  await view('audio')
+  await click('muted')
+  await tab('display')
+  await view('display')
+  await click('blood')
+  await click('hints')
+  await page.reload()
+  await page.waitForFunction(()=>window.study)
+  assert.deepEqual(await page.evaluate(()=>{const s=JSON.parse(localStorage['skyglide-1']);return [s.windLevel,s.effectsLevel,s.muted,s.blood,s.hints]}),[0,.89,true,false,false])
+  await page.evaluate(()=>study.freefall(15))
+  assert.equal(await page.evaluate(()=>study.pilot.reason),'Terrain impact')
+  assert.ok(await page.locator('#strike').isHidden())
+  await key('r')
+  await key('Escape')
+  await tab('display')
+  await click('blood')
+  await click('hints')
+  await key('Escape')
+  await key('m')
+  await page.evaluate(()=>study.freefall(15))
+  await view('impact')
+  await page.locator('#retry').waitFor({state:'visible',timeout:4000})
+  await view('fatal')
+  assert.equal(await page.locator('#modalName').textContent(),'You died')
+  await click('menuShop')
+  await view('after-crash')
+  await click('exitShop')
+  await click('retry')
+  await key('Space')
+  await page.waitForFunction(()=>study.pilot.canDeploy)
+  await key('Space')
+  await page.waitForFunction(()=>study.pilot.opening===1)
+  await page.keyboard.down('w')
+  await page.waitForFunction(()=>study.pilot.sink>20,null,{timeout:4000})
+  await view('diving')
+  await page.keyboard.up('w')
+  await page.keyboard.down('s')
+  await page.waitForFunction(()=>study.pilot.sink<6,null,{timeout:4000})
+  await page.keyboard.up('s')
+  console.log('PASS timed first jump, brake, landing, settings, crash, recovery and canopy dive')
+}
 if(arg==='shop'||hosted){
   await page.setViewportSize({width:1280,height:720})
   const click=id=>page.locator('#'+id).click({timeout:5000})
   const key=k=>page.keyboard.press(k)
   const career=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('skyglide-career-1')))
   const pilot=()=>page.evaluate(()=>({...study.pilot}))
-  assert.equal((await pilot()).suit,0)
+  assert.equal((await pilot()).suit,-1)
   await view('new-summit')
   await click('openShop')
   await view('shop')
@@ -54,11 +168,16 @@ if(arg==='shop'||hosted){
   await page.waitForFunction(()=>study.pilot.mode==='end')
   assert.equal(await career(),null)
   await click('retry')
-  assert.equal((await pilot()).suit,0)
-  await page.evaluate(()=>study.run(0,27))
-  assert.ok((await career()).credits>=40)
+  assert.equal((await pilot()).suit,-1)
+  await page.evaluate(()=>study.freefall(24,9.7))
+  assert.equal((await pilot()).reason,'Landed')
+  assert.ok((await career()).credits>=190)
   await view('first-earnings')
   await click('menuShop')
+  assert.equal(await page.locator('#suit0').getAttribute('aria-pressed'),'true')
+  await view('shop-patched')
+  await click('purchase')
+  assert.equal((await career()).equipped,0)
   await click('partsTab')
   await view('shop-parts')
   await click('purchase')
@@ -71,6 +190,7 @@ if(arg==='shop'||hosted){
   await view('paid-landing')
   await key('g')
   await click('suit1')
+  await view('shop-ridge')
   await click('purchase')
   await page.reload()
   await page.waitForFunction(()=>window.study)
@@ -106,13 +226,19 @@ if(arg.startsWith('shore')){
     for(const quality of [0,1,2]){
       study.setQuality(quality)
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
-      const dx=Math.round(w*.34),dy=Math.round(h*.59),sw=Math.round(w*.32),sh=Math.round(h*.22)
-      const frame=new Uint8Array(sw*sh*4)
-      const prev=new Float32Array(sw*sh)
-      for(const seconds of [41,51,60,70]){
+      // The faster glide reaches line stretch by 70s. Keep the final
+      // sample over the meadow before the canopy changes the camera.
+      for(const seconds of [41,51,60,68]){
+        // At the ridge the distant lake spans x=.44–.54. Exclude the
+        // foreground treetops on the right, then widen as the lake grows.
+        const dx=Math.round(w*(seconds===41?.40:.34)),dy=Math.round(h*.59)
+        const sw=Math.round(w*(seconds===41?.18:.32)),sh=Math.round(h*.22)
+        const frame=new Uint8Array(sw*sh*4)
+        const prev=new Float32Array(sw*sh)
         let sum=0,worst=0,peak=''
         for(let i=0;i<24;i++){
           study.run(-.4,seconds+i/120)
+          if(study.pilot.mode!=='fly')throw Error('Lake pass interrupted at '+seconds)
           study.draw(.3)
           gl.readPixels(dx,dy,sw,sh,gl.RGBA,gl.UNSIGNED_BYTE,frame)
           let changed=0,left=sw,right=0,top=sh,bottom=0
@@ -207,6 +333,7 @@ if(arg==='views'){
     await page.evaluate(t=>study.run(-.4,t),time)
     await view('flight'+time)
   }
+  await page.evaluate(()=>study.restart(false))
   await page.keyboard.press('Escape')
   await view('pause')
 }
@@ -257,7 +384,7 @@ if(arg==='audit'){
   assert.equal(await page.locator('#quality [aria-pressed=true]').textContent(),'Medium')
   assert.equal(await page.locator('#steer [aria-pressed=true]').textContent(),'WASD')
   assert.equal(await page.locator('#gain').inputValue(),'2.1')
-  assert.ok(await page.locator('#assist').isChecked()&&await page.locator('#motion').isChecked())
+  assert.ok(!await page.locator('#assist').isChecked()&&await page.locator('#motion').isChecked())
   await page.setViewportSize({width:1024,height:600})
   const frozen=await page.evaluate(()=>{
     const gl=document.querySelector('canvas').getContext('webgl2'),pixel=new Uint8Array(4)
@@ -317,11 +444,13 @@ if(arg==='smoke'){
   const t=await page.evaluate(()=>study.pilot.clock)
   await page.waitForTimeout(200)
   assert.equal(await page.evaluate(()=>study.pilot.clock),t)
+  await page.locator('[aria-controls=displaySettings]').click()
   for(const name of ['Low','Medium','High']){
     const b=page.getByRole('button',{name,exact:true})
     await b.click()
     assert.equal(await b.getAttribute('aria-pressed'),'true')
   }
+  await page.locator('[aria-controls=flightSettings]').click()
   await page.getByText('WASD + mouse',{exact:true}).click()
   await page.locator('#invert').check()
   await page.locator('#resume').click()

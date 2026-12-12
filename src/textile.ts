@@ -4,18 +4,20 @@ import {rng} from './land'
 
 // The same dyes run through the arm, leg, wing and pack prints.
 const colours=[
-  {main:'#428781',light:'#85bab0',dark:'#285d5f',ink:'#252f34',edge:'#526369',tape:'#dfd7b8'},
-  {main:'#1660df',light:'#46c6fa',dark:'#173b9d',ink:'#101e36',edge:'#274565',tape:'#eefbff'},
+  {main:'#4b857e',light:'#8bbbb2',dark:'#405653',ink:'#292d2b',edge:'#6d725b',tape:'#e2d3ac'},
+  {main:'#1351fc',light:'#37ecfa',dark:'#173b9d',ink:'#0a1735',edge:'#2246b4',tape:'#eefbff'},
   {main:'#ff5513',light:'#ff912a',dark:'#e13412',ink:'#142032',edge:'#344256',tape:'#fff6df'},
   {main:'#f12724',light:'#ff6441',dark:'#b10c21',ink:'#15181e',edge:'#3a3b40',tape:'#fff5da'}
 ]
 export type Dye=typeof colours[number]
+const jacket={main:'#ec9a24',light:'#ffce54',dark:'#b8491d',ink:'#1a2331',edge:'#424b5a',tape:'#eee9d5'}
+export const dyeFor=(suit:number)=>colours[suit]??jacket
 type Print=(g:CanvasRenderingContext2D,d:Dye,suit:number)=>void
 
-// Reprint into the same six canvases on an equipment change. Neither flight
+// Reprint into the same canvases on an equipment change. Neither flight
 // frames nor retries allocate new textures, geometries or shader variants.
 export class Wardrobe {
-  private current=-1
+  private current?:number
   private prints:((d:Dye,suit:number)=>void)[]=[]
   map(w:number,h:number,paint:Print){
     const map=canvasMap(w,h,()=>{})
@@ -32,7 +34,7 @@ export class Wardrobe {
   dress(root:T.Group,suit:number){
     if(this.current===suit)return
     this.current=suit
-    const dye=colours[suit]
+    const dye=dyeFor(suit)
     for(const paint of this.prints)paint(dye,suit)
     const tint=new T.Color(dye.main)
     root.traverse(o=>{

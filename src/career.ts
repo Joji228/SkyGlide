@@ -1,9 +1,12 @@
+export const rig={name:'Freefall',style:'Parachute only',color:'#ffbd50',price:0,
+  description:'Jump without wings. Open the parachute with Space, steer for clear ground and hold S to brake.'}
 export const suits=[
-  {name:'Hand-me-down',color:'#66b6b0',price:0,description:'Patched panels leak air. Take the wide west bowl while you save for a new suit.'},
-  {name:'Ridge',color:'#5189ff',price:240,description:'Fresh fabric holds more pressure and carries you farther over the forest.'},
-  {name:'Kestrel',color:'#ff732f',price:740,description:'The original orange suit. Cleaner seams reduce drag through the pass.'},
-  {name:'Apex',color:'#ff4444',price:1580,description:'High-pressure cells and a streamlined profile give you the longest glide.'}
+  {name:'Hand-me-down',style:'Patched · forgiving',color:'#66b6b0',price:40,description:'Worn panels leak pressure. Start with the wide west bowl and leave room over the trees.'},
+  {name:'Ridge',style:'Agile · tight turns',color:'#5189ff',price:240,description:'Quick to bank and quick to roll level. Make short corrections to slip through the east notch.'},
+  {name:'Kestrel',style:'Balanced · all-round',color:'#ff732f',price:740,description:'The original orange suit. Smooth handling and predictable recovery make it a good fit for either route.'},
+  {name:'Apex',style:'Race · long range',color:'#ff4444',price:1580,description:'Built for speed and range. Set up turns early and give yourself room to recover from a dive.'}
 ]
+export const gear=(i:number)=>i===-1?rig:suits[i]
 export const upgrades=[
   {name:'Seam tape',price:40,description:'Seal exposed stitching to reduce drag.'},
   {name:'Flush zippers',price:180,description:'Smooth the airflow over your arms and legs.'},
@@ -18,15 +21,17 @@ function valid(value:unknown,max:number){
 export function readCareer(raw:string|null):Career{
   let data
   try{data=JSON.parse(raw||'{}')}catch{}
-  const highest=valid(data?.highest,suits.length-1)
+  // -1 represents the parachute rig. Existing saves own suit zero or higher.
+  const highest=Number.isInteger(data?.highest)&&data.highest>=0&&data.highest<suits.length?data.highest:-1
+  const equipped=highest<0||data?.equipped===-1?-1:valid(data?.equipped,highest)
   return {
     credits:valid(data?.credits,Number.MAX_SAFE_INTEGER),
-    highest,equipped:valid(data?.equipped,highest),tuning:valid(data?.tuning,upgrades.length)
+    highest,equipped,tuning:highest<0?0:valid(data?.tuning,upgrades.length)
   }
 }
 export function chooseSuit(c:Career,index:number){
-  const suit=suits[index]
-  if(!suit||index>c.highest+1)return false
+  const suit=gear(index)
+  if(!Number.isInteger(index)||!suit||index>c.highest+1)return false
   if(index>c.highest){
     if(c.credits<suit.price)return false
     c.credits-=suit.price
@@ -37,15 +42,16 @@ export function chooseSuit(c:Career,index:number){
 }
 export function tune(c:Career){
   const item=upgrades[c.tuning]
-  if(!item||c.credits<item.price)return false
+  if(c.highest<0||!item||c.credits<item.price)return false
   c.credits-=item.price
   c.tuning++
   return true
 }
-export function reward(range:number,landed:boolean,line:string){
+export function reward(range:number,landed:boolean,line:string,firstCanopy=false){
   const distance=Math.floor(range/(landed?10:20))
   const landing=landed?150:0
   const notch=landed&&line==='East notch'?100:0
-  return {distance,landing,notch,total:distance+landing+notch}
+  const starter=firstCanopy?suits[0].price:0
+  return {distance,landing,notch,starter,total:distance+landing+notch+starter}
 }
 export const money=(n:number)=>'$'+n.toLocaleString('en-US')

@@ -1,7 +1,9 @@
-import {fly,windAt} from './air.ts'
+import {canopy,fly,freefall,windAt} from './air.ts'
 import {clamp,footing,ground,hitsTree,isWater,lakeLevel,props,smooth,mix,surface} from './land.ts'
 export const step=1/120
 export const autoHeight=115
+export const freefallHeight=1318
+export const freefallCue=freefallHeight+45
 export type Mode='walk'|'fly'|'chute'|'end'
 export const damp=(x:number,y:number,rate:number,dt:number)=>mix(x,y,1-Math.exp(-rate*dt))
 export const wrap=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v))
@@ -13,6 +15,7 @@ export class Pilot {
   walkX=0;walkZ=0;run=0;push=0
   windX=0;windZ=0;windUp=0;buffet=0;airspeed=0;travel=0
   left=0;right=0;tail=0;trim=0;trimRate=0;rollRate=0
+  canopyPitch=0;canopyRoll=0
   reason='';launchX=0;line='';maxSpeed=0
   get edge(){return this.z>-.98 && Math.abs(this.x)<1.86}
   get canDeploy(){return this.mode==='fly'&&this.clock>1.3}
@@ -22,10 +25,14 @@ export class Pilot {
   // Advisory only. Project the current glide over the terrain at HUD frequency.
   terrainAhead(){
     if(this.mode!=='fly'||this.clock<4)return false
-    const dx=this.speed*Math.sin(this.heading),dz=this.speed*Math.cos(this.heading)
+    const sin=Math.sin(this.heading),cos=Math.cos(this.heading)
+    // Include lateral acceleration so banking through a notch doesn't
+    // trigger a warning for the wall on the outside of the turn.
+    const lateral=9.81*this.lift*Math.sin(this.roll)
     const horizon=4-2.5*Math.abs(this.roll)
     for(let t=.25;t<=horizon;t+=.25){
-      if(this.y-this.sink*t<surface(this.x+t*dx,this.z+t*dz)+2)return true
+      const side=.5*t*t*lateral,ahead=t*this.speed
+      if(this.y-this.sink*t<surface(this.x+ahead*sin+side*cos,this.z+ahead*cos-side*sin)+2)return true
     }
     return false
   }
@@ -60,11 +67,15 @@ export class Pilot {
     }else if(this.canDeploy)this.mode='chute'
   }
   private canopyContact(){
-    // Sample the centre of each inflated cell using the same arc as the model.
-    const spread=.01+.99*smooth(.16,1,this.opening),rise=smooth(0,.64,this.opening)
-    const dx=.548*spread*Math.cos(this.heading),dz=-.548*spread*Math.sin(this.heading)
+    // Sample the centre of each inflated cell including its bank about the harness.
+    const spread=.03+.97*smooth(.37,.96,this.opening),rise=smooth(.14,.46,this.opening)
+    const sin=Math.sin(this.heading),cos=Math.cos(this.heading)
+    const bank=.58*this.canopyRoll,s=Math.sin(bank),c=Math.cos(bank)
+    const trail=2*rise*(1-spread)
     for(let i=-6;i<=6;i++){
-      const x=this.x+i*dx,z=this.z+i*dz,y=this.y+(5.75-i*i*.033)*rise
+      const offset=i*.548*spread,height=(5.75-i*i*.033)*rise
+      const side=offset*c+height*s
+      const x=this.x+side*cos-trail*sin,z=this.z-side*sin-trail*cos,y=this.y+height*c-offset*s
       if(y<surface(x,z)||hitsTree(x,y,z))return true
     }
     return false
@@ -78,6 +89,17 @@ export class Pilot {
     }
     return false
   }
+  private softLanding(){
+    // Sample a few metres around the feet so a single uneven triangle
+    // doesn't spoil the landing. Flying into an upslope increases impact.
+    const dx=(ground(this.x+2,this.z)-ground(this.x-2,this.z))/4
+    const dz=(ground(this.x,this.z+2)-ground(this.x,this.z-2))/4
+    const grade=Math.hypot(dx,dz)
+    const vx=this.speed*Math.sin(this.heading)+this.windX
+    const vz=this.speed*Math.cos(this.heading)+this.windZ
+    const impact=(this.sink+vx*dx+vz*dz)/Math.hypot(1,grade)
+    return grade<.6&&this.sink<5.5&&impact<6.2
+  }
   finish(reason:string){this.reason=reason;this.mode='end'}
   tick(turn:number,pitch:number,dt=step,assist=true){
     if(this.mode==='walk'||this.mode==='end')return
@@ -85,36 +107,26 @@ export class Pilot {
     const chute=this.mode==='chute'
     turn=clamp(turn,-1,1);pitch=clamp(pitch,-1,1)
     windAt(this,dt)
-    if(!chute)fly(this,turn,pitch,dt)
-    else{
-      this.opening=Math.min(1,this.opening+dt/1.65)
-      const f=smooth(.08,.95,this.opening),brake=clamp(-pitch)
-      const deflate=Math.exp(-dt*5)
-      this.left*=deflate;this.right*=deflate;this.tail*=Math.exp(-dt*4)
-      this.roll=damp(this.roll,turn*.39,3,dt)
-      this.speed=damp(this.speed,13-8*brake,2.9*f,dt)
-      this.sink=damp(this.sink,8.2+Math.abs(turn)*2.6-5.3*brake-this.windUp,3.8*f,dt)
-      this.heading+=this.roll*1.62*dt*f
-      this.yaw=this.heading
-      this.airspeed=Math.hypot(this.speed,this.sink+this.windUp)
-      this.x+=this.windX*dt*f;this.z+=this.windZ*dt*f
-    }
+    if(chute)canopy(this,turn,pitch,dt)
+    else if(this.suit<0)freefall(this,turn,pitch,dt)
+    else fly(this,turn,pitch,dt)
     this.x+=this.speed*Math.sin(this.heading)*dt
     this.z+=this.speed*Math.cos(this.heading)*dt
     this.y-=this.sink*dt
     const bed=ground(this.x,this.z)
     this.clear=this.y-Math.max(lakeLevel,bed)
     if(!chute)this.range=Math.floor(Math.hypot(this.x-this.launchX,this.z))
-    if(!this.line&&this.z>900)this.line=this.x<0?'West bowl':'East notch'
+    if(!chute&&!this.line&&this.z>900)this.line=this.x<0?'West bowl':'East notch'
     const open=chute&&this.opening===1
     const feet=mix(.32,1.02,smooth(.08,.9,this.opening))
     if(this.clear<feet&&isWater(this.x,this.z,bed))this.finish('Water landing')
     else if(this.clear<26&&hitsTree(this.x,this.y,this.z))this.finish('Tree contact')
     else if(chute&&this.opening>.16&&this.clear<32&&this.canopyContact())this.finish('Canopy contact')
-    else if(this.clear<feet){
-      const flat=Math.abs(ground(this.x+2,this.z)-ground(this.x-2,this.z))<1.6&&Math.abs(ground(this.x,this.z+2)-ground(this.x,this.z-2))<1.6
-      this.finish(open&&flat&&this.sink<5.5?'Landed':open?'Hard landing':'Terrain impact')
-    }else if(!chute&&t>1&&this.wingContact())this.finish('Wing contact')
-    if(this.mode==='fly'&&this.y<=autoHeight&&this.overMeadow&&assist)this.action()
+    else if(this.clear<feet)this.finish(!open?'Terrain impact':this.softLanding()?'Landed':'Hard landing')
+    else if(!chute&&this.suit>=0&&t>1&&this.wingContact())this.finish('Wing contact')
+    if(assist&&this.mode==='fly'){
+      const due=this.suit<0?this.y<=freefallHeight:this.y<=autoHeight&&this.overMeadow
+      if(due)this.action()
+    }
   }
 }

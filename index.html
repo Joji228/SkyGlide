@@ -27,6 +27,7 @@
       <div id="name">KESTREL PASS</div>
       <div id="alt"></div>
       <div id="loadout"></div>
+      <div id="airflow" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1 21 22 12 17 3 22Z"/></svg> Wind <span></span></div>
     </div>
     <div id="hint"></div>
     <div id="stats" hidden>
@@ -45,17 +46,43 @@
     </div>
     <div id="cue"></div>
   </div>
+  <div id="strike" hidden aria-hidden="true"></div>
   <div id="shade" hidden>
     <section id="panel" role="dialog" aria-modal="true" aria-labelledby="modalName">
       <div class="eyebrow"><span class="dot"></span><span id="tag">Kestrel Pass</span></div>
       <h1 id="modalName">Paused</h1>
       <div id="result" hidden></div>
       <div id="settings">
-        <div class="setting">Graphics <div class="segments" id="quality"><button>Low</button><button>Medium</button><button>High</button></div></div>
-        <div class="setting">Steering <div class="segments" id="steer"><button>WASD</button><button>WASD + mouse</button></div></div>
-        <div class="setting" id="sense"><label for="gain">Sensitivity</label><input id="gain" type="range" min="0.3" max="2.1" step="0.1"><label><input id="invert" type="checkbox"> Invert Y</label></div>
-        <div class="setting"><label><input id="motion" type="checkbox"> Steady camera</label><label><input id="assist" type="checkbox"> Auto deploy</label></div>
-        <div id="guide"><b>Summit</b> WASD to walk. Hold Shift to run. Drag to look. Space jumps at the edge.<br><b>Flight</b> A / D bank. Release to roll level. W dives. S trades speed for lift. Aim left of the rock or through the right notch.<br><b>Landing</b> Space opens the chute. A / D steer. Hold S just above the grass to brake.</div>
+        <nav id="categories" aria-label="Settings">
+          <button aria-controls="flightSettings" aria-pressed="true">Flight</button>
+          <button aria-controls="displaySettings" aria-pressed="false">Display</button>
+          <button aria-controls="audioSettings" aria-pressed="false">Audio</button>
+          <button aria-controls="guide" aria-pressed="false">Controls</button>
+        </nav>
+        <div id="flightSettings">
+          <div class="setting">Steering <div class="segments" id="steer"><button>WASD</button><button>WASD + mouse</button></div></div>
+          <div class="setting" id="sense"><label for="gain">Sensitivity</label><input id="gain" type="range" min="0.3" max="2.1" step="0.1"><label><input id="invert" type="checkbox"> Invert Y</label></div>
+          <label class="setting">Auto deploy <input id="assist" type="checkbox"></label>
+          <p>Press Space to open your parachute. Auto deploy can help on the first jump and over the meadow. Watch for rising terrain.</p>
+        </div>
+        <div id="displaySettings" hidden>
+          <div class="setting">Graphics <div class="segments" id="quality"><button>Low</button><button>Medium</button><button>High</button></div></div>
+          <label class="setting">Steady camera <input id="motion" type="checkbox"></label>
+          <label class="setting">Show key hints <input id="hints" type="checkbox"></label>
+          <label class="setting">Blood effects <input id="blood" type="checkbox"></label>
+        </div>
+        <div id="audioSettings" hidden>
+          <label class="setting">Mute all <input id="muted" type="checkbox"></label>
+          <label class="setting">Master <input type="range" id="master" min="0" max="100"><output for="master"></output></label>
+          <label class="setting">Wind <input type="range" id="windLevel" min="0" max="100"><output for="windLevel"></output></label>
+          <label class="setting">Effects <input type="range" id="effectsLevel" min="0" max="100"><output for="effectsLevel"></output></label>
+        </div>
+        <div id="guide" hidden>
+          <p><b>Summit</b> · WASD to walk, Shift to run. Drag to look. Press Space at the edge to jump.</p>
+          <p><b>Flight</b> · A / D to bank, W to dive, S to slow down. With a wingsuit, fly left into the bowl or right through the notch.</p>
+          <p><b>Parachute</b> · Space to deploy. A / D to turn, W for a steep dive. Release W before landing, then hold S to brake.</p>
+          <p><b>Shortcuts</b> · R retry, G shop, M mute, F fullscreen, Esc pause.</p>
+        </div>
       </div>
       <button id="menuShop">Suit shop</button>
       <div class="actions"><button id="resume">Resume</button><button id="retry">Retry at edge</button><button id="restart">Summit</button></div>
@@ -83,7 +110,7 @@
           <div id="shopMessage" role="status"></div>
         </div>
       </div>
-      <p class="shopNote">Earn $1 per 20 m. Land to double your distance pay and earn $150 extra. A clean east notch landing adds $100.</p>
+      <p class="shopNote">First deployment earns $40. Fly for $1 per 20 m. Land to double distance pay and add $150, plus $100 for the east notch.</p>
     </div>
   </section>
   <div id="load"><strong>SKYGLIDE</strong><span>Preparing Kestrel Pass</span></div>

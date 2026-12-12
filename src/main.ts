@@ -3,22 +3,25 @@ import * as T from 'three'
 import {environment} from './world'
 import {summit} from './models'
 import {avatar} from './pilot'
-import {Pilot,autoHeight,damp,step,wrap} from './sim'
+import {Pilot,autoHeight,freefallHeight,freefallCue,damp,step,wrap} from './sim'
 import {clamp,surface,mix,smooth} from './land'
 import {Wind} from './wind'
-import {readCareer,reward,suits,money,saveKey,testSuit} from './career'
+import {readCareer,reward,suits,gear,money,saveKey,testSuit} from './career'
+import {Impact,fatal} from './impact'
 import {createShop} from './shop'
 
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
-const prefs={quality:1,mouse:false,muted:false,gain:1,invert:false,steady:false,assist:true,best:0}
+const prefs={quality:1,mouse:false,muted:false,gain:1,invert:false,steady:false,assist:false,blood:true,hints:true,master:.85,windLevel:.8,effectsLevel:.9,best:0}
+const levels=['master','windLevel','effectsLevel'] as const
 const qualityNames=['LOW','MEDIUM','HIGH']
 try{
   const saved=JSON.parse(localStorage.getItem('skyglide-1')||'{}')
   if([0,1,2].includes(saved.quality))prefs.quality=saved.quality
   if(Number.isFinite(saved.gain))prefs.gain=clamp(saved.gain,.3,2.1)
   if(Number.isSafeInteger(saved.best)&&saved.best>=0)prefs.best=saved.best
-  for(const name of ['mouse','muted','invert','steady','assist'] as const){
+  for(const name of levels)if(Number.isFinite(saved[name]))prefs[name]=clamp(saved[name])
+  for(const name of ['mouse','muted','invert','steady','assist','blood','hints'] as const){
     if(typeof saved[name]==='boolean')prefs[name]=saved[name]
   }
 }catch{}
@@ -45,7 +48,12 @@ renderer.shadowMap.type=T.PCFSoftShadowMap
 const hero=new T.Scene()
 scene.add(hero)
 const world=environment(scene),model=avatar(hero),deck=summit(scene)
-const wind=new Wind()
+const wind=new Wind(),impact=new Impact(scene,hero)
+function resetImpact(){
+  impact.reset()
+  document.body.classList.remove('crashed')
+  el('strike').hidden=true
+}
 function equippedPilot(trial=false){
   return Object.assign(new Pilot(),{suit:trial?testSuit:career.equipped,tuning:trial?0:career.tuning})
 }
@@ -59,9 +67,12 @@ const gl=renderer.getContext(),pixel=new Uint8Array(4)
 const prior=new Pilot(),pose=new Pilot()
 const keys=new Set<string>()
 const aim=new T.Vector3(),eye=new T.Vector3(),dir=new T.Vector3()
-const shop=createShop(renderer,hero,model,career,saveCareer,closeShop)
+const shop=createShop(renderer,hero,model,career,saveCareer,closeShop,()=>{
+  if(!prefs.muted)wind.purchase()
+})
 function openShop(){
-  if(!el('shop').hidden||p.mode!=='walk'&&p.mode!=='end')return
+  if(impact.playing||!el('shop').hidden||p.mode!=='walk'&&p.mode!=='end')return
+  resetImpact()
   returnToPause=paused
   paused=true;clear();release();wind.update(p,true)
   shop.open()
@@ -106,6 +117,14 @@ function settings(){
   for(const [id,value] of [['quality',prefs.quality],['steer',Number(prefs.mouse)]] as const){
     Array.from(el(id).children).forEach((btn,i)=>btn.setAttribute('aria-pressed',String(value===i)))
   }
+  wind.setLevels(prefs.muted?0:prefs.master,prefs.windLevel,prefs.effectsLevel)
+  for(const name of levels){
+    const value=Math.round(prefs[name]*100)
+    input(name).value=String(value)
+    input(name).nextElementSibling!.textContent=value+'%'
+  }
+  for(const name of ['blood','hints','muted'] as const)input(name).checked=prefs[name]
+  el('hint').hidden=!prefs.hints
   input('motion').checked=prefs.steady;input('assist').checked=prefs.assist
   input('gain').value=String(prefs.gain);input('invert').checked=prefs.invert;el('sense').hidden=!prefs.mouse
   el('sound').setAttribute('d',prefs.muted?'M16 9l6 6m-6 0 6-6':'M15 8q4 4 0 8m3-11q7 7 0 14')
@@ -151,15 +170,22 @@ function resume(){
   capture()
 }
 function restart(atEdge:boolean,trial=false){
-  release();testFlight=trial;p=equippedPilot(trial);wind.reset();if(atEdge)p.z=-.66
+  resetImpact();release();testFlight=trial;p=equippedPilot(trial);wind.reset();if(atEdge)p.z=-.66
   tilt=atEdge?.32:.168;view=0;elapsed=0;display='';scripted=0;autoWalk=false;resume()
   Object.assign(prior,p)
 }
 function finish(){
-  release();clear();wind.update(p,true)
+  release();clear();wind.impact(p)
   el('hud').inert=true
   const landed=p.reason==='Landed'
-  const pay=reward(p.range,landed,p.line)
+  const first=p.suit<0&&career.highest<0&&career.credits<suits[0].price
+  const deployed=p.opening===1
+  const pay=reward(p.suit<0&&!deployed?0:p.range,landed,p.line,first&&deployed)
+  if(fatal(p)){
+    impact.begin(p,prefs.blood)
+    document.body.classList.add('crashed')
+    el('strike').hidden=!prefs.blood
+  }
   let saved=true
   if(!testFlight){
     if(landed){prefs.best=Math.max(prefs.best,p.range);save()}
@@ -168,10 +194,14 @@ function finish(){
   }
   el('menuShop').hidden=false
   el('menuShop').textContent='Suit shop · '+money(career.credits)
-  el('shade').hidden=el('result').hidden=false
+  el('result').hidden=false
+  el('shade').hidden=impact.visible
   el('settings').hidden=el('resume').hidden=true;el('retry').classList.add('primary')
-  el('tag').textContent=p.line||'Kestrel Pass';el('modalName').textContent=p.reason
+  el('tag').textContent=impact.visible?p.reason:p.line||gear(p.suit).name
+  el('modalName').textContent=impact.visible?'You died':p.reason
   const tip=testFlight?'Kestrel test complete. Retry with your equipped suit.':
+    pay.starter?'Your first wingsuit is ready. Buy the Hand-me-down in the suit shop.':
+    p.suit<0&&!deployed?'Press Space when the deployment prompt appears. Hold S near the ground to brake.':
     landed?'Best landing · '+prefs.best.toLocaleString()+' m':
     p.reason==='Water landing'?'Aim for the meadow between the river and the trees.':
     p.reason==='Canopy contact'?'Leave room for the full parachute when steering past trees and slopes.':
@@ -182,11 +212,12 @@ function finish(){
   el('result').innerHTML='<strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.clock.toFixed(1)+' s</strong><br>Peak airspeed · '+Math.round(p.maxSpeed*3.6)+' km/h<br><br>'+tip
   if(!testFlight){
     const breakdown=['Distance '+money(pay.distance)]
+    if(pay.starter)breakdown.push('First deployment '+money(pay.starter))
     if(pay.landing)breakdown.push('Landing '+money(pay.landing))
     if(pay.notch)breakdown.push('East notch '+money(pay.notch))
     el('result').innerHTML+='<div class="payout">Flight earnings <span>+'+money(pay.total)+'</span></div>'+breakdown.join(' · ')+(saved?'':'<br>Saved for this session only')
   }
-  el('retry').focus()
+  if(!impact.visible)el('retry').focus()
 }
 function launch(){
   const walking=p.mode==='walk'
@@ -194,12 +225,23 @@ function launch(){
   p.action()
   if(walking&&p.mode==='fly'){clear();capture();elapsed=0}
 }
-function toggle(){prefs.muted=!prefs.muted;if(!prefs.muted)wind.start();save();settings()}
+function toggle(){prefs.muted=!prefs.muted;settings();if(!prefs.muted)wind.start();save()}
 function fullscreen(){
   if(document.fullscreenElement)void document.exitFullscreen()
   else void document.documentElement.requestFullscreen().catch(()=>{})
 }
-el('menu').onclick=el('fps').onclick=pause;el('resume').onclick=resume
+const categories=Array.from(el('categories').querySelectorAll('button'))
+function selectCategory(id:string){
+  for(const b of categories){
+    const group=b.getAttribute('aria-controls')!
+    b.setAttribute('aria-pressed',String(group===id))
+    el(group).hidden=group!==id
+  }
+}
+for(const button of categories)button.onclick=()=>selectCategory(button.getAttribute('aria-controls')!)
+el('menu').onclick=pause
+el('fps').onclick=()=>{selectCategory('displaySettings');pause()}
+el('resume').onclick=resume
 el('openShop').onclick=el('menuShop').onclick=openShop
 el('audio').onclick=toggle;el('screen').onclick=fullscreen
 el('retry').onclick=()=>restart(true);el('restart').onclick=()=>restart(false)
@@ -207,9 +249,14 @@ for(const id of ['steer','quality'])Array.from(el(id).children).forEach((b,i)=>b
   if(id==='quality')setQuality(i)
   else {prefs.mouse=i===1;save();settings()}
 }))
-for(const id of ['motion','gain','invert','assist'])input(id).oninput=()=>{
-  Object.assign(prefs,{steady:input('motion').checked,invert:input('invert').checked,assist:input('assist').checked,gain:Number(input('gain').value)})
-  save()
+input('muted').oninput=toggle
+for(const name of levels)input(name).oninput=()=>{
+  prefs[name]=Number(input(name).value)/100
+  settings();save()
+}
+for(const id of ['motion','gain','invert','assist','blood','hints'])input(id).oninput=()=>{
+  Object.assign(prefs,{blood:input('blood').checked,hints:input('hints').checked,steady:input('motion').checked,invert:input('invert').checked,assist:input('assist').checked,gain:Number(input('gain').value)})
+  settings();save()
 }
 settings()
 addEventListener('blur',pause)
@@ -256,19 +303,20 @@ function update(){
     if(autoWalk&&p.edge)launch()
   }else{
     mouseX*=.977;mouseY*=.977
-    const t=(p.clock-(scripted<0?12:14.5))/(scripted<0?5.75:4)
+    // Keep scripted bank transitions on the exact step used by the route tests.
+    const t=(Math.round(p.clock/step)*step-(scripted<0?12:14.5))/(scripted<0?5.75:4)
     const turn=t<0?0:t<1?scripted:t<3?-scripted:t<4?scripted:0
-    p.tick(scripted?turn:x||mouseX,scripted?(p.mode==='chute'&&p.clear<15?-1:0):y||mouseY,step,prefs.assist)
+    p.tick(scripted?turn:x||mouseX,scripted?(p.mode==='chute'&&p.clear<15?-1:0):y||mouseY,step,!!scripted||prefs.assist)
     if(p.mode==='end')finish()
   }
 }
 function cameraRig(dt:number,p:Pilot){
   const walk=p.mode==='walk'
   // Pull the camera back as the lines extend, before the canopy reaches full height.
-  const f=walk?0:smooth(0,1.9,p.clock),chute=smooth(0,.76,p.opening)
+  const f=walk?0:smooth(0,1.9,p.clock),chute=smooth(.03,.54,p.opening)
   if(!walk){
     view+=wrap(p.heading-view)*(1-Math.exp(-dt*9))
-    const target=mix(.23+Math.atan2(p.sink,p.speed)*.63+.058*p.trim,.39,chute)
+    const target=mix(.23+Math.atan2(p.sink,p.speed)*.63+.058*p.trim,.42+.45*p.canopyPitch,chute)
     tilt=damp(tilt,target,4,dt)
   }
   const bank=prefs.steady?0:p.roll
@@ -314,6 +362,7 @@ function compass(){
 }
 const hint=el('hint')
 const altitude=(y:number)=>Math.round(y+1190).toLocaleString('en-US')
+const windArrow=el('airflow').querySelector('svg')!,windText=el('airflow').querySelector('span')!
 const autoCue='Auto deploy · '+altitude(autoHeight)+' m ASL'
 const key=(k:string,text:string)=>'<b><kbd>'+k+'</kbd>'+text+'</b>'
 function hud(){
@@ -327,18 +376,23 @@ function hud(){
     return
   }
   const walk=p.mode==='walk',chute=p.mode==='chute'
+  const bare=p.suit<0
   const state=walk?(p.edge?'edge':'walk'):chute?'chute':p.canDeploy?'fly':'jump'
   const changed=display!==state
   if(changed){
     display=state
     el('openShop').hidden=!walk
     el('wallet').textContent=money(career.credits)
-    el('loadout').textContent=testFlight?'Kestrel · Test flight':walk?suits[p.suit].name+' · '+(p.tuning?'Upgrade '+p.tuning+'/3':'Stock'):''
+    el('airflow').hidden=walk
+    el('loadout').textContent=testFlight?'Kestrel · Test flight':!walk?'':bare?
+      (career.highest>=0?'Freefall · Parachute only':career.credits>=suits[0].price?
+        'Freefall · G to buy your first suit':'Freefall · Deploy to earn $40'):
+      gear(p.suit).name+' · '+(p.tuning?'Upgrade '+p.tuning+'/3':'Stock')
     el('cue').classList.toggle('landing',chute)
     hint.classList.toggle('launch',state==='edge')
     hint.innerHTML=walk?(p.edge?key('SPACE','Jump'):key('W A S D','Walk')+key('Shift','Run')+key('Drag','Look around')):
-      chute?key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S','Flare')+key('A / D','Bank')+(p.canDeploy?key('SPACE','Chute'):'')
-    el('phase').textContent=walk?'Summit · 01':chute?'Parachute':'Wingsuit'
+      chute?key('W','Dive')+key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S',bare?'Spread':'Flare')+key('A / D',bare?'Turn':'Bank')+(p.canDeploy?key('SPACE','Chute'):'')
+    el('phase').textContent=walk?'Summit · 01':chute?'Parachute':bare?'Freefall':gear(p.suit).name
     el('stats').hidden=walk
   }
   if(!changed&&elapsed<.075)return
@@ -346,24 +400,44 @@ function hud(){
   el('name').textContent=walk?'KESTREL PASS':p.range.toLocaleString()+' M'
   el('alt').textContent=altitude(p.y)+' M  /  ASL'
   if(!walk){
+    windArrow.style.transform='rotate('+(Math.atan2(p.windX,p.windZ)-view)+'rad)'
+    windText.textContent=Math.hypot(p.windX,p.windZ).toFixed(1)+' m/s'
     const kmh=p.airspeed*3.6
     el('speed').textContent=String(Math.round(kmh))
     el('arc').setAttribute('stroke-dashoffset',String(Math.max(0,300-kmh)))
     el('height').textContent=String(Math.max(0,Math.round(p.clear)))
     el('sink').textContent=(p.sink>0?'−':'+')+Math.abs(p.sink).toFixed(1)
   }
-  const cue=walk?'':chute?(p.clear<22?'Hold S to brake':''):
+  const deploy='Space · Deploy parachute'
+  const cue=walk?'':chute?(
+    p.clear<22+10*Math.max(0,p.trim)?'Hold S to brake':
+    p.opening<.2?'Pilot chute':p.opening<.43?'Lines extending':p.opening<1?'Canopy inflating':''):
+    bare?(p.y<freefallCue?(prefs.assist?'Auto deploy · '+altitude(freefallHeight)+' m ASL':deploy):
+      p.y<freefallCue+90?'Get ready to deploy':p.clock>2?'Aim for the upper ledge':''):
     p.clock>4&&p.clear<48?'Low clearance':
     p.terrainAhead()?'Terrain ahead':
-    p.y<275?(prefs.assist&&p.overMeadow?autoCue:'Space · Deploy parachute'):''
+    p.y<275?(prefs.assist&&p.overMeadow?autoCue:deploy):''
+  el('cue').classList.toggle('urgent',cue===deploy||cue==='Low clearance'||cue==='Hold S to brake')
   if(el('cue').textContent!==cue)el('cue').textContent=cue
 }
 function draw(dt:number){
+  if(impact.visible){
+    impact.draw(dt,camera,prefs.steady)
+    model(impact.pose,clock,view,tilt)
+    world(camera,prefs.quality,false,clock)
+    renderer.shadowMap.autoUpdate=false
+    renderer.render(scene,camera)
+    if(!impact.playing&&el('shade').hidden){
+      el('shade').hidden=false
+      el('retry').focus()
+    }
+    return
+  }
   const walk=p.mode==='walk'
   Object.assign(pose,p)
   if(p.mode===prior.mode){
     const alpha=clamp(acc/step)
-    for(const k of ['x','y','z','yaw','heading','roll','stride','motion','clock','opening','run','trim','left','right','tail','travel','rollRate','buffet'] as const){
+    for(const k of ['x','y','z','yaw','heading','roll','stride','motion','clock','opening','run','trim','left','right','tail','travel','rollRate','buffet','canopyPitch','canopyRoll'] as const){
       pose[k]=mix(prior[k],p[k],alpha)
     }
   }
@@ -383,7 +457,11 @@ function frame(now:number){
   requestAnimationFrame(frame)
   const dt=clamp((now-last)*.001,0,.1)
   last=now
-  if(paused||p.mode==='end')return
+  if(paused)return
+  if(p.mode==='end'){
+    if(impact.playing)draw(dt)
+    return
+  }
   clock+=dt;acc+=dt;elapsed+=dt
   while(acc>=step){acc-=step;update()}
   if(!p.reason)wind.update(p,prefs.muted)
@@ -417,6 +495,16 @@ function exposeTestControls(){
       view=p.heading;tilt=.49;last=performance.now()
       if(p.mode==='end')draw(0)
     },
+    freefall(seconds:number,deployAt=Infinity,brake=true){
+      restart(true);launch()
+      for(let i=0;i<Math.round(seconds/step)&&p.mode!=='end';i++){
+        if(p.mode==='fly'&&p.clock>=deployAt)launch()
+        if(brake&&p.mode==='chute'&&p.clear<=22)keys.add('KeyS')
+        update()
+      }
+      last=performance.now()
+      draw(.01)
+    },
     walk(){restart(false);autoWalk=true;scripted=-.4}
   }})
 }
@@ -425,8 +513,9 @@ function exposeTestControls(){
 function warmUp(){
   const sample=equippedPilot()
   sample.mode='fly';sample.clock=12;sample.z=320;sample.y=1395;sample.speed=38;sample.sink=14
-  for(const chute of [false,true]){
-    if(chute){
+  for(const suit of [-1,2,null]){
+    if(suit!==null)sample.suit=suit
+    else{
       sample.mode='chute';sample.opening=1;sample.z=3460;sample.y=72;sample.clock=104
     }
     model(sample,0);cameraRig(.5,sample);world(camera,prefs.quality,false)

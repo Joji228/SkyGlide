@@ -22,7 +22,7 @@ export function windAt(p:Pilot,dt:number){
   p.windUp=mix(p.windUp,fade*(thermal+.9*gust+(.45+ridge)*eddy+ridge*rise),1-Math.exp(-7*dt))
   // Only a *difference* in upwash across the span tries to roll the
   // pilot. Resolve the local swirl at the projected wingtip positions.
-  const span=.87*Math.cos(p.roll)
+  const span=mix(.87*Math.cos(p.roll),3.288*Math.cos(.58*p.canopyRoll),smooth(.37,.96,p.opening))
   const dx=span*Math.cos(p.yaw)/4,dz=span*Math.sin(p.yaw)/5
   const a=(z-t)/5,b=(x-2*t)/4
   const shear=noise(a+dz,b-dx)-noise(a-dz,b+dx)
@@ -31,11 +31,72 @@ export function windAt(p:Pilot,dt:number){
 
 const gravity=9.81
 const areaOverMass=1.65/90
+const lag=(a:number,b:number,k:number,dt:number)=>mix(a,b,1-Math.exp(-dt*k))
+
+// With no lifting cells the pilot can still track with body position. The
+// horizontal drive and the ability to turn both fade at low dynamic pressure.
+export function freefall(p:Pilot,turn:number,pitch:number,dt:number){
+  const sin=Math.sin(p.heading),cos=Math.cos(p.heading)
+  const along=p.windX*sin+p.windZ*cos,cross=p.windX*cos-p.windZ*sin
+  const down=p.sink+p.windUp,flow=Math.hypot(p.speed-along,cross,down)
+  const authority=smooth(7,38,flow)
+  p.trim=lag(p.trim,pitch,5,dt)
+  p.roll=lag(p.roll,authority*(.56*turn+.05*p.buffet),5,dt)
+  p.heading+=dt*(p.roll*.85+.014*cross*authority)
+  p.yaw=p.heading+.12*p.roll
+  // Tucking lowers frontal area. Spreading out slows the fall.
+  const drag=gravity/(54+9*p.trim)**2
+  p.sink+=dt*(gravity-drag*flow*down)
+  p.speed+=dt*drag*flow*(along+authority*(11+7*p.trim)-p.speed)
+  p.speed=Math.max(1,p.speed)
+  p.airspeed=Math.hypot(p.speed-along,cross,p.sink+p.windUp)
+  p.maxSpeed=Math.max(p.maxSpeed,p.airspeed)
+  p.travel+=p.airspeed*dt
+}
+
+// Extract the pack, stretch the lines, then inflate the span. Until the
+// lines load, the pilot keeps falling with the pre-deployment momentum.
+export function canopy(p:Pilot,turn:number,pitch:number,dt:number){
+  p.opening=Math.min(1,p.opening+dt/1.85)
+  const lines=smooth(.18,.42,p.opening),fill=smooth(.35,.91,p.opening)
+  const load=.09*lines+.91*fill
+  const deflate=Math.exp(-dt*5)
+  p.left*=deflate;p.right*=deflate;p.tail*=Math.exp(-dt*4)
+  p.trim=lag(p.trim,pitch*fill,7,dt)
+  const dive=clamp(p.trim),brake=clamp(-p.trim)
+  const sin=Math.sin(p.heading),cos=Math.cos(p.heading)
+  const cross=p.windX*cos-p.windZ*sin,along=p.windX*sin+p.windZ*cos
+  p.canopyRoll=lag(p.canopyRoll,fill*(turn*.54+.1*p.buffet+.009*cross),5,dt)
+  p.canopyPitch=lag(p.canopyPitch,.5*dive-.17*brake-.27*lines*(1-fill)+.045*p.buffet,6,dt)
+  p.roll=lag(p.roll,p.canopyRoll*.74,4,dt)
+  p.heading+=p.canopyRoll*(1.46-.61*dive-.48*brake)*dt
+  p.yaw+=Math.atan2(Math.sin(p.heading-p.yaw),Math.cos(p.heading-p.yaw))*(1-Math.exp(-dt*7))
+
+  // Braking converts some excess airspeed to a brief flare. That lift
+  // fades as the wing slows. Turning also loads the low side.
+  const trimSpeed=17+11*dive-12*brake
+  const flare=brake*clamp((p.speed-trimSpeed)*.18,0,2.4)
+  const descent=11+14*dive-7.5*brake-flare+6*Math.abs(p.canopyRoll)-p.windUp
+  p.sink+=dt*(1-load)*(gravity-.0034*p.sink*Math.abs(p.sink))
+  const openingDrag=load*(1-fill)*1.6
+  p.speed=lag(p.speed,trimSpeed,load*2.35+openingDrag,dt)
+  p.sink=lag(p.sink,descent,load*3.1+openingDrag,dt)
+  p.airspeed=Math.hypot(p.speed-along*(1-load),cross*(1-load),p.sink+p.windUp)
+  p.maxSpeed=Math.max(p.maxSpeed,p.airspeed)
+  p.travel+=p.airspeed*dt
+  p.x+=p.windX*dt*load;p.z+=p.windZ*dt*load
+}
+
 // Additional pressure loss in pascals and profile drag relative to the
 // original orange suit. These change glide efficiency, never the score.
-const intakeLoss=[143,132,125,111]
-const profileDrag=[.0715,.0704,.069,.065]
+const profiles=[
+  {loss:143,drag:.0715,roll:.85,trim:.88,streamline:.10}, // Worn cloth flexes before loading
+  {loss:132,drag:.0704,roll:1.42,trim:1.22,streamline:.14}, // Ridge snaps into a bank
+  {loss:125,drag:.069,roll:1.12,trim:1.1,streamline:.18}, // Kestrel balances pitch and roll
+  {loss:111,drag:.065,roll:.96,trim:1.16,streamline:.25} // Apex carries more momentum
+]
 export function fly(p:Pilot,turn:number,pitch:number,dt:number){
+  const suit=profiles[p.suit]
   const sin=Math.sin(p.heading),cos=Math.cos(p.heading)
   let vx=p.speed*sin,vz=p.speed*cos
   const ax=vx-p.windX,az=vz-p.windZ,down=p.sink+p.windUp
@@ -47,7 +108,7 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const reach=smooth(.15,1.55,p.clock)
   // Ram air fills the cells as pressure builds. Twisting the suit unloads
   // the inside arm. The fabric holds pressure briefly on unloading.
-  const fill=reach*q/(q+intakeLoss[p.suit])
+  const fill=reach*q/(q+suit.loss)
   const bias=.14*turn+.035*p.rollRate+.065*p.buffet
   const response=1-Math.exp(-dt*8)
   p.left+=response*(clamp(fill*(1+bias))-p.left)
@@ -60,9 +121,9 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const differential=p.left-p.right
   const bank=authority*(.25+.75*smooth(4,26,horizontal))*(.92*turn+.46*differential+.025*p.buffet)
   const resistance=7.6+clamp(u/65)*2.5
-  p.rollRate+=dt*(34*(bank-p.roll)-resistance*p.rollRate)
+  p.rollRate+=dt*suit.roll*(34*suit.roll*(bank-p.roll)-resistance*p.rollRate)
   p.roll+=p.rollRate*dt
-  p.trimRate+=dt*(34*(pitch-p.trim)-(8.8+1.4*authority)*p.trimRate)
+  p.trimRate+=dt*suit.trim*(34*suit.trim*(pitch-p.trim)-(8.8+1.4*authority)*p.trimRate)
   p.trim+=dt*p.trimRate
 
   // A simplified lift/drag polar. Neutral posture damps steep excursions,
@@ -70,10 +131,13 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const dive=clamp(p.trim),flare=clamp(-p.trim)
   const neutral=clamp(.354+.74*(gamma-.34),.18,.94)
   const cl=clamp(neutral*(1-.69*dive)+.28*flare+.037*Math.abs(p.roll),.08,.98)
-  const cd=profileDrag[p.suit]-.0011*p.tuning-.016*dive+.36*cl*cl+.12*flare*flare+.026*Math.abs(differential)
-  const scale=q*areaOverMass
+  const cd=suit.drag-.0011*p.tuning-.016*dive+.36*cl*cl+.12*flare*flare+.026*Math.abs(differential)
+  // The pilot progressively streamlines as the glide flattens. Smaller
+  // projected area trades height for pace while keeping lift perpendicular.
+  const tuck=suit.streamline*smooth(38,53,u)*(1-smooth(.4,.55,gamma))
+  const scale=q*areaOverMass*(1-tuck)
   const lift=scale*cl*pressure
-  const drag=scale*mix(.19,cd,pressure)
+  const drag=scale*mix(.19,cd*(1-.5*tuck*tuck),pressure)
   p.lift=lift/gravity
   // Apply lift perpendicular to the local flow and drag opposite to it.
   // Keep the ground velocity continuous even when crossing a gust front.

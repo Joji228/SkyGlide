@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Pilot} from './sim'
-import {chooseSuit,money,suits,testSuit,tune,upgrades,type Career} from './career'
+import {chooseSuit,gear,money,rig,suits,testSuit,tune,upgrades,type Career} from './career'
 import './shop.css'
 
 const get=(id:string)=>document.getElementById(id)!
@@ -10,7 +10,7 @@ const ordinal=(n:number)=>String(n+1).padStart(2,'0')
 // Use the actual avatar and the existing WebGL context. This scene renders
 // only on a selection, resize or drag. No second set of textures is needed.
 export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,time:number)=>void,
-  career:Career,save:()=>boolean,close:(trial:boolean)=>void){
+  career:Career,save:()=>boolean,close:(trial:boolean)=>void,onPurchase:()=>void){
   const shop=get('shop'),stage=get('studio'),list=get('catalogue')
   const preview=Object.assign(new Pilot(),{clock:20,y:0,z:0,clear:100,airspeed:54,speed:51,sink:17,
     lift:1,left:.93,right:.93,tail:.93,travel:10})
@@ -42,22 +42,22 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
   function frame(){
     get('shopMessage').textContent=''
     get('balance').textContent=money(career.credits)
-    get('edition').textContent='Suit '+ordinal(selected)+' / 04'
-    get('modelName').textContent=suits[selected].name
-    get('shopDescription').textContent=parts?'Each upgrade reduces drag on every suit, including future purchases.':suits[selected].description
+    get('edition').textContent=gear(selected).style
+    get('modelName').textContent=gear(selected).name
+    get('shopDescription').textContent=parts?'Each upgrade reduces drag on every wingsuit. Your parachute stays the same.':gear(selected).description
     get('suitsTab').setAttribute('aria-pressed',String(!parts))
     get('partsTab').setAttribute('aria-pressed',String(parts))
     get('partsCount').textContent=career.tuning+'/'+upgrades.length
     const action=button('purchase')
     const trial=button('trial')
     trial.hidden=career.highest>=testSuit
-    const item=parts?upgrades[career.tuning]:suits[selected]
+    const item=parts?upgrades[career.tuning]:gear(selected)
     const owned=!parts&&selected<=career.highest
-    const locked=!parts&&selected>career.highest+1
+    const locked=parts?career.highest<0:selected>career.highest+1
     const price=owned||!item?0:item.price
     const short=price-career.credits
     action.disabled=!item||locked||short>0||(!parts&&selected===career.equipped)
-    action.textContent=!item?'Fully upgraded':locked?'Unlock '+suits[selected-1].name+' first':
+    action.textContent=!item?'Fully upgraded':locked?'Unlock '+(parts?suits[0]:suits[selected-1]).name+' first':
       owned?(action.disabled?'Equipped':'Equip '+item.name):short>0?'Earn '+money(short)+' more':
       (parts?'Install ':'Buy & equip · ')+(parts?item.name+' · ':'')+money(price)
     list.replaceChildren()
@@ -71,7 +71,8 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
         list.append(row)
       })
     }else{
-      suits.forEach((s,i)=>{
+      ;[rig,...suits].forEach((s,index)=>{
+        const i=index-1
         const row=document.createElement('button')
         row.className='rackRow'
         row.id='suit'+i
@@ -79,6 +80,7 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
         row.setAttribute('aria-pressed',String(i===selected))
         row.innerHTML='<svg viewBox="0 0 42 36" aria-hidden="true"><path fill="currentColor" d="M1 9 16 3 21 9 26 3 41 9 35 21 30 18 32 33 21 29 10 33 12 18 7 21Z"/><path fill="#10212a" d="m16 3 5 6 5-6-2 17-3 5-3-5Z"/><path fill="#fff" d="m3 13 12 8-2 2-9-7zm36 0-12 8 2 2 9-7z"/></svg>'+
           '<span>'+s.name+'</span><b>'+(i===career.equipped?'Equipped':i<=career.highest?'Owned':money(s.price))+'</b>'
+        if(i===-1)row.querySelector('svg')!.innerHTML='<path fill="currentColor" d="M2 16a19 16 0 0 1 38 0q-5-5-10 0-9-5-18 0-5-5-10 0"/><path stroke="currentColor" fill="none" stroke-width="2" d="m3 16 16 16h4l16-16m-27 0 7 16m4 0 7-16"/>'
         row.onclick=()=>{selected=i;frame();render();button('suit'+i).focus({preventScroll:true})}
         list.append(row)
       })
@@ -86,17 +88,19 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
   }
   function tab(value:boolean){
     parts=value
-    selected=career.equipped
+    selected=!parts&&career.highest<0&&career.credits>=suits[0].price?0:career.equipped
     frame();render()
   }
   button('suitsTab').onclick=()=>tab(false)
   button('partsTab').onclick=()=>tab(true)
   button('purchase').onclick=()=>{
+    const balance=career.credits
     if(parts?tune(career):chooseSuit(career,selected)){
+      if(career.credits<balance)onPurchase()
       const persistent=save()
       frame()
       if(button('purchase').disabled)button(parts?'partsTab':'suit'+selected).focus({preventScroll:true})
-      get('shopMessage').textContent=persistent?(parts?upgrades[career.tuning-1].name+' installed':suits[selected].name+' equipped'):'Saved for this session only'
+      get('shopMessage').textContent=persistent?(parts?upgrades[career.tuning-1].name+' installed':gear(selected).name+' equipped'):'Saved for this session only'
     }
   }
   stage.onpointerdown=e=>{

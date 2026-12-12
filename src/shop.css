@@ -46,7 +46,7 @@ button.rackRow:hover,#exitShop:hover,#rotate:hover{background:#ffffff18}
 #shopMessage{margin-top:8px;min-height:16px;color:#a7f4ce;font-size:13px;text-align:center}
 .shopNote{font-size:14px;color:#becfdc;text-align:center;margin:20px 0 0}
 @media(max-width:1210px){#bearing{width:210px}.tools:has(#openShop:not([hidden])) #fps{display:none}}
-@media(max-height:755px){
+@media(max-height:850px){
  #shop{padding:14px 4vw}.shopHead{margin-bottom:12px}#shopTitle{font-size:38px}
  #stock{padding:17px 20px}.shopNote{margin-top:10px}
  #catalogue{min-height:196px;gap:6px}.rackRow{padding:7px 12px}

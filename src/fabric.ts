@@ -16,6 +16,7 @@ function panelPrint(rack:Wardrobe,tail:boolean){
   const size=tail?1024:768
   const count=tail?1:2
   const map=rack.map(size*count,size,(g,d,suit)=>{
+    if(suit<0)return
     for(let side=0;side<count;side++){
       g.save()
       g.translate(side*size,0)
@@ -30,15 +31,65 @@ function panelPrint(rack:Wardrobe,tail:boolean){
       const gradient=g.createLinearGradient(0,0,.1,1)
       gradient.addColorStop(0,d.light);gradient.addColorStop(.52,d.main);gradient.addColorStop(1,d.dark)
       g.fillStyle=gradient;g.fillRect(0,0,1,1)
-      if(tail){
+      if(suit===1){
+        // Ridge: a broken skyline with a cold cyan rim. The arm and leg
+        // panels share the same diagonal sawtooth motif.
+        if(tail){
+          cut('M0 0H1V1H0Z',ink)
+          cut('M0 .14L.5 .35L1 .14V.93L.5 .78L0 .93Z',d.main)
+          cut('M0 .52L.31 .66L.53 .21L.64 .45L1 .56V.69L.68 .58L.58 .45L.4 .81L0 .64Z',d.light)
+          cut('M0 .55L.28 .69L.46 .38L.31 .74L0 .62Z',ivory)
+          seam('M0 .98L.5 .85L1 .98',.027,d.light)
+        }else{
+          cut('M0 0H1V.45L.81 .23L.60 .27L.33 .12L0 .6Z',ink)
+          cut('M0 .74L.34 .18L.57 .38L.8 .19L1 .4V1H0Z',d.dark)
+          cut('M0 .75L.37 .12L.57 .32L.82 .14L1 .36V.54L.81 .28L.56 .49L.37 .34L0 1Z',d.light)
+          seam('M0 .63L.33 .17L.50 .31',.022,ivory)
+          cut('M0 .93L.4 .42L.53 .61L.89 .36L1 .64V1H0Z',d.main)
+          seam('M0 .95L.42 .63L.52 .74L.9 .48L1 .66',.057,ink)
+          seam('M.975 0V1',.049,d.light)
+        }
+      }else if(suit===3){
+        // Apex: offset rally stripe down the tail, contrasting bibs on
+        // the two wings and chequered end plates.
+        if(tail){
+          cut('M0 0H1V1H0Z',ivory)
+          cut('M0 0H.95L.67 1H0Z',d.main)
+          cut('M0 0H.27L.48 1H0Z',ink)
+          cut('M.68 0H.84L.64 1H.53Z',ink)
+          seam('M.64 0L.50 1',.032,ivory)
+          seam('M0 .975H1',.05,ink)
+        }else{
+          cut('M0 0H1V1H0Z',side?ivory:d.main)
+          cut('M.13 0H.87L.27 .49L.85 .85L.27 1H0V.35Z',side?d.main:ivory)
+          cut('M0 0H.54L0 .51Z',ink)
+          cut('M0 .72L.99 .09V.31L.18 .86H0Z',ink)
+          seam('M0 .75L.86 .2',.019,ivory)
+          seam('M.98 0V1',.055,d.main)
+          for(let x=0;x<3;x++)for(let y=0;y<11;y++){
+            g.fillStyle=(x+y)%2?ivory:ink
+            g.fillRect(.75+x*.067,.3+y*.039,.067,.039)
+          }
+        }
+      }else if(suit===0){
+        // Old surplus fabric with an olive replacement panel and faded hems.
+        cut('M0 0 H1 V.25 L0 .13Z',ink)
+        cut('M0 .81L1 .61V1H0Z',d.dark)
+        seam('M0 .81L1 .61',.065,d.tape)
+        if(tail){
+          cut('M0 0H.22V1H0Z',d.edge)
+          seam('M.25 0V1',.016,d.tape)
+          seam('M0 .94H1',.048,ink)
+        }else{
+          if(!side)cut('M.77 0H1V1H.77Z',d.edge)
+          seam('M0 .22L1 .26',.024,ivory)
+          seam('M.95 0V1',.085,ink)
+          seam('M.91 0V1',.019,ivory)
+        }
+      }else if(tail){
         cut('M0 0 H1 V.76 L.5 .57 L0 .76Z',ink)
         cut('M0 .53 L.5 .43 L1 .53 V.63 L.5 .50 L0 .63Z',ash)
         seam('M0 .77 L.5 .578 L1 .77',.021,ivory)
-        if(suit===1)seam('M0 .85L.5 .67L1 .85',.046,d.light)
-        if(suit===3){
-          cut('M0 .2L.5 .38L1 .2V.5L.5 .32L0 .5Z',ivory)
-          seam('M0 .6L.5 .46L1 .6',.026,d.main)
-        }
         cut('M0 .98 H1 V1 H0Z',ink)
         seam('M0 .936 H1',.018,ivory)
       }else{
@@ -46,8 +97,6 @@ function panelPrint(rack:Wardrobe,tail:boolean){
         cut('M0 0 H1 V.071 L0 .137Z',ash)
         cut('M0 .28 Q.44 .19 1 .12 V.178 Q.44 .266 0 .32Z',ivory)
         cut('M0 .62 Q.62 .44 1 .31 V.37 L0 .86Z',d.light)
-        if(suit===1)seam('M.18 .58L.96 .236',.05,d.dark)
-        if(suit===3)cut('M.05 .52L.94 .06L.8 .27L.1 .7Z',ivory)
         cut('M0 .93 Q.48 .63 1 .43 V.51 Q.39 .80 0 1Z',ivory)
         cut('M0 1 Q.35 .78 1 .50 V1Z',ink)
         cut('M0 1 Q.45 .83 1 .57 V.62 Q.45 .88 0 1Z',ash)
@@ -89,13 +138,14 @@ function panelPrint(rack:Wardrobe,tail:boolean){
   return new T.MeshStandardMaterial({map,alphaTest:.45,roughness:.52,metalness:.035,side:T.DoubleSide,vertexColors:true})
 }
 
-// A ribbed upper and lower skin share their perimeter. Keeping the same
-// vertices through deployment prevents disappearing or detached fabric.
-function skin(body:T.Group,mat:T.Material,cols:number,rows:number,mirror=false,tail=false){
-  const g=new T.BufferGeometry(),indices:number[]=[],uv:number[]=[],colors:number[]=[]
+// Each panel is a pair of regular grids. Cross two local tangents for
+// normals, with a one-sided derivative at the seam of each stitched cell.
+// The same update fits the wings, leg panel and all thirteen chute cells.
+export function panelGrids(g:T.BufferGeometry,cols:number,rows:number,cells=1){
   const stride=cols+1,layer=stride*(rows+1)
-  const xyz=new T.BufferAttribute(new Float32Array(2*layer*3),3).setUsage(T.DynamicDrawUsage)
-  const normal=new T.BufferAttribute(new Float32Array(2*layer*3),3).setUsage(T.DynamicDrawUsage)
+  const attr=()=>new T.BufferAttribute(new Float32Array(2*layer*cells*3),3).setUsage(T.DynamicDrawUsage)
+  const xyz=attr(),normal=attr()
+  g.setAttribute('position',xyz);g.setAttribute('normal',normal)
   const left=new Int32Array(layer),right=new Int32Array(layer)
   const up=new Int32Array(layer),down=new Int32Array(layer)
   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
@@ -103,6 +153,30 @@ function skin(body:T.Group,mat:T.Material,cols:number,rows:number,mirror=false,t
     left[k]=3*(k-(i>0?1:0));right[k]=3*(k+(i<cols?1:0))
     up[k]=3*(k-(j>0?stride:0));down[k]=3*(k+(j<rows?stride:0))
   }
+  function finish(){
+    const a=xyz.array,n=normal.array
+    for(let side=0;side<2*cells;side++){
+      const base=3*layer*side,sign=side%2?-1:1
+      for(let k=0;k<layer;k++){
+        const d=base+down[k],u=base+up[k],l=base+left[k],r=base+right[k]
+        const x=a[d]-a[u],y=a[d+1]-a[u+1],z=a[d+2]-a[u+2]
+        const dx=a[r]-a[l],dy=a[r+1]-a[l+1],dz=a[r+2]-a[l+2]
+        const nx=y*dz-z*dy,ny=z*dx-x*dz,nz=x*dy-y*dx
+        const inv=sign/Math.sqrt(nx*nx+ny*ny+nz*nz+1e-24),o=base+k*3
+        n[o]=nx*inv;n[o+1]=ny*inv;n[o+2]=nz*inv
+      }
+    }
+    xyz.needsUpdate=normal.needsUpdate=true
+  }
+  return {xyz,finish}
+}
+
+// A ribbed upper and lower skin share their perimeter. Keeping the same
+// vertices through deployment prevents disappearing or detached fabric.
+function skin(body:T.Group,mat:T.Material,cols:number,rows:number,mirror=false,tail=false){
+  const g=new T.BufferGeometry(),indices:number[]=[],uv:number[]=[],colors:number[]=[]
+  const stride=cols+1,layer=stride*(rows+1)
+  const {xyz,finish}=panelGrids(g,cols,rows)
   for(let side=0;side<2;side++)for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
     const u=mirror?1-i/cols:i/cols,v=j/rows
     uv.push(tail?u:((mirror?0:1)+u)*.5,v)
@@ -115,34 +189,19 @@ function skin(body:T.Group,mat:T.Material,cols:number,rows:number,mirror=false,t
       else indices.push(k,k+stride,k+1,k+1,k+stride,k+stride+1)
     }
   }
-  g.setIndex(indices);g.setAttribute('position',xyz);g.setAttribute('normal',normal)
+  g.setIndex(indices)
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   const m=mesh(body,g,mat,0,0,0)
   m.frustumCulled=false
   return {
+    mesh:m,
     write(i:number,j:number,x:number,y:number,z:number,radius:number){
       const k=j*stride+i
       xyz.setXYZ(k,x,y,z+radius)
       xyz.setXYZ(k+layer,x,y,z-radius)
     },
-    finish(){
-      // Regular grid topology lets us cross the two local tangents directly.
-      // No triangle accumulation, temporary vectors or per-frame index walks.
-      const a=xyz.array,n=normal.array
-      for(let side=0;side<2;side++){
-        const base=3*layer*side,sign=side?-1:1
-        for(let k=0;k<layer;k++){
-          const d=base+down[k],u=base+up[k],l=base+left[k],r=base+right[k]
-          const x=a[d]-a[u],y=a[d+1]-a[u+1],z=a[d+2]-a[u+2]
-          const dx=a[r]-a[l],dy=a[r+1]-a[l+1],dz=a[r+2]-a[l+2]
-          const nx=y*dz-z*dy,ny=z*dx-x*dz,nz=x*dy-y*dx
-          const inv=sign/Math.sqrt(nx*nx+ny*ny+nz*nz+1e-24),o=base+k*3
-          n[o]=nx*inv;n[o+1]=ny*inv;n[o+2]=nz*inv
-        }
-      }
-      xyz.needsUpdate=normal.needsUpdate=true
-    }
+    finish
   }
 }
 
@@ -165,15 +224,20 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
     u:i/60,c:squash(i/60),rib:Math.abs(Math.sin(i/60*12*Math.PI))
   }))
   const seam=Array.from({length:51},()=>new T.Vector3())
-  return (spread:number,p:Pilot,clock:number,open:number)=>{
+  return (spread:number,p:Pilot,clock:number,open:number,collapse=0)=>{
+    outer[0].mesh.visible=outer[1].mesh.visible=tail.mesh.visible=p.suit>=0
+    if(p.suit<0)return
     body.updateWorldMatrix(true,true)
     local.copy(body.matrixWorld).invert()
     // Pressure and load come from the same cells that produce lift. Use
     // distance through the air for wave phase so fabric slows with the flow.
-    const phase=p.travel*.76,press=p.tail
+    const phase=p.travel*.76,press=p.tail*(1-collapse)
     const tension=smooth(12,65,p.airspeed)*spread
     const ripple=tension*(.009+.011*Math.abs(p.buffet)+.006*Math.abs(p.trimRate))*(p.suit===0?1.32:1)
     const load=Math.min(1.7,p.lift)
+    const ridge=p.suit===1,apex=p.suit===3,surplus=p.suit===0
+    const length=apex?.18:ridge?-.08:surplus?-.035:0
+    const flare=apex?.12:ridge?-.11:surplus?-.045:0
     for(let k=0;k<2;k++){
       const {hand,fore,knee,boot}=limbs[k],sign=2*k-1
       const elbow=elbows[k].setFromMatrixPosition(fore.matrixWorld).applyMatrix4(local)
@@ -181,7 +245,7 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
       const mid=knees[k].setFromMatrixPosition(knee.matrixWorld).applyMatrix4(local)
       const ankle=ankles[k].set(0,-.055,0).applyMatrix4(boot.matrixWorld).applyMatrix4(local)
       const edge=outer[k]
-      const pressure=k?p.right:p.left
+      const pressure=(k?p.right:p.left)*(1-collapse)
       const twist=tension*(sign*(.09*p.roll+.045*p.rollRate)+.072*p.trim)
       const flight=spread*(1-open)
       const fold=1-flight,reach=mix(.88,.58,flight)
@@ -199,8 +263,8 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
         const scoop=smooth(.29,.50,v)
         const wave=Math.sin(phase-13*v+sign*1.7)+.4*Math.sin(1.46*phase-19*v+sign)
         const flutter=ripple*wave*arc*(.55+v)
-        const endX=mix(wrist.x,ankle.x,scoop*reach+(1-reach)*smooth(.42,1,v))
-        const endY=mix(wrist.y,ankle.y,v)-.032*arc
+        const endX=mix(wrist.x,ankle.x,scoop*reach+(1-reach)*smooth(.42,1,v))+sign*flare*arc*flight
+        const endY=mix(wrist.y,ankle.y,v)-(.032+length*flight)*arc
         const endZ=mix(wrist.z,ankle.z,v)
         // Keep the seam inside the torso until it reaches the hip. The
         // upper surface then rides up from the seam onto the wing.
@@ -208,7 +272,7 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
         const baseY=mix(.48,mid.y,v)
         const baseZ=mix(.014,mid.z,v)
         const strength=1-smooth(0,.41,v),leg=smooth(.48,.98,v)
-        const slack=fold*arc,crease=3*v+.7*Math.sin(clock*2.7+v)
+        const slack=fold*arc,crease=3*v+.7*(1-collapse)*Math.sin(clock*2.7+v)
         const drape=fold*(1-open)*smooth(0,.18,v)*(1-smooth(.22,.69,v))
         const tuck=.075*slack*(1-smooth(.24,.6,v))
         for(let i=0;i<=50;i++){
@@ -242,12 +306,12 @@ export function membranes(body:T.Group,limbs:Limb[],rack:Wardrobe){
       const wash=ripple*(Math.sin(phase-10*v)+.45*Math.sin(phase*1.28-14*v))
       const trailing=v*v*tension*(wash+.062*p.trim+.022*(load-1))
       const leg=smooth(0,.55,v),below=smooth(.43,1,v)
-      const crease=v*1.1+Math.sin(clock*2)*.38
+      const crease=v*1.1+Math.sin(clock*2)*.38*(1-collapse)
       const a=knees[0],b=knees[1],l=ankles[0],r=ankles[1]
       for(let i=0;i<=60;i++){
         const {u,c,rib}=tailCols[i]
         const x=mix(mix((u-.5)*.24,mix(a.x,b.x,u),leg),mix(l.x,r.x,u),below)
-        const y=mix(.015,mix(l.y,r.y,u),v)-(.009+.065*press)*c*v-.056*(1-press)*arc-.065*press*v
+        const y=mix(.015,mix(l.y,r.y,u),v)-(.009+(.065+length*.54)*press)*c*v-.056*(1-press)*arc-.065*press*v
         const pleat=Math.sin(u*9*Math.PI+crease)
         const z=mix(mix(.035,mix(a.z,b.z,u),leg),mix(l.z,r.z,u),below)
           +.078*arc+.032*press*arc+.069*(1-press)*c*(1+.48*pleat)-.036*press*v*v
