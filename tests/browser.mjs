@@ -10,7 +10,21 @@ const page=await browser.newPage({viewport:{width:1920,height:1080}})
 const failures=[]
 page.on('pageerror',e=>{failures.push(e.message);console.log(String(e))})
 page.on('console',e=>{if(e.type()==='error'||e.type()==='warning'){console.log(e.text().slice(0,2000));if(e.type()==='error')failures.push(e.text())}})
-await page.goto(new URL('../dist/index.html#test',import.meta.url).href)
+const hosted=arg.startsWith('online')
+const site='https://joji228.github.io/SkyGlide/'
+if(hosted){
+  const response=await page.goto(site)
+  assert.equal(response.status(),200)
+  await page.waitForSelector('#load',{state:'hidden',timeout:15000})
+  assert.equal(await page.evaluate(()=>typeof window.study),'undefined')
+  await page.locator('#openShop').click({timeout:5000})
+  await page.locator('#exitShop').click()
+  await page.keyboard.press('r')
+  await page.keyboard.press('Space')
+  await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>60,null,{timeout:6000})
+  console.log('PASS public URL, shop and live launch')
+}
+await page.goto(hosted?site+'?check='+Date.now()+'#test':new URL('../dist/index.html#test',import.meta.url).href)
 await page.waitForFunction(()=>window.study,{},{timeout:12000})
 const gpu=await page.evaluate(()=>{let gl=document.querySelector('canvas').getContext('webgl2');return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)})
 console.log(gpu)
@@ -18,6 +32,70 @@ const view=async name=>{
   await page.waitForTimeout(600)
   await page.screenshot({path:'test-output/'+name+'.jpg',quality:90})
   console.log(name,await page.evaluate(()=>[study.fps,study.pilot.mode,study.info.calls,study.info.triangles]))
+}
+if(arg==='shop'||hosted){
+  await page.setViewportSize({width:1280,height:720})
+  const click=id=>page.locator('#'+id).click({timeout:5000})
+  const key=k=>page.keyboard.press(k)
+  const career=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('skyglide-career-1')))
+  const pilot=()=>page.evaluate(()=>({...study.pilot}))
+  assert.equal((await pilot()).suit,0)
+  await view('new-summit')
+  await click('openShop')
+  await view('shop')
+  await click('suit1')
+  assert.ok(await page.locator('#purchase').isDisabled())
+  await click('suit2')
+  await view('shop-kestrel')
+  await click('trial')
+  await key('Space')
+  assert.equal((await pilot()).suit,2)
+  await page.evaluate(()=>{study.pilot.y=0})
+  await page.waitForFunction(()=>study.pilot.mode==='end')
+  assert.equal(await career(),null)
+  await click('retry')
+  assert.equal((await pilot()).suit,0)
+  await page.evaluate(()=>study.run(0,27))
+  assert.ok((await career()).credits>=40)
+  await view('first-earnings')
+  await click('menuShop')
+  await click('partsTab')
+  await view('shop-parts')
+  await click('purchase')
+  assert.equal((await career()).tuning,1)
+  await key('Escape')
+  await click('retry')
+  assert.equal((await pilot()).tuning,1)
+  await page.evaluate(()=>study.run(-.4,110))
+  assert.equal((await pilot()).reason,'Landed')
+  await view('paid-landing')
+  await key('g')
+  await click('suit1')
+  await click('purchase')
+  await page.reload()
+  await page.waitForFunction(()=>window.study)
+  assert.equal((await pilot()).suit,1)
+  assert.equal((await pilot()).tuning,1)
+  await page.evaluate(()=>{for(let i=0;i<6;i++)study.run(.24,110)})
+  await click('menuShop')
+  for(const i of [2,3]){
+    await click('suit'+i)
+    await click('purchase')
+    assert.equal((await career()).equipped,i)
+  }
+  await click('partsTab')
+  for(let i=0;i<2;i++)await click('purchase')
+  assert.equal((await career()).tuning,3)
+  await click('suitsTab')
+  await view('shop-apex')
+  const before=await page.evaluate(()=>({...study.memory}))
+  for(let i=0;i<8;i++)await click('suit'+(i%4))
+  assert.deepEqual(await page.evaluate(()=>({...study.memory})),before)
+  await click('exitShop')
+  await click('retry')
+  await page.evaluate(()=>study.run(-.4,110))
+  assert.equal((await pilot()).reason,'Landed')
+  console.log('PASS starter, shop, trial, earnings, upgrades, purchasing, persistence, equipping, GPU resources, full landing',await career(),before)
 }
 if(arg.startsWith('shore')){
   // Make a subpixel camera pass across the lake. Count large frame-to-frame
@@ -32,20 +110,25 @@ if(arg.startsWith('shore')){
       const frame=new Uint8Array(sw*sh*4)
       const prev=new Float32Array(sw*sh)
       for(const seconds of [41,51,60,70]){
-        let sum=0,worst=0
+        let sum=0,worst=0,peak=''
         for(let i=0;i<24;i++){
           study.run(-.4,seconds+i/120)
           study.draw(.3)
           gl.readPixels(dx,dy,sw,sh,gl.RGBA,gl.UNSIGNED_BYTE,frame)
-          let changed=0
+          let changed=0,left=sw,right=0,top=sh,bottom=0
           for(let j=0;j<prev.length;j++){
             const v=frame[4*j+2]-frame[4*j+1]
-            if(i&&Math.abs(v-prev[j])>35)changed++
+            if(i&&Math.abs(v-prev[j])>35){
+              changed++
+              left=Math.min(left,j%sw);right=Math.max(right,j%sw)
+              top=Math.min(top,sh-1-Math.floor(j/sw));bottom=Math.max(bottom,sh-1-Math.floor(j/sw))
+            }
             prev[j]=v
           }
+          if(changed>worst)peak=[i,left,top,right,bottom].join(',')
           sum+=changed;worst=Math.max(worst,changed)
         }
-        rows.push({quality,seconds,sum,worst})
+        rows.push({quality,seconds,sum,worst,peak})
       }
     }
     return rows

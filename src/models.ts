@@ -55,15 +55,14 @@ function canvasMap(w:number,h:number,fn:(ctx:CanvasRenderingContext2D)=>void){
 const dark=0x171e25,gray=0x36434b,white=0xe6e5dc,red=0xff4c0b,deep=0xbb300c
 export function treesGeometry(scene:T.Scene,trees:Tree[]){
   const random=rng(495)
-  function pine(detail:number){
+  function pine(tiers:number,segments:number,overlap:number){
     const pts:number[]=[],colors:number[]=[],col=new T.Color()
-    const tiers=detail?8:3,segments=detail?8:5
     for(let i=0;i<tiers;i++){
       const y=.09+.82*i/tiers,r=.148*(1-.78*i/tiers)
       for(let j=0;j<segments;j++){
         const a=j*6.283/segments+i*1.72,b=a+6.283/segments
         const shade=.53+random()*.38+i/tiers*.44
-        const tip=i===tiers-1?1:Math.min(.98,y+(detail?.24:.42))
+        const tip=i===tiers-1?1:Math.min(.98,y+overlap)
         pts.push(0,tip,0,r*Math.sin(a),y+random()*.064,r*Math.cos(a),r*Math.sin(b),y+random()*.064,r*Math.cos(b))
         col.setHex(0x456637).multiplyScalar(shade)
         colors.push(col.r*1.7,col.g*1.5,col.b*1.2,col.r*.58,col.g*.56,col.b*.64,col.r,col.g,col.b)
@@ -73,7 +72,7 @@ export function treesGeometry(scene:T.Scene,trees:Tree[]){
     geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();return geo
   }
-  const sets=[pine(0),pine(1)]
+  const middle=pine(3,5,.42),near=pine(8,8,.24)
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   const blocks=new Map<number,Tree[]>()
   for(const tree of trees){
@@ -81,22 +80,72 @@ export function treesGeometry(scene:T.Scene,trees:Tree[]){
     if(!blocks.has(k))blocks.set(k,[])
     blocks.get(k)!.push(tree)
   }
-  const o=new T.Object3D(),list:T.InstancedMesh[]=[]
+  const o=new T.Object3D(),list:T.InstancedMesh[]=[],tint=new T.Color()
   blocks.forEach(ts=>{
-    const ins=new T.InstancedMesh(sets[1],mat,ts.length)
+    const ins=new T.InstancedMesh(near,mat,ts.length)
+    const box=new T.Box3()
     ts.forEach((t,i)=>{
       o.position.set(t.x,t.y-t.h*.08,-t.z)
       o.scale.set(t.h*1.03,t.h*1.08,t.h*1.03)
       o.rotation.y=random()*6.28;o.updateMatrix();ins.setMatrixAt(i,o.matrix)
-      ins.setColorAt(i,new T.Color().setRGB(.63+random()*.55,.66+random()*.41,.76+random()*.58))
+      ins.setColorAt(i,tint.setRGB(.63+random()*.55,.66+random()*.41,.76+random()*.58))
+      // Conservative bounds for all three meshes, including rotated bases.
+      const r=t.h*.16
+      box.min.x=Math.min(box.min.x,t.x-r);box.max.x=Math.max(box.max.x,t.x+r)
+      box.min.z=Math.min(box.min.z,-t.z-r);box.max.z=Math.max(box.max.z,-t.z+r)
+      box.min.y=Math.min(box.min.y,t.y);box.max.y=Math.max(box.max.y,t.y+t.h)
     })
+    ins.matrixAutoUpdate=false
+    ins.boundingBox=box.expandByScalar(.1)
     ins.computeBoundingSphere();list.push(ins);scene.add(ins)
   })
-  return (pos:T.Vector3,q:number)=>{
+  // Generate last to preserve the seeded colour and rotation of every pine.
+  // Beyond this range crowns are only a few pixels wide. Use separate entry
+  // and exit distances so a circling camera doesn't toggle detail each frame.
+  const far=pine(2,4,.65)
+  const nearRange=[120,480,1050],farRange=[1400,1750,2050]
+  return (pos:T.Vector3,q:number,frustum:T.Frustum)=>{
     for(const ins of list){
-      const d=ins.boundingSphere!.distanceToPoint(pos)
-      ins.geometry=sets[d<[120,480,1050][q]?1:0]
+      const box=ins.boundingBox!
+      ins.visible=frustum.intersectsBox(box)
+      if(!ins.visible)continue
+      const d=box.distanceToPoint(pos)
+      const close=nearRange[q]+(ins.geometry===near?30:0)
+      const distant=farRange[q]+(ins.geometry===far?0:80)
+      ins.geometry=d<close?near:d>distant?far:middle
     }
+  }
+}
+
+// One continuous open sleeve. Neighbouring bands share the same travelling
+// bend at their seam while the mouth stays fixed to the mast.
+function windsock(hill:T.Group){
+  const bands:T.BufferGeometry[]=[]
+  for(let i=0;i<6;i++){
+    const r=.24-.024*i
+    const band=new T.CylinderGeometry(r-.024,r,.31,12,2,true)
+    band.rotateZ(-Math.PI/2).translate(.155+.31*i,0,0)
+    const tint=new T.Color(i%2?white:red)
+    const count=band.attributes.position.count,colors=new Float32Array(count*3)
+    for(let k=0;k<count;k++)tint.toArray(colors,3*k)
+    band.setAttribute('color',new T.BufferAttribute(colors,3))
+    bands.push(band)
+  }
+  const geo=mergeGeometries(bands)
+  const pos=geo.attributes.position as T.BufferAttribute,rest=pos.clone()
+  pos.setUsage(T.DynamicDrawUsage)
+  geo.boundingSphere=new T.Sphere(new T.Vector3(.93,0,0),1.25)
+  const sock=mesh(hill,geo,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.82}),4.7,3.54,5)
+  return (t:number)=>{
+    const gust=.6*Math.sin(t*1.72)+.4*Math.sin(t*3.1)
+    sock.rotation.set(0,.35+.21*gust,-.2+.07*gust)
+    for(let k=0;k<pos.count;k++){
+      const x=rest.getX(k),u=x/1.86
+      pos.setY(k,rest.getY(k)+u*(.065*Math.sin(t*6.2-u*4)-u*(.11-.08*gust)))
+      pos.setZ(k,rest.getZ(k)+u*.12*Math.sin(t*3.9-u*4.8))
+    }
+    pos.needsUpdate=true
+    geo.computeVertexNormals()
   }
 }
 
@@ -177,11 +226,7 @@ export function summit(scene:T.Scene){
   const pole=group(stage,4.7,0,5)
   rod(pole,steel,0,1.65,0,.036,4,.059)
   for(let i=0;i<6;i++)rod(pole,i%2?red:white,0,2.4+i*.19,0,.053,.19)
-  const sock=group(hill,4.7,3.54,5)
-  for(let i=0;i<6;i++){
-    const m=rod(sock,i%2?white:red,.16+.31*i,0,0,.24-.024*(i+1),.316,.24-.024*i)
-    m.rotation.z=-Math.PI/2
-  }
+  const animateSock=windsock(hill)
   const bench=group(stage,6.2,0,12)
   for(let i=0;i<3;i++)box(bench,planks[0],0,.21,i*.18,2.3,.09,.16)
   for(const s of [-1,1])box(bench,steel,.89*s,-.08,.18,.09,.57,.45)
@@ -190,7 +235,7 @@ export function summit(scene:T.Scene){
   batch(stage)
   return (t:number,distance:number)=>{
     hill.visible=distance<850
-    sock.rotation.set(0,.35+.14*Math.sin(t*1.8),-.21+.064*Math.sin(t*3))
+    if(hill.visible)animateSock(t)
   }
 }
 

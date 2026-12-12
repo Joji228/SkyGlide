@@ -16,24 +16,38 @@ export function windAt(p:Pilot,dt:number){
   // on nearly vertical faces and give the rising air a short settling time.
   const rise=ridge?clamp((surface(x+12,z)-surface(x-12,z))*p.windX/24+
     (surface(x,z+12)-surface(x,z-12))*p.windZ/24,-3,3):0
-  p.windUp=mix(p.windUp,fade*(.9*gust+(.45+ridge)*eddy+ridge*rise),1-Math.exp(-7*dt))
-  p.buffet=(.22+.78*ridge)*noise((z-t)/5,(x-2*t)/4)
+  // Broad rising and sinking columns drift down the valley. Let these
+  // decay near the ground where the slope and small eddies take over.
+  const thermal=1.5*(1-ridge)*noise(5+(x-.3*t)/175,(z-.6*t)/330)
+  p.windUp=mix(p.windUp,fade*(thermal+.9*gust+(.45+ridge)*eddy+ridge*rise),1-Math.exp(-7*dt))
+  // Only a *difference* in upwash across the span tries to roll the
+  // pilot. Resolve the local swirl at the projected wingtip positions.
+  const span=.87*Math.cos(p.roll)
+  const dx=span*Math.cos(p.yaw)/4,dz=span*Math.sin(p.yaw)/5
+  const a=(z-t)/5,b=(x-2*t)/4
+  const shear=noise(a+dz,b-dx)-noise(a-dz,b+dx)
+  p.buffet=(.22+.78*ridge)*shear
 }
 
 const gravity=9.81
 const areaOverMass=1.65/90
+// Additional pressure loss in pascals and profile drag relative to the
+// original orange suit. These change glide efficiency, never the score.
+const intakeLoss=[143,132,125,111]
+const profileDrag=[.0715,.0704,.069,.065]
 export function fly(p:Pilot,turn:number,pitch:number,dt:number){
-  let vx=p.speed*Math.sin(p.heading),vz=p.speed*Math.cos(p.heading)
+  const sin=Math.sin(p.heading),cos=Math.cos(p.heading)
+  let vx=p.speed*sin,vz=p.speed*cos
   const ax=vx-p.windX,az=vz-p.windZ,down=p.sink+p.windUp
   const horizontal=Math.max(.01,Math.hypot(ax,az))
-  const u=Math.hypot(horizontal,down),sx=ax/horizontal,sz=az/horizontal
+  const u=Math.hypot(horizontal,down)
   const density=1.225*Math.exp(-(p.y+1190)/9500)
   const q=.5*density*u*u
   const gamma=Math.atan2(down,horizontal)
   const reach=smooth(.15,1.55,p.clock)
   // Ram air fills the cells as pressure builds. Twisting the suit unloads
   // the inside arm. The fabric holds pressure briefly on unloading.
-  const fill=reach*q/(q+125)
+  const fill=reach*q/(q+intakeLoss[p.suit])
   const bias=.14*turn+.035*p.rollRate+.065*p.buffet
   const response=1-Math.exp(-dt*8)
   p.left+=response*(clamp(fill*(1+bias))-p.left)
@@ -56,7 +70,7 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const dive=clamp(p.trim),flare=clamp(-p.trim)
   const neutral=clamp(.354+.74*(gamma-.34),.18,.94)
   const cl=clamp(neutral*(1-.69*dive)+.28*flare+.037*Math.abs(p.roll),.08,.98)
-  const cd=.069-.016*dive+.36*cl*cl+.12*flare*flare+.026*Math.abs(differential)
+  const cd=profileDrag[p.suit]-.0011*p.tuning-.016*dive+.36*cl*cl+.12*flare*flare+.026*Math.abs(differential)
   const scale=q*areaOverMass
   const lift=scale*cl*pressure
   const drag=scale*mix(.19,cd,pressure)
@@ -66,7 +80,6 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const up=lift*Math.cos(p.roll),side=lift*Math.sin(p.roll)
   // Use the pilot's longitudinal plane for the lift axis. In near-vertical
   // flight a small crosswind must not rotate the entire lift vector.
-  const sin=Math.sin(p.heading),cos=Math.cos(p.heading)
   const along=ax*sin+az*cos,lateral=ax*cos-az*sin
   const chord=Math.max(.01,Math.hypot(along,down))
   const forward=(up*down-side*lateral*along/u)/chord
@@ -76,8 +89,9 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   p.sink+=dt*(gravity-(up*along+side*lateral*down/u)/chord-drag*down/u)
   p.speed=Math.hypot(vx,vz)
   p.heading+=Math.atan2(vx*cos-vz*sin,vx*sin+vz*cos)
-  const slip=Math.atan2(sx*Math.cos(p.heading)-sz*Math.sin(p.heading),
-    sx*Math.sin(p.heading)+sz*Math.cos(p.heading))
+  // Signed angle between the air and ground tracks using their cross
+  // and dot products. Neither velocity vector needs to be normalised.
+  const slip=Math.atan2(ax*vz-az*vx,ax*vx+az*vz)
   p.yaw=p.heading+slip*smooth(10,32,horizontal)+.054*p.roll
   p.airspeed=Math.hypot(vx-p.windX,vz-p.windZ,p.sink+p.windUp)
   p.maxSpeed=Math.max(p.maxSpeed,p.airspeed)

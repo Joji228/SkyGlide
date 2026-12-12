@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {group,mesh,oval,box,rod,line,canvasMap,type Paint} from './models'
 import {membranes,type Limb} from './fabric'
+import {Wardrobe,patch,ripstop} from './textile'
 import {clamp,surface,mix,smooth,rng} from './land'
 import {wrap,type Pilot} from './sim'
 
@@ -58,12 +59,16 @@ function cord(parent:T.Object3D,c:Paint,r:number,...pts:number[][]){
 function tailor(parent:T.Group,cloth:T.Material){
   const parts:T.BufferGeometry[]=[]
   const remove:T.Object3D[]=[]
+  const bands:number[][]=[]
+  let start=0
   for(const o of parent.children){
     if(!(o instanceof T.Mesh)||o.material.map||o.material.metalness>0)continue
     o.updateMatrix()
     const g:T.BufferGeometry=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()
     g.applyMatrix4(o.matrix)
     const rgb=o.material.color, count=g.getAttribute('position').count
+    if(rgb.getHex()===blaze)bands.push([start,count])
+    start+=count
     const colors=g.getAttribute('color')||new T.BufferAttribute(new Float32Array(count*3).fill(1),3)
     for(let i=0;i<count;i++)colors.setXYZ(i,colors.getX(i)*rgb.r,colors.getY(i)*rgb.g,colors.getZ(i)*rgb.b)
     g.setAttribute('color',colors)
@@ -72,27 +77,30 @@ function tailor(parent:T.Group,cloth:T.Material){
   }
   if(parts.length){
     parent.remove(...remove)
-    mesh(parent,mergeGeometries(parts),cloth,0,0,0)
+    const piece=mesh(parent,mergeGeometries(parts),cloth,0,0,0)
+    if(bands.length)piece.userData.trim=bands
   }
 }
 
-function packPrint(){
-  const map=canvasMap(1024,640,g=>{
-    g.fillStyle='#192330';g.fillRect(0,0,1024,640)
+function packPrint(rack:Wardrobe){
+  const map=rack.map(1024,640,(g,d,suit)=>{
+    g.fillStyle=d.ink;g.fillRect(0,0,1024,640)
     function stroke(path:string,width:number,color:string){
       g.strokeStyle=color;g.lineWidth=width;g.stroke(new Path2D(path))
     }
     for(const s of [-1,1]){
       g.save();g.translate(512,0);g.scale(s,1)
-      g.fillStyle='#344153';g.fill(new Path2D('M0 16H178L129 198L0 272Z'))
+      g.fillStyle=d.edge;g.fill(new Path2D('M0 16H178L129 198L0 272Z'))
       g.fillStyle='#0c1521';g.fill(new Path2D('M0 407L158 282V475L0 550Z'))
       stroke('M173 5 Q158 133 119 189L-2 268',13,'#0e131c')
       stroke('M177 5 Q162 136 123 193L-2 272',2,'#82909d')
       stroke('M147 317L0 424',6,'#354554')
-      stroke('M201 -1L143 238L161 490L189 640',22,'#ff5314')
-      stroke('M181 -1L130 238L145 490L167 640',4,'#ffa04b')
-      stroke('M66 109L0 149',19,'#fffaf1')
-      stroke('M43 149L0 175',11,'#ff6727')
+      stroke('M201 -1L143 238L161 490L189 640',suit===3?38:22,d.main)
+      stroke('M181 -1L130 238L145 490L167 640',4,d.light)
+      stroke('M66 109L0 149',19,d.tape)
+      stroke('M43 149L0 175',11,d.main)
+      if(suit===3)stroke('M114 43L97 118L0 202',10,d.tape)
+      if(suit===1)stroke('M145 58L108 169L0 240',16,d.light)
       g.setLineDash([6,4])
       stroke('M172 36L121 236L132 491L161 639',2,'#85919c')
       g.restore()
@@ -100,17 +108,20 @@ function packPrint(){
     g.fillStyle='#e3ecf1';g.textAlign='center';g.font='italic bold 27px Arial'
     g.fillText('SKYGLIDE',512,348)
     g.fillStyle='#11161f';g.fillRect(414,505,196,45)
-    g.fillStyle='#acb6bd';g.font='bold 18px monospace';g.fillText('KESTREL  /  01',512,535,137)
+    g.fillStyle='#c1cbd2';g.font='bold 18px monospace'
+    g.fillText(['FIELD  /  00','RIDGE  /  01','KESTREL  /  02','APEX  /  03'][suit],512,535,160)
+    ripstop(g,1024,640,173)
+    if(!suit)patch(g,592,428,81,61,-.3)
     const random=rng(43)
-    for(let i=0;i<20000;i++){
-      g.fillStyle=random()>.5?'#ffffff0d':'#0000001a'
-      g.fillRect(random()*1024,random()*640,2.1,1.3)
+    for(let i=0;i<1800;i++){
+      g.fillStyle=random()>.5?'#ffffff1d':'#00000025'
+      g.fillRect(306+random()*412,random()*640,2.1,1.3)
     }
   })
   return new T.MeshStandardMaterial({map,roughness:.72})
 }
 
-function rig(body:T.Group,cloth:T.Material){
+function rig(body:T.Group,cloth:T.Material,rack:Wardrobe){
   const torso=group(body)
   loft(torso,carbon,[
     [-.105,.161,.115,.016],[-.045,.202,.139,.01],[.05,.195,.133],
@@ -133,7 +144,7 @@ function rig(body:T.Group,cloth:T.Material){
   box(torso,buckle,.02,.37,-.188,.045,.053,.011)
   cord(torso,blaze,.004,[0,.104,-.142],[0,.336,-.181],[0,.49,-.155],[0,.58,-.10])
   const pack=group(body)
-  loft(pack,packPrint(),[
+  loft(pack,packPrint(rack),[
     [.006,.105,.041,.177],[.036,.163,.067,.185],[.15,.182,.087,.179],
     [.286,.162,.083,.18],[.416,.145,.07,.175],[.51,.118,.053,.164],[.552,.066,.029,.135]
   ],.55,.002)
@@ -213,10 +224,10 @@ function helmet(body:T.Group,cloth:T.Material){
 
 // Print the seam allowances, reinforcements and reflective trim on one
 // continuous shell, so bending a limb never exposes a second sleeve.
-function sleeve(kind:'upper'|'forearm'|'shin'){
-  const map=canvasMap(512,512,g=>{
+function sleeve(rack:Wardrobe,kind:'upper'|'forearm'|'shin'){
+  const map=rack.map(512,512,(g,d,suit)=>{
     const upper=kind==='upper',leg=kind==='shin'
-    g.fillStyle='#1b2636';g.fillRect(0,0,512,512)
+    g.fillStyle=d.ink;g.fillRect(0,0,512,512)
     const band=(y:number,h:number,ink:string)=>{
       g.beginPath()
       for(let j=0;j<=2;j++){
@@ -229,26 +240,37 @@ function sleeve(kind:'upper'|'forearm'|'shin'){
       g.closePath();g.fillStyle=ink;g.fill()
     }
     const start=upper?196:leg?175:157,end=upper?421:leg?322:388
-    band(start,end-start,'#fc5413')
-    band(start+11,15,'#fe7828')
-    if(upper||leg)band(upper?start:end-25,33,'#fff6df')
+    band(start,end-start,d.main)
+    band(start+11,15,d.light)
+    if(upper||leg)band(upper?start:end-25,33,d.tape)
+    if(suit===1)band(start+55,28,d.light)
+    if(suit===3){
+      band(0,start-24,d.tape)
+      band(start-16,9,d.main)
+    }
     band(end+18,5,'#515d68')
     for(let i=0;i<5;i++)band(end+33+i*9,3,'#334254')
     for(const x of [115,397]){
       g.fillStyle='#162031';g.fillRect(x-12,0,24,512)
-      g.fillStyle='#fa7327';g.fillRect(x-5,0,5,512)
+      g.fillStyle=d.light;g.fillRect(x-5,0,5,512)
       g.fillStyle='#b3bcca'
       for(let y=0;y<512;y+=9)g.fillRect(x+5,y,1.3,5)
     }
     if(upper){
       for(const x of [158,354]){
         g.fillStyle='#141e2e';g.fillRect(x-26,284,52,68)
-        g.fillStyle='#e7e7e1';g.font='bold 20px Arial';g.textAlign='center';g.fillText('01',x,327)
+        g.fillStyle=d.tape;g.font='bold 21px Arial';g.textAlign='center';g.fillText('0'+suit,x,327)
       }
     }
-    const r=rng(476)
-    for(let i=0;i<512;i++){
-      g.fillStyle='rgba(5,16,30,'+(r()*.07)+')';g.fillRect(i,0,1,512);g.fillRect(0,i,512,1)
+    ripstop(g,512,512,476)
+    if(!suit){
+      if(leg)patch(g,260,116,76,81,-.15)
+      if(upper)patch(g,240,310,66,79,.16)
+      const scuff=rng(632)
+      for(let i=0;i<235;i++){
+        g.fillStyle=scuff()>.4?'#ebddbf48':'#14171860'
+        g.fillRect(scuff()*512,scuff()*512,1+12*scuff(),1+3*scuff())
+      }
     }
   })
   return new T.MeshStandardMaterial({map,vertexColors:true,roughness:.65})
@@ -359,10 +381,11 @@ function plantFoot(p:Pilot,limb:Limb,s:number,height:number,lean:number,weight:n
 export function avatar(scene:T.Scene){
   const root=group(scene),body=group(root)
   const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.71,metalness:.015})
-  const pack=rig(body,cloth),head=helmet(body,cloth)
-  const panels=[sleeve('upper'),sleeve('forearm'),sleeve('shin')]
+  const rack=new Wardrobe()
+  const pack=rig(body,cloth,rack),head=helmet(body,cloth)
+  const panels=[sleeve(rack,'upper'),sleeve(rack,'forearm'),sleeve(rack,'shin')]
   const limbs=[limb(body,-1,cloth,panels),limb(body,1,cloth,panels)]
-  const shape=membranes(body,limbs)
+  const shape=membranes(body,limbs,rack)
   const chute=canopy(root,cloth)
   const steering=limbs.map(()=>rod(root,orange,0,0,0,.009,1))
   const axis=new T.Vector3(0,1,0),delta=new T.Vector3(),grip=new T.Vector3()
@@ -375,6 +398,7 @@ export function avatar(scene:T.Scene){
   const shadow=mesh(scene,new T.PlaneGeometry(1.11,1.11),shade,0,0,0)
   shadow.rotation.x=-Math.PI/2;shadow.castShadow=false
   return (p:Pilot,time:number,view=p.yaw,tilt=.17)=>{
+    rack.dress(root,p.suit)
     const walk=p.mode==='walk',open=smooth(.08,.9,p.opening)
     const reach=walk?0:smooth(.09,1.53,p.clock)*(1-smooth(0,.54,p.opening))
     const glide=walk?0:smooth(.03,1.53,p.clock)*(1-open)

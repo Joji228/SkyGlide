@@ -7,6 +7,7 @@ export const damp=(x:number,y:number,rate:number,dt:number)=>mix(x,y,1-Math.exp(
 export const wrap=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v))
 export class Pilot {
   mode:Mode='walk'
+  suit=2;tuning=0
   x=0;z=-10;y=1650;yaw=0;heading=0
   stride=0;motion=0;clock=0;speed=0;sink=0;roll=0;lift=0;range=0;clear=0;opening=0
   walkX=0;walkZ=0;run=0;push=0
@@ -68,6 +69,15 @@ export class Pilot {
     }
     return false
   }
+  private wingContact(){
+    const span=.87*Math.cos(this.roll)
+    const dx=span*Math.cos(this.yaw),dz=-span*Math.sin(this.yaw),dy=-.85*Math.sin(this.roll)
+    for(let s=-1;s<=1;s+=2){
+      const x=this.x+s*dx,z=this.z+s*dz,y=this.y+s*dy
+      if(y<surface(x,z)+.13||this.clear<26&&hitsTree(x,y,z))return true
+    }
+    return false
+  }
   finish(reason:string){this.reason=reason;this.mode='end'}
   tick(turn:number,pitch:number,dt=step,assist=true){
     if(this.mode==='walk'||this.mode==='end')return
@@ -79,7 +89,8 @@ export class Pilot {
     else{
       this.opening=Math.min(1,this.opening+dt/1.65)
       const f=smooth(.08,.95,this.opening),brake=clamp(-pitch)
-      this.left*=Math.exp(-dt*5);this.right*=Math.exp(-dt*5);this.tail*=Math.exp(-dt*4)
+      const deflate=Math.exp(-dt*5)
+      this.left*=deflate;this.right*=deflate;this.tail*=Math.exp(-dt*4)
       this.roll=damp(this.roll,turn*.39,3,dt)
       this.speed=damp(this.speed,13-8*brake,2.9*f,dt)
       this.sink=damp(this.sink,8.2+Math.abs(turn)*2.6-5.3*brake-this.windUp,3.8*f,dt)
@@ -103,14 +114,7 @@ export class Pilot {
     else if(this.clear<feet){
       const flat=Math.abs(ground(this.x+2,this.z)-ground(this.x-2,this.z))<1.6&&Math.abs(ground(this.x,this.z+2)-ground(this.x,this.z-2))<1.6
       this.finish(open&&flat&&this.sink<5.5?'Landed':open?'Hard landing':'Terrain impact')
-    }else if(!chute&&t>1){
-      const span=.87*Math.cos(this.roll)
-      for(const s of [-1,1]){
-        const x=this.x+s*span*Math.cos(this.yaw),z=this.z-s*span*Math.sin(this.yaw)
-        const h=this.y-s*Math.sin(this.roll)*.85
-        if(h<surface(x,z)+.13||this.clear<26&&hitsTree(x,h,z))this.finish('Wing contact')
-      }
-    }
+    }else if(!chute&&t>1&&this.wingContact())this.finish('Wing contact')
     if(this.mode==='fly'&&this.y<=autoHeight&&this.overMeadow&&assist)this.action()
   }
 }

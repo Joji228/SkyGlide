@@ -51,6 +51,11 @@ const landFrag=common+`
     vec3 dir=ray/dist;
     vec3 face=normalize(cross(dFdx(pos),dFdy(pos)));
     vec3 norm=normalize(mix(nor,face,.24));
+    // At grazing angles a pixel can cover metres of shoreline. Give the
+    // clipped triangles a common wet edge about one pixel wide on either side.
+    float bankBlend=1.-smoothstep(0.,1.35,abs(lakeDepth)/max(.00001,fwidth(lakeDepth)));
+    vec3 bank=vec3(.39,.54,.42);
+    vec3 haze=mix(bank,vec3(.638,.771,.846),1.-exp(-dist*.000245));
     if(lakeDepth>0.){
       // Low frequency ripples in world space, filtered by distance and incidence.
       vec2 uv=pos.xz;
@@ -65,7 +70,7 @@ const landFrag=common+`
       vec3 water=mix(vec3(.21,.57,.53),vec3(.033,.29,.35),smoothstep(.0,24.,lakeDepth));
       water=mix(water,reflection,fresnel)+wave*.094;
       water+=.045*(1.-smoothstep(0.,2.+fwidth(lakeDepth),lakeDepth));
-      gl_FragColor=vec4(mix(water,vec3(.638,.771,.846),1.-exp(-dist*.000245)),1.);
+      gl_FragColor=vec4(mix(mix(water,vec3(.638,.771,.846),1.-exp(-dist*.000245)),haze,bankBlend),1.);
       return;
     }
     vec2 p=pos.xz+pos.y*vec2(.38,.94);
@@ -111,13 +116,14 @@ const landFrag=common+`
       col=mix(col,vec3(.59,.51,.36)*(.68+m*.5),.72*(1.-smoothstep(1.8,3.8,path)));
       float edge=11.+smoothstep(3710.,4220.,-pos.z)*46.;
       col=mix(col,vec3(.63,.64,.58)*(.76+m*.34),1.-smoothstep(edge,edge+2.+4.*m,river+3.*(b-.5)));
-      col=mix(col,vec3(.14,.465,.52)+.1*patches,1.-smoothstep(edge-2.,edge,river));
+      float aa=max(1.,fwidth(river-edge));
+      col=mix(col,vec3(.14,.465,.52)+.1*patches,1.-smoothstep(-aa,aa,river-edge+1.));
     }
     float depth=dist*.000177+max(0.,1100.-pos.y)*.000067;
     vec3 mist=mix(vec3(.41,.609,.76),horizon(dir),smoothstep(400.,8500.,dist));
     col=mix(col,mist,1.-exp(-depth));
     col+=vec3(.18,.108,.042)*pow(max(0.,dot(dir,sunlight)),6.);
-    gl_FragColor=vec4(col,1.);
+    gl_FragColor=vec4(mix(col,haze,bankBlend),1.);
   }`
 
 export function environment(scene:T.Scene){
@@ -161,11 +167,12 @@ export function environment(scene:T.Scene){
     light[k]=l
   }
   const span=90
+  const tiles:T.Mesh[]=[]
   for(let z=0;z<nz-1;z+=span)for(let x=0;x<nx-1;x+=span){
     const w=Math.min(nx-x,span+1),h=Math.min(nz-z,span+1)
     const pts:number[]=[],ns:number[]=[],lx:number[]=[],idx:number[]=[]
     for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-      const n=(j+z)*nx+i+x,k=j*w+i
+      const n=(j+z)*nx+i+x
       pts.push(east[x+i],heights[n],-north[z+j])
       ns.push(norms[n*3],norms[n*3+1],norms[n*3+2]);lx.push(light[n])
     }
@@ -202,10 +209,30 @@ export function environment(scene:T.Scene){
     geo.setAttribute('normal',new T.Float32BufferAttribute(ns,3))
     geo.setAttribute('exposure',new T.Float32BufferAttribute(lx,1))
     geo.computeBoundingSphere()
+    geo.computeBoundingBox()
+    // The vertex shader lifts submerged vertices to the surface.
+    const bounds=geo.boundingBox!
+    if(bounds.min.y<lakeLevel){
+      bounds.min.y=lakeLevel
+      bounds.max.y=Math.max(lakeLevel,bounds.max.y)
+      bounds.getBoundingSphere(geo.boundingSphere!)
+    }
     const tile=new T.Mesh(geo,mat)
+    tile.matrixAutoUpdate=false
+    tiles.push(tile)
     scene.add(tile)
   }
   const forest=treesGeometry(scene,trees)
+  // The irregular terrain grid makes several tiles long and narrow. Their
+  // enclosing spheres can overlap the view even when the entire tile is
+  // behind the camera. Test the tighter boxes before Three builds its list.
+  const frustum=new T.Frustum(),clip=new T.Matrix4()
+  scene.onBeforeRender=(_renderer,_scene,camera)=>{
+    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(clip)
+    for(const tile of tiles)tile.visible=frustum.intersectsBox(tile.geometry.boundingBox!)
+    forest(camera.position,uniforms.details.value,frustum)
+  }
   const hemi=new T.HemisphereLight(0xdbedff,0xdac6ae,1.65)
   const key=new T.DirectionalLight(0xffe6be,2.52)
   key.position.copy(sun).multiplyScalar(44)
@@ -215,13 +242,12 @@ export function environment(scene:T.Scene){
   key.shadow.normalBias=.018;key.shadow.bias=-.00015
   const rim=new T.DirectionalLight(0xfff0db,.83);rim.position.set(-5,6,3)
   scene.add(key,key.target,rim,hemi)
-  return (cam:T.Camera,quality:number,onDeck:boolean,seconds=0)=>{
+  return (_cam:T.Camera,quality:number,onDeck:boolean,seconds=0)=>{
     uniforms.seconds.value=seconds
     if(onDeck){
       key.target.position.set(0,1649,9)
       key.position.copy(key.target.position).addScaledVector(sun,44)
     }
     uniforms.details.value=quality
-    forest(cam.position,quality)
   }
 }

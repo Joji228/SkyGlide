@@ -6,6 +6,8 @@ import {avatar} from './pilot'
 import {Pilot,autoHeight,damp,step,wrap} from './sim'
 import {clamp,surface,mix,smooth} from './land'
 import {Wind} from './wind'
+import {readCareer,reward,suits,money,saveKey,testSuit} from './career'
+import {createShop} from './shop'
 
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
@@ -21,6 +23,12 @@ try{
   }
 }catch{}
 const save=()=>{try{localStorage.setItem('skyglide-1',JSON.stringify(prefs))}catch{}}
+let rawCareer=null
+try{rawCareer=localStorage.getItem(saveKey)}catch{}
+const career=readCareer(rawCareer)
+function saveCareer(){
+  try{localStorage.setItem(saveKey,JSON.stringify(career));return true}catch{return false}
+}
 let renderer:T.WebGLRenderer
 try{
   renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
@@ -34,9 +42,15 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();el('lo
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.075,23500)
 renderer.shadowMap.type=T.PCFSoftShadowMap
-const world=environment(scene),model=avatar(scene),deck=summit(scene)
+const hero=new T.Scene()
+scene.add(hero)
+const world=environment(scene),model=avatar(hero),deck=summit(scene)
 const wind=new Wind()
-let p=new Pilot(),paused=false,view=0,tilt=.168,mouseX=0,mouseY=0,drag=false
+function equippedPilot(trial=false){
+  return Object.assign(new Pilot(),{suit:trial?testSuit:career.equipped,tuning:trial?0:career.tuning})
+}
+let p=equippedPilot(),paused=false,view=0,tilt=.168,mouseX=0,mouseY=0,drag=false
+let testFlight=false,returnToPause=false
 let clock=0,acc=0,last=0,fps=0,lastFps=0,frames=0,display='',elapsed=0
 let scripted=0,autoWalk=false
 let takeoffZ=0,takeoffYaw=0
@@ -45,12 +59,35 @@ const gl=renderer.getContext(),pixel=new Uint8Array(4)
 const prior=new Pilot(),pose=new Pilot()
 const keys=new Set<string>()
 const aim=new T.Vector3(),eye=new T.Vector3(),dir=new T.Vector3()
+const shop=createShop(renderer,hero,model,career,saveCareer,closeShop)
+function openShop(){
+  if(!el('shop').hidden||p.mode!=='walk'&&p.mode!=='end')return
+  returnToPause=paused
+  paused=true;clear();release();wind.update(p,true)
+  shop.open()
+}
+function closeShop(trial:boolean){
+  if(trial){restart(true,true);return}
+  paused=returnToPause
+  if(p.mode==='walk'){
+    testFlight=false
+    p.suit=career.equipped;p.tuning=career.tuning
+    Object.assign(prior,p)
+  }
+  display=''
+  draw(0)
+  if(paused||p.mode==='end'){
+    el('menuShop').textContent='Suit shop · '+money(career.credits)
+    el('menuShop').focus()
+  }else resume()
+}
 function resize(){
   if(!innerWidth||!innerHeight)return
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
   const scale=Math.min(1.5,devicePixelRatio)*[.75,1,1][prefs.quality]
   renderer.setDrawingBufferSize(innerWidth,innerHeight,scale)
   renderer.shadowMap.enabled=prefs.quality!==0
+  if(!el('shop').hidden){shop.render();return}
   // Changing the drawing buffer clears it, even when the game clock is stopped.
   if(paused||p.mode==='end'){
     world(camera,prefs.quality,p.mode==='walk',clock)
@@ -102,6 +139,8 @@ function pause(){
   el('hud').inert=true
   el('shade').hidden=el('settings').hidden=el('resume').hidden=false
   el('result').hidden=true;el('retry').classList.remove('primary')
+  el('menuShop').hidden=p.mode!=='walk'
+  el('menuShop').textContent='Suit shop · '+money(career.credits)
   el('tag').textContent='Kestrel Pass';el('modalName').textContent='Paused'
   el('resume').focus()
 }
@@ -111,8 +150,8 @@ function resume(){
   el('hud').inert=false
   capture()
 }
-function restart(atEdge:boolean){
-  release();p=new Pilot();wind.reset();if(atEdge)p.z=-.66
+function restart(atEdge:boolean,trial=false){
+  release();testFlight=trial;p=equippedPilot(trial);wind.reset();if(atEdge)p.z=-.66
   tilt=atEdge?.32:.168;view=0;elapsed=0;display='';scripted=0;autoWalk=false;resume()
   Object.assign(prior,p)
 }
@@ -120,11 +159,20 @@ function finish(){
   release();clear();wind.update(p,true)
   el('hud').inert=true
   const landed=p.reason==='Landed'
-  if(landed){prefs.best=Math.max(prefs.best,p.range);save()}
+  const pay=reward(p.range,landed,p.line)
+  let saved=true
+  if(!testFlight){
+    if(landed){prefs.best=Math.max(prefs.best,p.range);save()}
+    career.credits+=pay.total
+    saved=saveCareer()
+  }
+  el('menuShop').hidden=false
+  el('menuShop').textContent='Suit shop · '+money(career.credits)
   el('shade').hidden=el('result').hidden=false
   el('settings').hidden=el('resume').hidden=true;el('retry').classList.add('primary')
   el('tag').textContent=p.line||'Kestrel Pass';el('modalName').textContent=p.reason
-  const tip=landed?'Best landing · '+prefs.best.toLocaleString()+' m':
+  const tip=testFlight?'Kestrel test complete. Retry with your equipped suit.':
+    landed?'Best landing · '+prefs.best.toLocaleString()+' m':
     p.reason==='Water landing'?'Aim for the meadow between the river and the trees.':
     p.reason==='Canopy contact'?'Leave room for the full parachute when steering past trees and slopes.':
     p.reason==='Hard landing'?'Aim for level grass and hold S to slow your descent.':
@@ -132,6 +180,12 @@ function finish(){
     p.opening>0?'Deploy earlier to give the parachute time to open.':
     p.range<1160?'Bank left into the bowl or slip through the notch on the right.':'Keep height for the pines. Use Space to deploy over open ground.'
   el('result').innerHTML='<strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.clock.toFixed(1)+' s</strong><br>Peak airspeed · '+Math.round(p.maxSpeed*3.6)+' km/h<br><br>'+tip
+  if(!testFlight){
+    const breakdown=['Distance '+money(pay.distance)]
+    if(pay.landing)breakdown.push('Landing '+money(pay.landing))
+    if(pay.notch)breakdown.push('East notch '+money(pay.notch))
+    el('result').innerHTML+='<div class="payout">Flight earnings <span>+'+money(pay.total)+'</span></div>'+breakdown.join(' · ')+(saved?'':'<br>Saved for this session only')
+  }
   el('retry').focus()
 }
 function launch(){
@@ -146,6 +200,7 @@ function fullscreen(){
   else void document.documentElement.requestFullscreen().catch(()=>{})
 }
 el('menu').onclick=el('fps').onclick=pause;el('resume').onclick=resume
+el('openShop').onclick=el('menuShop').onclick=openShop
 el('audio').onclick=toggle;el('screen').onclick=fullscreen
 el('retry').onclick=()=>restart(true);el('restart').onclick=()=>restart(false)
 for(const id of ['steer','quality'])Array.from(el(id).children).forEach((b,i)=>b.addEventListener('click',()=>{
@@ -162,8 +217,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
+  if(!el('shop').hidden)return
   if(!prefs.muted)wind.start()
   const k=e.code
+  if(k==='KeyG'){openShop();return}
   if(k==='Escape'){if(paused)resume();else pause();return}
   if(k==='KeyR'){restart(true);return}
   if(k==='KeyM'){toggle();return}
@@ -274,6 +331,9 @@ function hud(){
   const changed=display!==state
   if(changed){
     display=state
+    el('openShop').hidden=!walk
+    el('wallet').textContent=money(career.credits)
+    el('loadout').textContent=testFlight?'Kestrel · Test flight':walk?suits[p.suit].name+' · '+(p.tuning?'Upgrade '+p.tuning+'/3':'Stock'):''
     el('cue').classList.toggle('landing',chute)
     hint.classList.toggle('launch',state==='edge')
     hint.innerHTML=walk?(p.edge?key('SPACE','Jump'):key('W A S D','Walk')+key('Shift','Run')+key('Drag','Look around')):
@@ -363,7 +423,7 @@ function exposeTestControls(){
 // Upload the meshes and compile the materials that are hidden on the summit.
 // Render once per pose before exposing the game to avoid first-use hitches.
 function warmUp(){
-  const sample=new Pilot()
+  const sample=equippedPilot()
   sample.mode='fly';sample.clock=12;sample.z=320;sample.y=1395;sample.speed=38;sample.sink=14
   for(const chute of [false,true]){
     if(chute){

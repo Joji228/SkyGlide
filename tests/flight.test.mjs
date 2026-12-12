@@ -10,8 +10,9 @@ function route(t,bank){
   const phase=(t-(bank<0?12:14.5))/(bank<0?5.75:4)
   return phase<0?0:phase<1?bank:phase<3?-bank:phase<4?bank:0
 }
-function run(bank,brake=true,rate=120) {
+function run(bank,brake=true,rate=120,suit=2,tuning=0) {
   const p=start()
+  p.suit=suit;p.tuning=tuning
   let n=0
   for(let f=1;f<=rate*145&&p.mode!=='end';f++){
     while(n<Math.floor(f*120/rate)&&p.mode!=='end'){
@@ -172,6 +173,33 @@ test('both routes work and the notch returns extra distance',()=>{
   for(const p of [a,b]){
     assert.ok(p.clock<97&&p.clock>75)
     assert.ok(p.maxSpeed*3.6>190&&p.maxSpeed*3.6<240)
+  }
+})
+test('every suit and tuning step adds real displacement on both standard routes',()=>{
+  for(const bank of [-.4,.24]){
+    const previousSuit=[]
+    for(let suit=0;suit<4;suit++){
+      let previousTune=0
+      for(let tuning=0;tuning<=3;tuning++){
+        const p=run(bank,true,120,suit,tuning)
+        const label=`suit ${suit}, tuning ${tuning}, bank ${bank}`
+        assert.equal(p.reason,'Landed',label)
+        assert.ok(p.range>previousTune+10,label)
+        if(suit)assert.ok(p.range>previousSuit[tuning]+25,label)
+        previousTune=previousSuit[tuning]=p.range
+      }
+    }
+  }
+})
+test('worn wings retain less ram pressure at the same airspeed',async()=>{
+  const {fly}=await import('../src/air.ts')
+  let retained=0
+  for(let suit=0;suit<4;suit++){
+    const p=Object.assign(start(),{suit,clock:12,speed:52,sink:19})
+    fly(p,0,0,step)
+    const pressure=p.left+p.right+p.tail
+    assert.ok(pressure>retained)
+    retained=pressure
   }
 })
 test('digital key holds can clear either route and land without analog input',()=>{

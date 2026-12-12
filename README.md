@@ -17,6 +17,8 @@ Play in desktop Chrome or Edge with hardware acceleration enabled. For offline p
 - **Flight** · Bank with **A/D** and release to roll level. Dive with **W** to gain airspeed, then flare with **S** to trade speed for lift.
 - **Landing** · Press **Space** to deploy or let auto deploy take over. Steer with **A/D** and hold **S** to brake.
 
+Press **G** at the summit or after a flight to open the shop. Earn cash for distance and clean landings. Upgrade your gear or test the orange Kestrel for free. Progress saves in this browser.
+
 Press **R** to retry or **Esc** for mouse steering, graphics and other settings.
 
 ## Development
