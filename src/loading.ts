@@ -1,4 +1,4 @@
-import {mapName} from './course.ts'
+import {mapName,country} from './course.ts'
 
 // Weight startup stages by work, with terrain progress based on completed rows.
 // Node simulations build the same mountain without scheduling browser frames.
@@ -9,7 +9,7 @@ const ui=typeof document==='undefined'?null:{
   track:document.getElementById('loadTrack')!,
   fill:document.getElementById('loadFill')!
 }
-if(ui)ui.map.textContent=mapName
+if(ui)ui.map.textContent=mapName+' · '+country
 export function loading(percent:number,stage:string){
   if(!ui)return
   const n=Math.round(percent)

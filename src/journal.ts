@@ -1,5 +1,7 @@
 import {mapId,rightLine,leftLine,landmark} from './course.ts'
 import {destinations} from './career.ts'
+import {readSections,type SectionBests} from './sections.ts'
+import {touchdown} from './landing.ts'
 import {archName} from './arch.ts'
 import {weather,setups} from './conditions.ts'
 import type {Pilot} from './sim.ts'
@@ -19,11 +21,11 @@ export function routeBits(p:Pilot){
 }
 export const finishes=['Original','Glacier','Wild honey','Aurora']
 export const unlocks=['','Land a wingsuit flight','Finish one daily flight','Complete a 30 km week']
-export type RecordEntry={distance:number,speed:number,low:number}
+export type RecordEntry={distance:number,speed:number,low:number,accuracy?:number}
 export type Journal={
   flights:number;landings:number;total:number;daily:number;week:number;weekly:number
   owned:number;setup:number;paint:number;colours:number;ghost:boolean;forecast:number
-  found:Record<string,number>;records:Record<string,RecordEntry>
+  found:Record<string,number>;records:Record<string,RecordEntry>;sections:SectionBests
 }
 const number=(n:unknown,max=Number.MAX_SAFE_INTEGER)=>typeof n==='number'&&n>=0&&n<=max&&Number.isFinite(n)?n:0
 const int=(n:unknown,max?:number)=>Math.floor(number(n,max))
@@ -38,12 +40,16 @@ export function readJournal(raw:string|null):Journal{
     found[key]=int(data.found?.[key],63)
     for(let i=0;i<4;i++){
       const id=key+'-'+i,rec=data.records?.[id]
-      if(rec)records[id]={distance:int(rec.distance),speed:number(rec.speed,999),low:number(rec.low,9999)}
+      if(rec){
+        records[id]={distance:int(rec.distance),speed:number(rec.speed,999),low:number(rec.low,9999)}
+        if(typeof rec.accuracy==='number'&&Number.isFinite(rec.accuracy)&&rec.accuracy>=0)
+          records[id].accuracy=rec.accuracy
+      }
     }
   }
   return {flights:int(data.flights),landings:int(data.landings),total:int(data.total),daily:int(data.daily),
     week:int(data.week),weekly:int(data.weekly),owned,colours,setup:owned&(1<<setup)?setup:0,paint:colours&(1<<paint)?paint:0,
-    ghost:data.ghost===true,forecast:int(data.forecast,weather.length),found,records}
+    ghost:data.ghost===true,forecast:int(data.forecast,weather.length),found,records,sections:readSections(data.sections)}
 }
 export function equip(log:Journal,career:Career,index:number){
   const item=setups[index]
@@ -82,6 +88,11 @@ export function logFlight(log:Journal,p:Pilot,date:ReturnType<typeof calendar>,l
   const id=recordId(p.suit)
   const record=log.records[id]??={distance:0,speed:0,low:0}
   best=p.range>record.distance
+  const landing=touchdown(p)
+  if(landing?.bonus){
+    prizes.push(['Precision landing',landing.bonus])
+    record.accuracy=Math.min(record.accuracy??Infinity,landing.distance)
+  }
   record.distance=Math.max(p.range,record.distance)
   record.speed=Math.max(p.maxSpeed*3.6,record.speed)
   if(low>0&&Number.isFinite(low)&&(!record.low||low<record.low))record.low=low

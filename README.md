@@ -36,6 +36,8 @@ You keep **$100 per km** even if you crash. Land safely for **$150 per km** plus
 - **Shop** has four wingsuits and 30 upgrade levels. Choose one setup at a time. Long wings help you glide farther but take longer to bank.
 - **Flight log** lets you set the weather, find side routes, and unlock suit colours. Try the daily flight or land 30 km in a week. Days reset at midnight UTC and weeks start on Monday.
 - **Records** lets you race a ghost of your longest safe glide on each mountain in the same suit. Saves stay in this browser.
+- **Precision landings** earn up to $240. After a wingsuit flight, land within 40 m of a white X. The route map shows eight meadows on each mountain.
+- **Section times** show where you gained or lost time. Open the comparison on the results screen to see your previous best for each stretch in the same suit on the same route.
 - **Watch replay** on the results screen to scrub through a turn, slow it down or see it from above. Starting another flight replaces the replay.
 
 ## Controls

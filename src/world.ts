@@ -2,6 +2,7 @@ import {arch} from './arch'
 import {dolomites,olympus,launchHeight,bends} from './course.ts'
 import {weather} from './conditions'
 import * as T from 'three'
+import {meadows} from './landing'
 import {east,north,nx,nz,heights,rng,trees,mix,smooth,lakeLevel,gorge} from './land.ts'
 import {treesGeometry} from './models'
 
@@ -263,6 +264,25 @@ const landFrag=common+`
       }
     }
     #endif
+    // Paint the mown field and fabric cross directly on the terrain.
+    // The marker follows every triangle, including at low detail.
+    if(d>7300.&&d<15200.&&pos.y<18.&&dist<1200.){
+      vec2 field=vec2(100.);
+      ${meadows.map(({x,z})=>'if(abs(d-'+z+'.)<58.)field=vec2(pos.x,d)-vec2('+x+'.,'+z+'.);').join('\n      ')}
+      if(max(abs(field.x),abs(field.y))<58.){
+        float fade=1.-smoothstep(800.,1200.,dist);
+        float grassEdge=max(abs(field.x),abs(field.y)*.86);
+        float rows=.035*sin(field.x*1.6);
+        vec3 cut=vec3(.29,.46,.17)*(.87+.25*m+rows);
+        col=mix(col,cut,.63*fade*(1.-smoothstep(39.,46.,grassEdge+b*3.)));
+        vec2 crossUV=abs(vec2(field.x+field.y,field.x-field.y))*.7071;
+        float border=max(min(crossUV.x,crossUV.y)-1.75,max(crossUV.x,crossUV.y)-10.);
+        float aa=clamp(dist*.001,.028,.95);
+        vec3 edge=mix(vec3(.94,.16,.026),vec3(.995,.99,.91),1.-smoothstep(-aa,aa,border));
+        edge*=.83+.14*m+.03*sin(field.x*6.)*sin(field.y*4.);
+        col=mix(col,edge,fade*(1.-smoothstep(.85-aa,.85+aa,border)));
+      }
+    }
     // Local haze separates overlapping cliffs in the tight turns.
     float valleyMist=smoothstep(2300.,3100.,d)*(1.-smoothstep(10200.,13800.,d));
     float depth=dist*.000177+max(0.,1100.-pos.y)*.000067+.30*valleyMist*smoothstep(60.,980.,dist);

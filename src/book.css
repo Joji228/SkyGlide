@@ -40,6 +40,14 @@
 #book td,#book th{padding:8px 0;text-align:right;border-top:1px solid #ffffff12}
 #book tr>:first-child{text-align:left}
 #book th{color:#b4cad8;font-size:13px}
+#book .splits{margin-bottom:20px}
+#book .faster,#result .accuracy{color:#a7f4ce}
+#panel #compare{margin-top:8px;min-height:36px;font-size:14px;color:#a7f4ce;background:#204542}
+#panel #compare:hover{background:#2c625b}
+@media(max-height:540px){
+  #panel #compare{font-size:13px;margin-top:5px;min-height:32px}
+  #book .splits td{padding:5px 0}
+}
 #showGhost{height:20px;width:20px}
 #book progress{width:100%;accent-color:#91f0ca;height:12px}
 #book .paint{margin-bottom:0}

@@ -16,11 +16,13 @@ import './touch.css'
 import './mountains.css'
 import {flightBook,localTrack} from './book'
 import {makeGhost} from './ghost'
-import {calendar,readJournal,logFlight} from './journal'
-import {Recorder,ghostKey,type Point} from './recorder'
+import {calendar,readJournal,logFlight,recordId} from './journal'
+import {Recorder,ghostKey,ghostPrefix,type Point} from './recorder'
+import {compareFlight,difference,hundredths,sectionKey,sections} from './sections'
+import {bonusRadius,closestMeadow,touchdown} from './landing'
 import {playback} from './playback'
 import {weather,setups,summitWind} from './conditions'
-import {mapId,mapName,approach,landmark,rightLine,olympus,region,rise,bends} from './course.ts'
+import {mountains,mapId,mapName,approach,landmark,rightLine,olympus,region,rise,bends} from './course.ts'
 import {createShop} from './shop'
 import './menus.css'
 
@@ -30,11 +32,14 @@ document.title='SkyGlide · '+mapName
 const portrait=matchMedia('(orientation: portrait)')
 const maps=el('mapSelect') as HTMLDialogElement
 el(mapId).setAttribute('aria-current','page')
-for(const id of ['olympus','kestrel','dolomites']){
+for(const [id,mountain] of Object.entries(mountains)){
+  const card=el(id)
+  card.querySelector('small')!.textContent=mountain.country+' · '+mountain.height.toLocaleString('en-US')+' m'
+  card.querySelector('strong')!.textContent=mountain.name
   const url=new URL(location.href)
   if(id==='olympus')url.searchParams.delete('map')
   else url.searchParams.set('map',id)
-  el(id).setAttribute('href',url.href)
+  card.setAttribute('href',url.href)
 }
 const prefs={quality:touchDevice?0:1,swap:false,stickGain:1,mouse:false,muted:false,gain:1,invert:false,steady:false,assist:false,blood:true,hints:true,master:.85,windLevel:.8,effectsLevel:.9,best:0,record:0}
 // Save two splits per suit. Switching gear should not make a personal
@@ -45,8 +50,9 @@ const levels=['master','windLevel','effectsLevel'] as const
 const qualityNames=['LOW','MEDIUM','HIGH']
 type Records={best:number,record:number,times:number[]}
 const records:Partial<Record<string,Records>>={}
+const preferencesKey='skyglide-1'
 try{
-  const shared=JSON.parse(localStorage.getItem('skyglide-1')||'{}')
+  const shared=JSON.parse(localStorage.getItem(preferencesKey)||'{}')
   Object.assign(records,shared.records||{kestrel:{best:shared.best,record:shared.record,times:shared.times}})
   const saved={...shared,best:0,record:0,times:[],...records[mapId]}
   if([0,1,2].includes(saved.quality))prefs.quality=saved.quality
@@ -65,7 +71,7 @@ try{
 }catch{}
 const save=()=>{try{
   records[mapId]={best:prefs.best,record:prefs.record,times}
-  localStorage.setItem('skyglide-1',JSON.stringify({...prefs,times,records}))
+  localStorage.setItem(preferencesKey,JSON.stringify({...prefs,times,records}))
 }catch{}}
 let rawCareer=null
 try{rawCareer=localStorage.getItem(saveKey)}catch{}
@@ -297,6 +303,9 @@ function capture(){
 let resultTitle='',resultDetails=''
 function updateMenuBalance(){
   el('menuBalance').textContent=money(career.credits)
+  el('careerFlights').textContent=journal.flights.toLocaleString()
+  el('careerSuits').textContent=(career.highest+1)+' / '+suits.length
+  el('careerUpgrades').textContent=installed(career)+' / '+capacity
   const ready=career.highest<0&&career.credits>=suits[0].price
   el('menuShop').querySelector('span')!.textContent=ready?'First suit':'Suit shop'
   const starter=el('starterTip')
@@ -308,13 +317,14 @@ function showMenu(results:boolean){
   el('settings').hidden=el('resume').hidden=results
   el('restart').hidden=ended&&!results
   el('restart').classList.toggle('primary',results)
-  el('restart').textContent=results?'Fly again':p.mode==='walk'?'Reset position':'Return to summit'
+  el('restart').textContent=results?'Fly again':'Return to summit'
   el('resume').querySelector('span')!.textContent=ended?'Back to results':'Resume'
   el('menuShop').hidden=!ended&&p.mode!=='walk'
   el('modalName').textContent=results?resultTitle:ended?'Settings':'Paused'
   el('tag').textContent=results?resultDetails:mapName+' · '+gear(p.suit).name
   updateMenuBalance()
   if(!results){
+    if(!el('careerSettings').hidden)selectCategory('flightSettings')
     settings()
     input('code').value=''
     el('codeStatus').textContent=''
@@ -359,6 +369,14 @@ function finish(){
   const improved=landed&&!testFlight&&p.split>0&&(!previous||p.split<previous)
   if(improved)times[routeIndex(p)]=p.split
   const earned=landed&&!testFlight&&p.suit>=0?collect(career,p):[]
+  const landing=testFlight?undefined:touchdown(p)
+  const old=journal.records[recordId(p.suit)]
+  const accurate=landing?.bonus&&old?.accuracy!==undefined&&landing.distance<old.accuracy
+  if(landed&&!testFlight&&p.suit>=0){
+    // Older saves already know the first split for this suit and line.
+    if(previous&&p.split)journal.sections[sectionKey(p)]??=[previous]
+    tape.comparison=compareFlight(p,tape.times,journal.sections,old?.distance??0)
+  }
   const report=testFlight?null:logFlight(journal,p,flightDay,tape.low)
   const prizes=report?.prizes??[]
   const earnings=pay.total+course.total+earned.reduce((sum,c)=>sum+c.prize,0)+prizes.reduce((sum,c)=>sum+c[1],0)
@@ -381,10 +399,14 @@ function finish(){
   resultTitle=impact.visible?'You died':p.reason
   resultDetails=[mapName,gear(p.suit).name,impact.visible?p.reason:p.line].filter(Boolean).join(' · ')
   const bend=bends.find(b=>p.z>b.z-550&&p.z<b.z+340)
+  const run=tape.comparison
+  const extra=run?p.range-run.distance:0
+  const rangeBest=!run?.distance?'First landing in this suit':extra===0?'Matched best distance':
+    extra>0?'New suit best · '+extra.toLocaleString()+' m farther':(-extra).toLocaleString()+' m short of suit best'
   const tip=testFlight?'Practice over. Return to the summit to fly in your own suit.':
     p.suit<0&&!deployed?(touch.active?'Tap Deploy when asked. Hold Brake just before landing.':
       'Press Space when asked. Hold S just before landing.'):
-    landed?'Best landing · '+prefs.best.toLocaleString()+' m':
+    landed?(run?rangeBest:'Safe landing'):
     p.reason==='Water landing'?'Aim for flat grass away from the water.':
     p.reason==='Building contact'?'Keep clear of the rooftops. Land in the open meadow.':
     p.reason==='Canopy contact'?'Your parachute hit something. Give trees and rocks more room.':
@@ -395,19 +417,29 @@ function finish(){
     bend?'Stay to the '+(bend.x<0?'left':'right')+' of this cliff. Start your next turn as you pass it.':
     p.z<2510?'After the first turn, fly through the gap between the two rocks.':
     p.y<150?'Open your parachute over flat grass.':'Start your turn earlier. Let go when you face the gap.'
-  const delta=previous?Math.abs(p.split-previous).toFixed(2):''
-  const comparison=testFlight?'Practice':!landed?'Land to save your time':
-    !previous?'First time with this suit':delta==='0.00'?'Matched best':
-    improved?delta+' s faster':delta+' s behind best'
-  const time=p.split?'<p>'+landmark+' · '+p.split.toFixed(2)+' s<br>'+comparison+
+  const comparison=testFlight?'Practice':!landed?'Land to save your time':difference(p.split,previous)
+  const time=p.split?'<p>'+landmark+' · '+p.split.toFixed(2)+' s · '+comparison+
     (record?' · Overall best':'')+'</p>':''
+  let compare=''
+  if(run?.times.length){
+    let gain=0,section=0
+    run.times.forEach((time,i)=>{
+      const saved=hundredths(run.previous[i])-hundredths(time)
+      if(saved>gain){gain=saved;section=i}
+    })
+    const text=gain?sections[section].label+' · '+(gain/100).toFixed(2)+' s faster':
+      run.previous.length?'Compare sections':'View section times'
+    compare='<button id="compare" aria-label="Compare section times">'+text+' ›</button>'
+  }
+  const precision=landing&&landing.distance<=150?'<p class="accuracy">'+landing.site.name+' · '+
+    landing.distance.toFixed(1)+' m from X'+(accurate?' · New best':landing.bonus?'':' · Aim within '+bonusRadius+' m')+'</p>':''
   const notes=report?.notes.length?'<p class="awards">'+report.notes.join(' · ')+'</p>':''
   const stats='<div class="summary"><div class="metrics">'+
     '<div>Distance<strong>'+p.range.toLocaleString()+' <small>m</small></strong></div>'+
     '<div>Flight time<strong>'+p.elapsed.toFixed(1)+' <small>s</small></strong></div>'+
     '<div>Top speed<strong>'+Math.round(p.maxSpeed*3.6)+' <small>km/h</small></strong></div></div>'+
     (pay.starter?'<p id="starterTip">You can now buy the Hand-me-down. Open First suit below.</p>':'')+
-    '<p class="flightTip">'+tip+'</p>'+time+notes+'</div>'
+    '<p class="flightTip">'+tip+'</p>'+compare+precision+time+notes+'</div>'
   const breakdown:[string,number][]=[
     ['Distance',pay.distance],['First parachute jump',pay.starter],['Safe landing',pay.landing],
     ['Right route',pay.notch],['Close passes',course.close],['Speed bonus',course.speed],
@@ -421,6 +453,7 @@ function finish(){
     '<div class="receipt"><div class="payout">Flight earnings <span>+'+money(earnings)+'</span></div>'+
     '<dl>'+rows+'</dl>'+(saved?'':'Saved for this session only')+'</div>')
   showMenu(true)
+  if(compare)el('compare').onclick=()=>openBook('routes')
   el('watch').onclick=()=>{
     resetImpact()
     wind.reset()
@@ -476,6 +509,33 @@ el('panel').onkeydown=e=>{
   }
 }
 for(const button of categories)button.onclick=()=>selectCategory(button.getAttribute('aria-controls')!)
+const resetDialog=el('resetDialog') as HTMLDialogElement
+el('resetProgress').onclick=()=>{
+  el('resetError').hidden=true
+  resetDialog.showModal()
+}
+el('cancelReset').onclick=()=>resetDialog.close()
+el('confirmReset').onclick=()=>{
+  if(!resetDialog.open)return
+  try{
+    // Keep preferences, but drop the legacy personal bests and all per-map times.
+    const {best,record,...preferences}=prefs
+    localStorage.setItem(preferencesKey,JSON.stringify({...preferences,records:{}}))
+    for(const key of Object.keys(localStorage)){
+      if(key.startsWith(ghostPrefix))localStorage.removeItem(key)
+    }
+    localStorage.removeItem(saveKey)
+  }catch{
+    el('resetError').textContent='Couldn’t reset progress. Check that this browser allows site storage and try again.'
+    el('resetError').hidden=false
+    return
+  }
+  location.reload()
+}
+// A game open in another tab must not save the old career over a fresh start.
+addEventListener('storage',e=>{
+  if(e.key===saveKey&&e.newValue===null&&e.storageArea===localStorage)location.reload()
+})
 el('codes').onsubmit=e=>{
   e.preventDefault()
   const field=input('code'),status=el('codeStatus')
@@ -520,7 +580,7 @@ addEventListener('blur',pause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('keydown',e=>{
-  if(!el('load').hidden||portrait.matches||maps.open||book.modal.open||e.ctrlKey||e.altKey||e.metaKey)return
+  if(!el('load').hidden||portrait.matches||maps.open||book.modal.open||resetDialog.open||e.ctrlKey||e.altKey||e.metaKey)return
   if(movie.active){
     if(e.code==='Escape')movie.close()
     if(e.code==='Space'){e.preventDefault();if(!e.repeat)movie.toggle()}
@@ -669,6 +729,21 @@ function courseHud(){
     target?target.name+' · '+gap.toLocaleString()+' m':destinations[destinations.length-1].name+' reached'
   const best=p.line&&!testFlight?times[routeIndex(p)]:0
   el('timer').textContent=goal+(best&&!p.split&&!deployed?' · Best '+best.toFixed(1):'')
+  const i=tape.times.length-1
+  if(!testFlight&&!deployed&&i>=0&&p.progress<sections[i].z+360){
+    const prior=journal.sections[sectionKey(p)]?.[i]
+    if(prior)el('timer').textContent=sections[i].label+' · '+difference(tape.times[i],prior)
+  }
+  if(!testFlight&&p.progress>6000&&(deployed||p.y<275)){
+    const {site,distance}=closestMeadow(p.x,p.z)
+    const angle=wrap(Math.atan2(site.x-p.x,site.z-p.z)-p.heading)
+    if(distance<=480&&(deployed||Math.abs(angle)<1.4)){
+      const arrow=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/Math.PI)+8)%8]
+      const guide=prefs.hints&&!p.brakeNow&&distance>5?arrow+' ':''
+      el('target').textContent=site.name+' · '+guide+Math.ceil(distance)+' m'
+      el('timer').textContent=distance<=bonusRadius?'Inside landing area':'Land within '+bonusRadius+' m of X'
+    }
+  }
   const near=el('near')
   near.hidden=testFlight||p.lowPay<1
   near.classList.toggle('scoring',p.skim>.015)

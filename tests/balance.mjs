@@ -5,6 +5,7 @@ const {replayBank}=await import('../src/replay.ts')
 const {leftLine,rightLine,mapName}=await import('../src/course.ts')
 console.log(mapName)
 const {Pilot,step,freefallCue}=await import('../src/sim.ts')
+const {touchdown}=await import('../src/landing.ts')
 const {reward,coursePay,readCareer,chooseSuit,collect,suits,tracks}=await import('../src/career.ts')
 
 // Scripted inputs measure sensitivity and progression. They are not player data.
@@ -94,7 +95,7 @@ function careerReport(){
     const p=play({suit:c.equipped,standard:true,side:run%2?1:-1})
     if(p.reason!=='Landed')throw Error('Failed reference route '+run+' '+p.reason)
     const pay=reward(p.range,true,p.line,run===1).total+coursePay(p.split,p.progress,p.lowPay,true).total+
-      collect(c,p).reduce((v,t)=>v+t.prize,0)
+      collect(c,p).reduce((v,t)=>v+t.prize,0)+(touchdown(p)?.bonus??0)
     c.credits+=pay;total+=pay;time+=p.elapsed
     if(c.highest<3)chooseSuit(c,c.highest+1)
     console.log(run,p.range+' m','+$'+pay,'total $'+total,'airborne '+Math.round(time)+' s',suits[c.equipped]?.name)

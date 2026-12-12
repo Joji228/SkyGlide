@@ -4,7 +4,30 @@ import {dolomites,olympus,rise,launchHeight,leftLine,rightLine,bends} from '../s
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Pilot,step,freefallCue} from '../src/sim.ts'
+import {meadows,bonusRadius,touchdown} from '../src/landing.ts'
+import {hitsBuilding} from '../src/land.ts'
 import {east,north,nx,heights,ground,hitsTree,trees,stream,lakeLevel,isWater} from '../src/land.ts'
+test('precision meadows have dry ground, clear approaches and gentle slopes',()=>{
+  assert.equal(meadows.length,8)
+  for(const site of meadows){
+    for(let i=-bonusRadius;i<=bonusRadius;i+=2)for(let j=-bonusRadius;j<=bonusRadius;j+=2){
+      const x=site.x+i,z=site.z+j,y=ground(x,z)
+      assert.ok(!isWater(x,z,y)&&!hitsBuilding(x,y+1,z)&&!hitsTree(x,y+3,z),site.name)
+      assert.ok(Math.hypot(ground(x+1,z)-y,ground(x,z+1)-y)<.2,site.name)
+    }
+  }
+})
+test('the stock left line can earn a precision landing in every suit',()=>{
+  for(let suit=0;suit<4;suit++){
+    const p=Object.assign(new Pilot(),{suit})
+    for(let i=0;i<400&&!p.move(1,0,0,step,true);i++){}
+    p.action()
+    for(let i=0;i<35000&&!p.reason;i++){
+      p.tick(replayBank(p,i*step,-.4),p.mode==='chute'&&p.clear<=15?-1:0)
+    }
+    assert.ok(touchdown(p)?.bonus,JSON.stringify({suit,x:p.x,z:p.z}))
+  }
+})
 const start=()=>{
   const p=new Pilot()
   p.z=-.42;p.action();return p

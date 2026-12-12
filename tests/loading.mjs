@@ -28,9 +28,9 @@ try{
       }
       requestAnimationFrame(sample)
     })
-    for(const [id,title] of [['olympus','Mount Olympus'],['kestrel','Kestrel Pass']]){
+    for(const [id,title,country] of [['olympus','Mount Olympus','Greece'],['kestrel','Kestrel Pass','Switzerland'],['dolomites','Cima Rossa','Italy']]){
       const url=new URL(base)
-      if(id==='kestrel')url.searchParams.set('map',id)
+      if(id!=='olympus')url.searchParams.set('map',id)
       await page.goto(url.href,{waitUntil:'commit'})
       await page.waitForFunction(()=>window.paints?.length>=3,null,{timeout:15000})
       if(!online)await page.screenshot({path:'test-output/loading-'+id+(mobile?'-mobile':'')+'.jpg',quality:90,scale:'css'})
@@ -39,10 +39,15 @@ try{
       console.log(title,mobile?'phone':'PC',paints.map(p=>p.value).join(' → '))
       assert.ok(paints.length>=10)
       assert.equal(paints.at(-1).value,100)
-      assert.ok(paints.every((p,i)=>p.label&&p.map===title&&Math.abs(p.fraction-p.value/100)<.01&&(!i||p.value>paints[i-1].value)))
+      assert.ok(paints.every((p,i)=>p.label&&p.map===title+' · '+country&&Math.abs(p.fraction-p.value/100)<.01&&(!i||p.value>paints[i-1].value)))
       assert.equal(await page.textContent('#name'),title.toUpperCase())
+      assert.ok((await page.textContent('#phase')).endsWith(' · '+country))
       await page.click('#maps',{timeout:4000})
       assert.ok(await page.locator('#mapSelect').isVisible())
+      const current=page.locator('#mapSelect [aria-current="page"]')
+      assert.equal(await current.locator('strong').textContent(),title)
+      assert.equal((await current.locator('small').textContent()).split(' · ')[0],country)
+      if(!online&&id==='kestrel')await page.screenshot({path:'test-output/countries'+(mobile?'-mobile':'')+'.jpg',scale:'css'})
       assert.deepEqual(errors,[])
     }
     await page.close()

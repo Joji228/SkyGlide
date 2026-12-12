@@ -1,5 +1,6 @@
 import {Pilot} from './sim.ts'
 import {recordId} from './journal.ts'
+import {sections,type Comparison} from './sections.ts'
 
 const fields=['x','y','z','yaw','heading','roll','clock','elapsed','opening','speed','airspeed','sink','clear',
   'trim','tuck','left','right','tail','travel','rollRate','buffet','canopyPitch','canopyRoll','swing','lift','skim','windX','windZ','windUp'] as const
@@ -19,12 +20,22 @@ function segment(track:Point[],t:number){
 // the clock in the live world, awards money or relies on a particular GPU.
 export class Recorder{
   frames:Pilot[]=[]
+  times:number[]=[]
+  comparison?:Comparison
+  private lastSplit=0
   low=Infinity
   start(p:Pilot){
     this.frames.length=0;this.low=Infinity
+    this.times=[];this.lastSplit=0;this.comparison=undefined
     this.sample(p)
   }
   sample(p:Pilot){
+    // Measure crossings at physics frequency before decimating the replay.
+    const section=sections[this.times.length]
+    if(section&&p.split&&p.mode==='fly'&&p.progress>=section.z){
+      this.times.push(p.elapsed-this.lastSplit)
+      this.lastSplit=p.elapsed
+    }
     if(p.mode==='fly'&&p.z>350&&p.suit>=0)this.low=Math.min(this.low,p.clear)
     const interval=p.opening===1?.1:.08
     if(p.mode!=='end'&&this.frames.length&&p.elapsed<this.frames.at(-1)!.elapsed+interval)return
@@ -46,7 +57,8 @@ export class Recorder{
       Math.round(p.roll*1000),Math.round(p.heading*1000),Math.round(p.opening*1000)])
   }
 }
-export const ghostKey=(suit:number)=>'skyglide-ghost-1-'+recordId(suit)
+export const ghostPrefix='skyglide-ghost-1-'
+export const ghostKey=(suit:number)=>ghostPrefix+recordId(suit)
 export function parseTrack(raw:string|null):Point[]{
   if(!raw)return []
   try{

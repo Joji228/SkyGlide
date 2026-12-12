@@ -33,6 +33,14 @@ Crashing pays $100 per km. Landing pays $150 per km plus bonuses. Three impacts 
 
 On each mountain a scripted pilot alternated routes, bought suits first and reached Apex after four clean landings. Nine clean landings paid enough to cover every suit and all 30 upgrades. This excludes setups, daily and weekly rewards, cheat codes and time spent in menus.
 
+## Landing accuracy and section times
+
+Each mountain has eight fixed landing meadows. A safe wingsuit landing within 40 m of a white X earns $240 minus $5 per metre, rounded to the nearest dollar. A regular safe landing still earns its usual payout. The parachute lesson and practice flights do not earn this bonus.
+
+Terrain checks sample a grid every two metres around each target for water, steep ground, trees and buildings. All four stock suits qualified on the scripted left approach on each mountain.
+
+The flight log compares each completed section with the fastest prior time for that section on the same mountain, suit and opening route. Timing stops at deployment. A faster section can set a record even when the whole flight was shorter. Only safe landings count. Older saves retain the existing 2.9 km split and establish the remaining section records on the next safe landing.
+
 ## Parachute
 
 The open wing targets 20 m/s forward speed in level flight and 32 m/s in a sustained dive. The brake prompt appears at 28 m above ground in normal flight and up to 49 m in a dive. Holding brake slows the approach and flares near the ground.
@@ -76,4 +84,5 @@ After `npm ci`, run `npm test` and `npm run build`. The browser checks require C
 | `node tests/mobile.mjs route kestrel` | Full Kestrel Pass flight using simulated touch input and on-screen cues |
 | `node tests/mobile.mjs route dolomites 1` | Cima Rossa with stock Ridge. Use 2 for Kestrel. |
 | `node tests/mobile.mjs brake dolomites` | Hold Brake through touchdown and check that results stay open. |
+| `node tests/precision.mjs` | Check target visibility, payouts, section records, reloads and crashes on all three maps in local Chrome. |
 | `node tests/mobile.mjs play` | Touch input, launch, first landing, purchase and flight |

@@ -1,4 +1,4 @@
-import {launchHeight,mapName,olympus} from './course'
+import {launchHeight,mapName,country} from './course'
 import {summitWind} from './conditions'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -237,7 +237,7 @@ export function summit(scene:T.Scene){
     g.fillStyle='#19282d';g.fillRect(0,0,768,302)
     g.fillStyle='#ff591e';g.fillRect(0,0,19,302)
     g.font='bold 80px Arial';g.fillStyle='white';g.fillText(mapName.toUpperCase(),55,124,685)
-    g.font='bold 47px Arial';g.fillStyle='#f9b17d';g.fillText(launchHeight.toLocaleString('en-US')+' M    /    '+(olympus?'MYTIKAS':'EXIT 01'),60,221)
+    g.font='bold 47px Arial';g.fillStyle='#f9b17d';g.fillText(launchHeight.toLocaleString('en-US')+' M    /    '+country.toUpperCase(),60,221,680)
   })
   box(post,new T.MeshStandardMaterial({map:board}),0,1.37,0,1.85,.73,.081)
   post.rotation.y=.35

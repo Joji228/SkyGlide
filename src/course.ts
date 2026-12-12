@@ -3,10 +3,14 @@ const selected=new URLSearchParams(globalThis.location?.search).get('map')
 export const dolomites=selected==='dolomites'
 export const olympus=!dolomites&&selected!=='kestrel'
 export const mapId=dolomites?'dolomites':olympus?'olympus':'kestrel'
-export const mapName=dolomites?'Cima Rossa':olympus?'Mount Olympus':'Kestrel Pass'
-export const launchHeight=dolomites?3170:olympus?2918:3340
+export const mountains={
+  olympus:{name:'Mount Olympus',country:'Greece',area:'Mytikas',height:2918},
+  kestrel:{name:'Kestrel Pass',country:'Switzerland',area:'Alps',height:3340},
+  dolomites:{name:'Cima Rossa',country:'Italy',area:'Dolomites',height:3170}
+}
+export const {name:mapName,country,height:launchHeight}=mountains[mapId]
 export const rise=launchHeight-1650
-export const approach=dolomites?'Dolomites · Italy':olympus?'Mytikas · Greece':'North ridge · Alps'
+export const approach=mountains[mapId].area+' · '+country
 export const leftLine=dolomites?'West shelf':olympus?'Muses bowl':'West bowl'
 export const rightLine=dolomites?'Sun notch':olympus?'Skala notch':'East notch'
 export const gapName=dolomites?'Twin towers':olympus?'Kakoskala':'Split Crag'

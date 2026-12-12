@@ -4,6 +4,8 @@ import {ground,isWater} from './land'
 import {weather} from './conditions'
 import {calendar,finishes,recordId,routes,unlocks,weeklyTarget,type Journal} from './journal'
 import {ghostKey,parseTrack,type Point,type Recorder} from './recorder'
+import {meadows,bonusRadius,precisionMax} from './landing'
+import {difference,hundredths,sections,type Comparison} from './sections'
 import type {Pilot} from './sim'
 import './book.css'
 
@@ -50,6 +52,23 @@ function chart(canvas:HTMLCanvasElement,track:Point[],best:Point[]){
     g.beginPath();g.arc(last.z/20,h/2+last.x/7,6,0,2*Math.PI);g.fillStyle=colour;g.fill()
   }
   plot(best,'#97f3df');plot(track,'#ff994e')
+  for(const meadow of meadows){
+    const x=meadow.z/20,y=h/2+meadow.x/7
+    g.beginPath();g.moveTo(x-5,y-5);g.lineTo(x+5,y+5)
+    g.moveTo(x+5,y-5);g.lineTo(x-5,y+5)
+    g.lineWidth=5;g.strokeStyle='#102533';g.stroke()
+    g.lineWidth=2.2;g.strokeStyle='#ffffff';g.stroke()
+  }
+}
+function comparison(run:Comparison){
+  const rows=run.times.map((t,i)=>{
+    const prev=run.previous[i],won=prev&&hundredths(t)<hundredths(prev)
+    return `<tr><td>${sections[i].label}</td><td>${t.toFixed(2)} s</td><td>${prev?prev.toFixed(2)+' s':'—'}</td>
+      <td class="${won?'faster':''}">${difference(t,prev)}</td></tr>`
+  }).join('')
+  return `<div class="splits"><small>${suits[run.suit].name} · ${run.line}</small>
+    <table aria-label="Section times on your last landing"><thead><tr><th>Section</th><th>This flight</th><th>Prior best</th><th>Change</th></tr></thead><tbody>${rows}</tbody></table>
+    <p>Each section is timed separately. Only safe landings in this suit on this route count.</p></div>`
 }
 export function localTrack(suit:number){
   try{return parseTrack(localStorage.getItem(ghostKey(suit)))}catch{return []}
@@ -82,19 +101,21 @@ export function flightBook(log:Journal,tape:Recorder,pilot:()=>Pilot,save:()=>bo
       if(!disabled)get('dailySky').onclick=()=>choose(date.sky)
     }else if(page==='routes'){
       const best=localTrack(selected),t=tape.frames.at(-1)
-      book.innerHTML=`<div class="chartHead"><small>${t?'Last flight · '+region(t.z)+' · '+time(t.elapsed):'Valley map'}</small>
+      const report=tape.comparison
+      book.innerHTML=(report?.times.length?comparison(report):'')+`<div class="chartHead"><small>${t?'Last flight · '+region(t.z)+' · '+time(t.elapsed):'Valley map'}</small>
         <select id="bestSuit" aria-label="Best route by suit">${suits.map((s,i)=>'<option value="'+i+'" '+(selected===i?'selected':'')+'>'+s.name+'</option>').join('')}</select></div>
-        <canvas id="chart" aria-label="Flight path across the valley"></canvas>
+        <canvas id="chart" aria-label="Flight path and landing meadows across the valley"></canvas>
         <div class="key"><b>${t?'Orange · Last path':'Fly to record a path'}</b><span>${best.length?'Mint · Best landing':'No saved landing in this suit'}</span></div>
+        <p>White X marks a landing meadow. Land within ${bonusRadius} m in a wingsuit flight to earn up to ${money(precisionMax)}. Closer pays more.</p>
         <div class="discover">${routes.map((r,i)=>`<div><strong>${log.found[mapId]&(1<<i)?'✓ ':''}${r.name}</strong><p>${r.hint}</p></div>`).join('')}</div>`
       chart(get('chart') as HTMLCanvasElement,tape.frames,best)
       get('bestSuit').onchange=e=>{selected=Number((e.target as HTMLSelectElement).value);render()}
     }else if(page==='records'){
       book.innerHTML=`<div class="totals"><div><small>Flights</small><h3>${log.flights}</h3></div><div><small>Landings</small><h3>${log.landings}</h3></div><div><small>Total glide</small><h3>${(log.total/1000).toFixed(1)} km</h3></div></div>
-        <small>${mapName} · Safe landings</small><table><thead><tr><th>Suit</th><th>Distance</th><th>Top speed</th><th>Lowest pass</th></tr></thead>
+        <small>${mapName} · Safe landings</small><table><thead><tr><th>Suit</th><th>Distance</th><th>Top speed</th><th>Lowest pass</th><th>Closest to X</th></tr></thead>
         <tbody>${suits.map((s,i)=>{
           const r=log.records[recordId(i)]
-          return '<tr><td>'+s.name+'</td><td>'+(r?metres(r.distance):'—')+'</td><td>'+(r?Math.round(r.speed)+' km/h':'—')+'</td><td>'+(r?.low?r.low.toFixed(1)+' m':'—')+'</td></tr>'
+          return '<tr><td>'+s.name+'</td><td>'+(r?metres(r.distance):'—')+'</td><td>'+(r?Math.round(r.speed)+' km/h':'—')+'</td><td>'+(r?.low?r.low.toFixed(1)+' m':'—')+'</td><td>'+(r?.accuracy!==undefined?r.accuracy.toFixed(1)+' m':'—')+'</td></tr>'
         }).join('')}</tbody></table>
         <label class="bookRow">Show my best glide as a ghost<input id="showGhost" type="checkbox" ${log.ghost?'checked':''}></label>
         <p>Race your longest landed flight on this mountain in the same suit. Records stay in this browser.</p>`
