@@ -1,4 +1,5 @@
-import {mapId,rightLine,leftLine,landmark,dolomites,olympus} from './course.ts'
+import {mapId,rightLine,leftLine,landmark} from './course.ts'
+import {destinations} from './career.ts'
 import {archName} from './arch.ts'
 import {weather,setups} from './conditions.ts'
 import type {Pilot} from './sim.ts'
@@ -9,13 +10,12 @@ export const routes=[
   {name:rightLine,hint:'Take the narrow gap on the right.'},
   {name:archName,hint:'After the first rock, bank right under the stone bridge and turn back left.'},
   {name:landmark,hint:'Fly through the gap between the two spires and reach 2,900 m.'},
-  {name:dolomites?'Passo Verde':olympus?'Litochoro':'River bend',hint:'Stay in the suit for 7,800 m down the valley.'},
-  {name:dolomites?'Orchards':olympus?'Pieria plain':'Far bank',hint:'Reach 12,400 m before deploying.'}
+  ...[destinations[1],destinations[3]].map(d=>({name:d.name,hint:'Reach '+d.z.toLocaleString('en-US')+' m before deploying.'}))
 ]
 export function routeBits(p:Pilot){
   if(p.suit<0)return 0
   return Number(p.line===leftLine)+2*Number(p.line===rightLine)+4*Number(p.underArch)+
-    8*Number(p.split>0)+16*Number(p.progress>=7800)+32*Number(p.progress>=12400)
+    8*Number(p.split>0)+16*Number(p.progress>=destinations[1].z)+32*Number(p.progress>=destinations[3].z)
 }
 export const finishes=['Original','Glacier','Wild honey','Aurora']
 export const unlocks=['','Land a wingsuit flight','Finish one daily flight','Complete a 30 km week']

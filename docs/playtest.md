@@ -21,13 +21,23 @@ The left route timing test varies two opening key holds independently by ±100 m
 
 | Clean landings | Before | After |
 | --- | ---: | ---: |
-| Mount Olympus | 293 | 387 |
-| Kestrel Pass | 276 | 374 |
-| Cima Rossa | 276 | 400 |
+| Mount Olympus | 293 | 365 |
+| Kestrel Pass | 276 | 366 |
+| Cima Rossa | 276 | 388 |
 
-On Cima Rossa with no upgrades, Ridge improved from 18 to 25 landings out of 25, and Kestrel from 14 to 25. Steering is still required. Tests also check the narrower right route, every upgrade level, and the consequences of releasing the controls before each ridge.
+On Cima Rossa with no upgrades, Ridge improved from 18 to 24 landings out of 25, and Kestrel from 14 to 23. Steering is still required. Tests also check the narrower right route, every upgrade level, and the consequences of releasing the controls before each ridge.
+
+In Chrome with Pixel 7 touch emulation, a full flight on Cima Rossa reached 9,060 m with stock Ridge and 9,966 m with stock Kestrel. Both landed using the stick, on-screen hints, manual deployment and braking. The results stayed visible after releasing Brake. Physical devices may differ.
 
 Crashing pays $100 per km. Landing pays $150 per km plus bonuses. Three impacts at 819 m earn $243, enough for Ridge and Seam tape after buying the starter suit. All 30 upgrades together cost $14,930, down from $18,670. The four suits cost $2,560 in total. Practice pays nothing.
+
+On each mountain a scripted pilot alternated routes, bought suits first and reached Apex after four clean landings. Nine clean landings paid enough to cover every suit and all 30 upgrades. This excludes setups, daily and weekly rewards, cheat codes and time spent in menus.
+
+## Parachute
+
+The open wing targets 20 m/s forward speed in level flight and 32 m/s in a sustained dive. The brake prompt appears at 28 m above ground in normal flight and up to 49 m in a dive. Holding brake slows the approach and flares near the ground.
+
+The first parachute lesson was tested with three body positions, two launch styles, six gear levels and independently varied delays of up to a second for deployment and braking. All 900 scripted attempts landed on each mountain. Another 40 dives per mountain tested the four stock suits on both approaches with up to a second of delay after the brake cue.
 
 ## Graphics
 
@@ -64,4 +74,6 @@ After `npm ci`, run `npm test` and `npm run build`. The browser checks require C
 | `node tests/mobile.mjs views` | Phone and tablet shop, settings and touch layouts |
 | `node tests/mobile.mjs route` | Full Olympus flight using simulated touch input and on-screen cues |
 | `node tests/mobile.mjs route kestrel` | Full Kestrel Pass flight using simulated touch input and on-screen cues |
+| `node tests/mobile.mjs route dolomites 1` | Cima Rossa with stock Ridge. Use 2 for Kestrel. |
+| `node tests/mobile.mjs brake dolomites` | Hold Brake through touchdown and check that results stay open. |
 | `node tests/mobile.mjs play` | Touch input, launch, first landing, purchase and flight |

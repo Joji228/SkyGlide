@@ -62,7 +62,7 @@ function upper(x:number,z:number){
       }
       // Recess the two inside faces, leaving room to finish the return
       // turn at lower altitude. The outer line still runs into rock.
-      const setback=dolomites?37:22
+      const setback=dolomites?37:olympus?26:31
       y+=500*shoulder(-163-setback,2160,88)+455*shoulder(187+setback,2280,89)
       y+=60*bell((z-2220-.16*x)/82)*bell(x/96)
     }
@@ -76,8 +76,8 @@ function upper(x:number,z:number){
   y+=back*(47+rough*46)
   // Leave room for a diving exit, an immediate pull and the longer
   // forward travel of the faster-opening canopy.
-  if(z>80&&z<362&&ax<98){
-    const shelf=smooth(80,105,z)*(1-smooth(275,362,z))*(1-smooth(31,98,ax))
+  if(z>80&&z<436&&ax<110){
+    const shelf=smooth(80,103,z)*(1-smooth(332,436,z))*(1-smooth(46,110,ax))
     y=mix(y,1219-.025*(z-110)+noise(x/30,z/24)*1.8,shelf)
   }
   if(olympus){
@@ -367,7 +367,7 @@ for(let i=0;i<87000;i++){
   const x=(roll()-.5)*(lower?3100:2250),z=lower?6510+roll()*10750:roll()*6510
   const y=ground(x,z)
   const limit=dolomites?2310:olympus?2250:rise+1420
-  if(z<55||y>limit||isWater(x,z,y)||z<320&&Math.abs(x)<40)continue
+  if(z<55||y>limit||isWater(x,z,y)||z<355&&Math.abs(x)<52)continue
   if(olympus&&z>7030&&z<7630&&Math.abs(x-560)<170)continue
   if(z>6160&&Math.abs(x)<490||z>2790&&z<=6160&&Math.abs(x-gorgeOffset(z))<95)continue
   if(noise(x/90,z/110)+roll()*.81<(lower?.5:.15))continue

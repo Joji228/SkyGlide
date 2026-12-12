@@ -486,7 +486,7 @@ export function avatar(scene:T.Scene){
   const panels=[sleeve(rack,'upper'),sleeve(rack,'forearm'),sleeve(rack,'shin')]
   const limbs=[limb(body,-1,cloth,panels),limb(body,1,cloth,panels)]
   const shape=membranes(body,limbs,rack)
-  const chute=canopy(root,pack,limbs)
+  const chute=canopy(root,pack,limbs,rack)
   const shade=new T.MeshBasicMaterial({
     map:canvasMap(96,96,g=>{
       const grad=g.createRadialGradient(48,48,1,48,48,48)
@@ -536,7 +536,7 @@ export function avatar(scene:T.Scene){
     const pitch=Math.atan2(p.sink+p.windUp,p.speed)
     const pitchDown=mix(1.145+Math.min(.86,pitch),1.45+.53*dive-.095*brake,free)
     body.rotation.set(-.047-.062*speed-.13*run-.009*breath-glide*pitchDown+.21*attack-.19*spring-.44*leap-.072*tuck
-      +open*(.16-.37*p.canopyPitch),
+      +open*(.16-.37*p.canopyPitch+1.12*p.swing),
       -(.08+.06*run)*cycle-.038*twist,-roll*.94+.028*cycle+.68*shift,'ZXY')
     const look=p.headYaw*(walk?1:1-smooth(0,.36,p.clock))
     head.rotation.set(.051+.86*glide+.012*breath+.22*leap+.11*spring+.045*tuck-(walk?.6*(tilt-.17):0),
@@ -551,17 +551,23 @@ export function avatar(scene:T.Scene){
       const s=i*2-1,{arm,fore,hand,hip,knee,boot}=limbs[i]
       const swing=s*cycle,flex=Math.max(0,s*Math.cos(p.stride))*speed
       const elbow=1-reach
-      const pull=open*clamp(brake+s*p.canopyRoll*1.42)
+      const pull=open*clamp(brake+s*p.canopyRoll*1.62)
       const air=reach*((i?p.right:p.left)-.9)
       const settle=(sweep-reach)*(.84+.16*s*lead)
       arm.rotation.set(-.255*elbow-(.40+.25*run)*swing-.068*reach+.055*open+.14*s*twist+.036*idle*s*breath+.17*air
         -.28*spring+(.61-.28*s*lead)*leap-.23*settle,0,
-        s*(.225+.19*leap+sweep*(.89+cut+.13*attack)-(.42+.64*cut)*tuck+2.195*open+.017*breath*elbow-.73*pull),'ZXY')
+        s*(.225+.19*leap+sweep*(.89+cut+.13*attack)-(.42+.64*cut)*tuck+2.195*open+.017*breath*elbow-1.09*pull),'ZXY')
       fore.rotation.set(.44*elbow+.71*run+.062*reach+.01*open-.12*air+.31*drive+.33*settle+.11*tuck,0,s*(.037*reach-.27*tuck-.34*settle+1.07*open-.084*elbow+.55*pull))
       hand.rotation.set(-.05,s*(.24*elbow+.31*tuck),.05*s)
       hip.rotation.set((.465+.31*run)*swing+.104*speed+.19*run+.19*flex-.061*glide+.55*open+.055*twist*s
         +drive*(s===lead?.81:-.26),s*(.04+.23*legs),s*(.089+.314*legs+.032*open),'ZXY')
       knee.rotation.x=-.044-(.65+.65*run)*flex-.06*legs-.52*open-drive*(s===lead?.87:.24)
+      if(open){
+        const swing=open*(p.swing+.09*s*p.canopyRoll+.025*Math.sin(p.clock*3+s))
+        const brace=open*(1-smooth(1,8,p.clear))
+        hip.rotation.x+=swing-.34*brace
+        knee.rotation.x+=.29*brace-.52*swing
+      }
       boot.rotation.set(.24*flex-.26*swing-.32*glide-.39*leap,-s*(.09+.21*legs),s*(.07*legs-.089*(1-legs)))
       if(free>0){
         // Box position in a stable fall. Draw the elbows and shins back

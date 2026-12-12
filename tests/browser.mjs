@@ -546,6 +546,13 @@ if(arg==='maps'||arg==='online-maps'){
   await page.evaluate(()=>study.run(-.4,260))
   const second=await bank()
   assert.equal(second.balance,first.balance+second.total)
+  // Coast into the first ridge. Only distance should go into the wallet.
+  await page.evaluate(()=>study.run(0,40))
+  const crash=await bank()
+  const range=await page.evaluate(()=>study.pilot.range)
+  assert.ok(range>800&&range<900)
+  assert.equal(crash.total,Math.floor(range/10))
+  assert.equal(crash.balance,second.balance+crash.total)
   assert.ok(await page.evaluate(()=>{const r=JSON.parse(localStorage['skyglide-1']).records
     return r.olympus.best>12400&&r.kestrel.best>12400&&r.olympus.best!==r.kestrel.best}))
   await page.click('#restart')

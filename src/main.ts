@@ -123,7 +123,7 @@ let takeoffZ=0,takeoffYaw=0
 let syncGPU=false
 const gl=renderer.getContext(),pixel=new Uint8Array(4)
 const prior=new Pilot(),pose=new Pilot()
-const interpolated=['x','y','z','yaw','headYaw','heading','roll','stride','motion','clock','opening','run','trim','tuck','left','right','tail','travel','rollRate','buffet','canopyPitch','canopyRoll'] as const
+const interpolated=['x','y','z','yaw','headYaw','heading','roll','stride','motion','clock','opening','run','trim','tuck','left','right','tail','travel','rollRate','buffet','canopyPitch','canopyRoll','swing'] as const
 const keys=new Set<string>()
 const aim=new T.Vector3(),eye=new T.Vector3(),dir=new T.Vector3()
 const touch=touchControls(canvas,()=>p,launch,()=>{
@@ -579,7 +579,7 @@ function update(){
   for(const key of interpolated)prior[key]=p[key]
   const shift=keys.has('ShiftLeft')||keys.has('ShiftRight')
   const x=touch.x||down('KeyD')-down('KeyA')
-  const y=touch.brake?-1:touch.dive?1:touch.y||down('KeyW')-down('KeyS')
+  const y=touch.brake||p.mode==='chute'&&down('KeyS')?-1:touch.dive?1:touch.y||down('KeyW')-down('KeyS')
   if(p.mode==='walk'){
     view+=(down('ArrowRight')-down('ArrowLeft'))*step*1.95
     tilt=clamp(tilt+(down('ArrowDown')-down('ArrowUp'))*step,-.22,1.08)
@@ -597,13 +597,13 @@ function update(){
 function cameraRig(dt:number,p:Pilot,angle=0){
   const walk=p.mode==='walk'
   // Pull the camera back as the lines extend, before the canopy reaches full height.
-  const f=walk?0:smooth(0,1.9,p.clock),chute=smooth(.03,.54,p.opening)
+  const f=walk?0:smooth(0,1.9,p.clock),chute=smooth(.025,.66,p.opening)
   // Leave the valley floor visible over the pilot's shoulders. Ease into
   // this framing after launch, independently of cliffs passing underneath.
   const glide=walk||p.suit<0?0:smooth(2,7,p.clock)*(1-chute)
   if(!walk){
     view+=wrap(p.heading-view)*(1-Math.exp(-dt*9))
-    const target=mix(.23+Math.atan2(p.sink,p.speed)*.63+.058*p.trim,.42+.45*p.canopyPitch,chute)+.081*glide
+    const target=mix(.23+Math.atan2(p.sink,p.speed)*.63+.058*p.trim,.43+.34*p.canopyPitch,chute)+.081*glide
     tilt=damp(tilt,target,4,dt)
   }
   const bank=prefs.steady?0:p.roll
@@ -615,7 +615,7 @@ function cameraRig(dt:number,p:Pilot,angle=0){
   const portrait=clamp((.88-camera.aspect)*2)
   const sprint=prefs.steady?0:3.5*smooth(1.9,7.85,p.push)*(1-f)
   const fov=59+sprint+f*(prefs.steady?6:clamp((p.airspeed-15)*.335,1,21)+2*p.tuck)-chute*6+portrait*7
-  const span=Math.max(12.29,4.2/(camera.aspect*Math.tan(fov*Math.PI/360))+2.7)
+  const span=Math.max(11.85,4.7/(camera.aspect*Math.tan(fov*Math.PI/360))+2.7)
   const length=mix(mix(3.77,4.14,f)+portrait*.63,Math.min(span,24),chute)+.4*glide+(angle===1?8:angle===2?25:0)
   aim.set(p.x,p.y+(walk?1:0)+mix(.47,.67,f)+.54*glide+chute*1.52,-p.z)
   eye.copy(aim).addScaledVector(dir,-length)

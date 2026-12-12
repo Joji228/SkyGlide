@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 
 const mode=process.argv[2]||'play'
-const kestrel=process.argv[3]==='kestrel'
+const map=process.argv[3]??'olympus'
+if(!['kestrel','dolomites','olympus'].includes(map))throw Error('Unknown course '+map)
 const base=mode==='online'?'https://joji228.github.io/SkyGlide/?touch='+Date.now():
-  new URL('../dist/index.html',import.meta.url).href+(kestrel?'?map=kestrel':'')
+  new URL('../dist/index.html',import.meta.url).href+'?map='+map
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--mute-audio']})
 mkdirSync('test-output',{recursive:true})
 try{
@@ -55,7 +56,9 @@ try{
     await release()
   }
   if(mode==='route'||mode==='crag'){
-    await page.addInitScript(()=>localStorage.setItem('skyglide-career-1',JSON.stringify({highest:0,equipped:0,credits:0,tuning:0,pin:0})))
+    const suit=Number(process.argv[4]??0)
+    assert.ok([0,1,2,3].includes(suit))
+    await page.addInitScript(index=>localStorage.setItem('skyglide-career-1',JSON.stringify({highest:index,equipped:index,credits:0,tuning:0,pin:0})),suit)
   }
   if(mode==='online'){
     await resize(844,390)
@@ -100,7 +103,20 @@ try{
     await resize(844,390)
     await wait(()=>study.pilot.clock>45.1)
   }
-  if(mode==='route'){
+  if(mode==='brake'){
+    await resize(844,390)
+    await page.evaluate(()=>study.freefall(11.6,9.7,false))
+    await wait(()=>study.pilot.brakeNow)
+    await send('touchStart',await pointer('padAction'))
+    await wait(()=>study.pilot.mode==='end',15000)
+    await release()
+    await shot('brake-release')
+    assert.equal(await page.evaluate(()=>study.pilot.reason),'Landed')
+    await visibleButtons(['restart','menuShop','watch'])
+    await tap('restart')
+    assert.equal(await page.evaluate(()=>study.pilot.mode),'walk')
+    console.log('PASS releasing Brake leaves results visible until Fly again is tapped')
+  }else if(mode==='route'){
     // Bank into the west bowl using actual thumb input. No auto-deploy
     // or scripted simulation steps. Only read state for event timing.
     await resize(844,390)
@@ -143,7 +159,7 @@ try{
     await release()
     await shot('touchdown')
     const result=await page.evaluate(()=>[study.pilot.reason,study.pilot.range,JSON.parse(localStorage['skyglide-career-1']).credits])
-    console.log(kestrel?'Kestrel Pass':'Mount Olympus','touch only',result)
+    console.log(map,'suit',await page.evaluate(()=>study.pilot.suit),'touch only',result)
     assert.equal(result[0],'Landed')
     assert.ok(result[1]>6100&&result[2]>450)
   }else if(mode==='crag'){

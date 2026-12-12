@@ -1,6 +1,7 @@
 import {launchHeight,rise,leftLine,rightLine,bends} from './course.ts'
 import {canopy,fly,freefall,windAt} from './air.ts'
 import {sprintSpeed} from './gear.ts'
+import {canopyBank,canopySway,canopyTrail,cellHeight,cellWidth,inflation} from './rig.ts'
 import {archContact,archZ} from './arch.ts'
 import {clamp,footing,ground,hitsTree,hitsBuilding,isWater,lakeLevel,props,smooth,mix,surface} from './land.ts'
 export const step=1/120
@@ -26,7 +27,8 @@ export class Pilot {
   walkX=0;walkZ=0;run=0;push=0
   windX=0;windZ=0;windUp=0;buffet=0;airspeed=0;travel=0
   tuck=0;left=0;right=0;tail=0;trim=0;trimRate=0;rollRate=0
-  canopyPitch=0;canopyRoll=0
+  canopyPitch=0;canopyRoll=0;canopyRate=0
+  swing=0;swingRate=0
   reason='';launchX=0;line='';maxSpeed=0
   get edge(){return this.mode==='walk'&&this.z>-.64&&Math.abs(this.x)<1.86}
   // Compress the long glide, fading back to real time as the lines load.
@@ -41,9 +43,9 @@ export class Pilot {
   // Give steep dives more warning. At normal glide speed this leaves
   // about half a second between the manual cue and the assisted pull.
   get pullCue(){return Math.max(autoHeight+10,this.sink*3.5)}
-  // A diving canopy covers ~25 m in one second. Reserve space to flare
-  // after the reaction interval, even when the brake is not immediate.
-  get brakeHeight(){return 22+18*Math.max(0,this.trim)}
+  // Give the player time to release a dive, then flare. Keep the warning
+  // while the wing levels out so the instruction doesn't flash off.
+  get brakeHeight(){return 28+21*Math.max(0,this.trim)}
   get overMeadow(){return this.z>4900}
   get sprintSpeed(){return sprintSpeed(this.boots)}
   get stepLength(){return mix(.78,1.32,this.run)+.47*smooth(4,8.85,this.push)}
@@ -127,14 +129,15 @@ export class Pilot {
   }
   private canopyContact(){
     // Sample the centre of each inflated cell including its bank about the harness.
-    const spread=.03+.97*smooth(.37,.96,this.opening),rise=smooth(.14,.46,this.opening)
-    const sin=Math.sin(this.heading),cos=Math.cos(this.heading)
-    const bank=.58*this.canopyRoll,s=Math.sin(bank),c=Math.cos(bank)
-    const trail=2*rise*(1-spread)
+    const fill=smooth(.37,.96,this.opening),spread=.03+.97*fill,rise=smooth(.14,.46,this.opening)
+    const sin=Math.sin(this.yaw),cos=Math.cos(this.yaw)
+    const bank=canopyBank(this),s=Math.sin(bank),c=Math.cos(bank)
+    const trail=canopyTrail(this,rise,fill),sway=canopySway(this)*rise
     for(let i=-6;i<=6;i++){
-      const offset=i*.548*spread,height=(5.75-i*i*.033)*rise
-      const side=offset*c+height*s
-      const x=this.x+side*cos-trail*sin,z=this.z-side*sin-trail*cos,y=this.y+height*c-offset*s
+      const u=i/6.5,offset=i*cellWidth*spread+sway
+      const height=cellHeight(u,inflation(this.opening,u))*rise
+      const side=offset*c+height*s,back=trail+.38*u*u*fill
+      const x=this.x+side*cos-back*sin,z=this.z-side*sin-back*cos,y=this.y+height*c-offset*s
       if(y<surface(x,z)||hitsTree(x,y,z)||hitsBuilding(x,y,z)||archContact(x,y,z)===1)return true
     }
     return false
@@ -194,7 +197,7 @@ export class Pilot {
     if(chute){
       // Avoid flashing the prompt off as the pilot releases the dive.
       // Clear it if the pilot flies over the edge of a shelf.
-      if(this.clear>43)this.brakeNow=false
+      if(this.clear>53)this.brakeNow=false
       else if(this.clear<this.brakeHeight)this.brakeNow=true
     }
     if(!chute)this.range=Math.floor(Math.hypot(this.x-this.launchX,this.z))

@@ -509,7 +509,9 @@ test('line stretch precedes inflation and deployment locks distance',()=>{
   for(let i=0;i<64;i++)p.tick(0,0)
   assert.ok(p.opening>.42&&p.opening<.5&&p.speed<initial&&p.canopyPitch<-.1)
   for(let i=0;i<200;i++)p.tick(0,0)
-  assert.equal(p.opening,1);assert.equal(p.range,meters);assert.ok(p.speed>16&&p.speed<19)
+  assert.equal(p.opening,1);assert.equal(p.range,meters);assert.ok(p.speed>20&&p.speed<22)
+  for(let i=0;i<240;i++)p.tick(0,0)
+  assert.ok(Math.abs(p.speed-20)<.2)
 })
 test('the first jump can land on the upper shelf with assist or a manual pull',()=>{
   for(const push of [0,1.85,4.65]){
@@ -598,6 +600,37 @@ test('the open canopy drifts, rolls in gusts and banks into a turn',async()=>{
   assert.ok(p.canopyRoll>.05&&p.heading>0)
   for(let i=0;i<120;i++)canopy(p,-1,0,step)
   assert.ok(p.canopyRoll<-.4&&p.heading<-.3&&p.sink>13)
+})
+test('canopy banks progressively, harness lags and released steering settles',async()=>{
+  const {canopy}=await import('../src/air.ts')
+  const p=Object.assign(descending(0,200,3800),{speed:20,sink:11.8})
+  const advance=(turn,pitch,steps)=>{for(let i=0;i<steps;i++)canopy(p,turn,pitch,step)}
+  advance(1,0,12)
+  assert.ok(p.canopyRoll>p.roll&&p.roll>0&&p.canopyRoll<.2)
+  advance(1,0,108)
+  assert.ok(p.heading>.3&&p.heading<.58)
+  const bank=p.canopyRoll
+  advance(-1,0,1)
+  assert.ok(p.canopyRoll>bank-.01)
+  advance(-1,0,120)
+  assert.ok(p.canopyRoll<-.4)
+  advance(0,1,240)
+  assert.ok(Math.abs(p.canopyRoll)<.01&&Math.abs(p.roll)<.01)
+  assert.ok(p.speed>31&&p.sink>25)
+  advance(0,-1,60)
+  assert.ok(p.swing>.03&&p.speed<18&&p.sink<10)
+  advance(0,-1,360)
+  assert.ok(Math.abs(p.swing)<.002&&p.speed<7)
+})
+test('stock brakes can land through a mild crosswind and a late correction',()=>{
+  for(const turn of [-1,1])for(const weather of [0,1,2,3]){
+    // At 8,100 m the centre of Kestrel Pass is inside a ridge.
+    const p=Object.assign(descending(0,58,7400),{speed:20,sink:11.8,weather})
+    for(let i=0;i<1800&&!p.reason;i++){
+      p.tick(p.clear<22?.45*turn:0,p.brakeNow?-1:0)
+    }
+    assert.equal(p.reason,'Landed',JSON.stringify({turn,weather,x:p.x,z:p.z}))
+  }
 })
 test('a canopy dive builds speed and a timely brake recovers on either route',()=>{
   for(const bank of [-.4,.24]){

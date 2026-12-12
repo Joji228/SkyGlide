@@ -2,7 +2,7 @@ import {Pilot} from './sim.ts'
 import {recordId} from './journal.ts'
 
 const fields=['x','y','z','yaw','heading','roll','clock','elapsed','opening','speed','airspeed','sink','clear',
-  'trim','tuck','left','right','tail','travel','rollRate','buffet','canopyPitch','canopyRoll','lift','skim','windX','windZ','windUp'] as const
+  'trim','tuck','left','right','tail','travel','rollRate','buffet','canopyPitch','canopyRoll','swing','lift','skim','windX','windZ','windUp'] as const
 export type Point={elapsed:number;x:number;y:number;z:number;roll:number;heading:number;opening:number}
 function segment(track:Point[],t:number){
   let a=0,b=track.length-1
@@ -26,7 +26,7 @@ export class Recorder{
   }
   sample(p:Pilot){
     if(p.mode==='fly'&&p.z>350&&p.suit>=0)this.low=Math.min(this.low,p.clear)
-    const interval=p.opening===1?.25:.08
+    const interval=p.opening===1?.1:.08
     if(p.mode!=='end'&&this.frames.length&&p.elapsed<this.frames.at(-1)!.elapsed+interval)return
     const pose=Object.assign(new Pilot(),p)
     if(pose.mode==='end')pose.mode=p.opening?'chute':'fly'

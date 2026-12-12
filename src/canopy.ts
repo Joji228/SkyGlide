@@ -1,27 +1,73 @@
 import * as T from 'three'
 import {clamp,smooth} from './land'
 import {group,mesh} from './models'
-import {dyeFor} from './textile'
+import {ripstop,type Wardrobe} from './textile'
+import {canopyBank,canopySway,canopyTrail,cellHeight,cellWidth,inflation} from './rig'
 import {panelGrids,type Limb} from './fabric'
 import type {Pilot} from './sim'
 
 // Each cell has its own pair of curved skins. Shared positions and split
 // normals at the ribs give the fabric a pinched seam without extra draws.
-const width=6,depth=12,row=width+1,skin=row*(depth+1),cell=skin*2
+const width=6,depth=16,row=width+1,skin=row*(depth+1),cell=skin*2
 const count=13*cell
 const chord=Array.from({length:depth+1},(_,j)=>{
   const v=j/depth
-  return {v,camber:Math.sin(Math.PI*v)*.117,
-    radius:Math.sqrt(Math.max(0,1-(v*2-1)**2))*(.32-.21*v)+.084*(1-v)}
+  return {v,camber:Math.sin(Math.PI*v)*.149,
+    radius:Math.sqrt(Math.max(0,1-(v*2-1)**2))*(.37-.23*v)+.104*(1-v)}
 })
 const columns=Array.from({length:row},(_,i)=>.68+.32*Math.sqrt(Math.sin(Math.PI*i/width)))
 
-function airfoil(rig:T.Group){
+function airfoil(rig:T.Group,rack:Wardrobe){
+  // Continuous cutting pattern across the ribs. The top and bottom share
+  // a print, with light filtering through the lower skin at the inlets.
+  const map=rack.map(1040,384,(g,d,suit)=>{
+    const dye=g.createLinearGradient(0,0,0,384)
+    dye.addColorStop(0,d.light);dye.addColorStop(.63,d.main);dye.addColorStop(1,d.dark)
+    g.fillStyle=dye;g.fillRect(0,0,1040,384)
+    for(const side of [-1,1]){
+      g.save();g.translate(520,0);g.scale(side,1)
+      const cut=(path:string,colour:string)=>{g.fillStyle=colour;g.fill(new Path2D(path))}
+      cut('M0 338 Q224 318 460 38 L520 0 V384 H0Z',d.ink)
+      cut('M0 334 Q224 310 460 26 L460 94 Q254 302 0 354Z',d.tape)
+      cut('M0 293 Q205 285 375 93 Q192 258 0 253Z',d.light)
+      cut('M420 0H520V384H420Z',d.ink)
+      cut('M378 0H408V384H378Z',d.tape)
+      cut('M445 0H490V384H445Z',d.main)
+      if(suit===3){
+        for(let i=0;i<4;i++)for(let j=0;j<12;j++){
+          g.fillStyle=(i+j)%2?d.ink:d.tape
+          g.fillRect(408+i*28,j*32,28,32)
+        }
+      }
+      g.restore()
+    }
+    // Double-stitched reinforcements, cross seams and dark inlet binding.
+    ripstop(g,1040,384,93)
+    for(let i=0;i<=13;i++){
+      const x=i*80
+      g.fillStyle='#06132055';g.fillRect(x-2,0,4,384)
+      g.fillStyle='#fff7dd88';g.fillRect(x+2,0,1.3,384)
+    }
+    for(const y of [65,239,372]){
+      g.fillStyle='#15203755';g.fillRect(0,y,1040,2)
+      g.fillStyle='#fff7dd66';g.fillRect(0,y+2,1040,1)
+    }
+    g.fillStyle=d.ink;g.fillRect(0,0,1040,7);g.fillRect(0,379,1040,5)
+  })
   const geo=new T.BufferGeometry(),indices:number[]=[]
   const {xyz:points,finish}=panelGrids(geo,width,depth,13)
+  const uv=new T.BufferAttribute(new Float32Array(count*2),2)
   const colours=new T.BufferAttribute(new Float32Array(count*3),3)
   for(let n=0;n<13;n++){
     const start=n*cell
+    for(let j=0;j<=depth;j++)for(let i=0;i<=width;i++){
+      const k=start+j*row+i,u=(n+i/width)/13,v=1-j/depth
+      uv.setXY(k,u,v);uv.setXY(k+skin,u,v)
+      const c=(i===0||i===width)?.75:1
+      colours.setXYZ(k,c,c,c)
+      const shade=j===0?.12:c*.92
+      colours.setXYZ(k+skin,shade,shade,shade)
+    }
     for(let j=0;j<depth;j++){
       for(let i=0;i<width;i++){
         const a=start+j*row+i,b=a+skin
@@ -37,32 +83,15 @@ function airfoil(rig:T.Group){
       }
     }
   }
-  geo.setIndex(indices);geo.setAttribute('color',colours)
-  const surface=mesh(rig,geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.7,side:T.DoubleSide}),0,0,0)
+  geo.setIndex(indices);geo.setAttribute('color',colours);geo.setAttribute('uv',uv)
+  const surface=mesh(rig,geo,new T.MeshStandardMaterial({map,vertexColors:true,roughness:.86,side:T.DoubleSide}),0,0,0)
   surface.frustumCulled=false
-  let lastSuit:number|undefined
-  function tint(suit:number){
-    if(lastSuit===suit)return
-    lastSuit=suit
-    const d=dyeFor(suit),c=new T.Color()
-    for(let n=-6;n<=6;n++)for(let j=0;j<=depth;j++)for(let i=0;i<=width;i++){
-      const k=(n+6)*cell+j*row+i
-      const edge=Math.abs(n)
-      const colour=edge===5?d.tape:edge>=4?d.ink:j===depth?d.dark:
-        j+edge===10?d.light:j+edge===11?d.ink:d.main
-      c.set(colour).multiplyScalar((i===0||i===width)?.66:1)
-      colours.setXYZ(k,c.r,c.g,c.b)
-      if(!j)c.set(d.ink)
-      colours.setXYZ(k+skin,c.r,c.g,c.b)
-    }
-    colours.needsUpdate=true
-  }
-  return {surface,points,tint,finish}
+  return {surface,points,finish}
 }
 
 // Suspension, steering lines and the two webbing risers share one batch.
 function suspension(rig:T.Group){
-  const cords=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,5),new T.MeshStandardMaterial({roughness:.8}),24)
+  const cords=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,5),new T.MeshStandardMaterial({roughness:.8}),64)
   rig.add(cords)
   cords.frustumCulled=false
   cords.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -101,24 +130,24 @@ function pilotChute(rig:T.Group){
   return mesh(rig,shell,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}),0,0,0)
 }
 
-export function canopy(root:T.Group,pack:T.Group,limbs:Limb[]){
+export function canopy(root:T.Group,pack:T.Group,limbs:Limb[],rack:Wardrobe){
   const rig=group(root)
-  const {surface,points,tint,finish}=airfoil(rig)
+  const {surface,points,finish}=airfoil(rig,rack)
   const {cords,connect}=suspension(rig)
   const drogue=pilotChute(rig)
   const bridle=new T.Vector3(),rim=new T.Vector3()
   const anchor=new T.Vector3(),riser=new T.Vector3(),tie=new T.Vector3()
+  const junction=new T.Vector3(),outer=new T.Vector3()
   const inverse=new T.Matrix4()
   return (p:Pilot,time:number)=>{
     const t=p.opening
     rig.visible=t>0
     if(!rig.visible)return
     const pull=smooth(0,.18,t),rise=smooth(.14,.46,t),fill=smooth(.37,.96,t)
-    const span=.03+.97*fill,trail=2*rise*(1-span)
-    const bank=-.58*p.canopyRoll,pitch=p.canopyPitch*fill
+    const span=.03+.97*fill,trail=canopyTrail(p,rise,fill)
+    const bank=-canopyBank(p),pitch=p.canopyPitch*fill
     const sine=Math.sin(pitch),cos=Math.cos(pitch)
-    const sideWind=p.windX*Math.cos(p.yaw)-p.windZ*Math.sin(p.yaw)
-    const sway=clamp(sideWind*.015,-.09,.09)+.022*p.buffet
+    const sway=canopySway(p)
     rig.rotation.z=bank
     rig.updateWorldMatrix(true,false)
     inverse.copy(rig.matrixWorld).invert()
@@ -135,21 +164,22 @@ export function canopy(root:T.Group,pack:T.Group,limbs:Limb[]){
     }
     surface.visible=rise>0
     if(surface.visible){
-      tint(p.suit)
       for(let n=-6;n<=6;n++)for(let i=0;i<=width;i++){
         const column=n+i/width-.5,u=column/6.5
-        const x=column*.548*span+sway*rise
-        const y=(5.75-.033*column*column)*rise
-        const flutter=(.016+.014*Math.abs(p.buffet)+.055*(1-fill))*Math.sin(time*9+u*5)
-        const brake=clamp(-p.trim+u*p.canopyRoll*1.36)
-        const radius=columns[i]*(.11+.89*fill)
+        const pressure=inflation(t,u)
+        const x=column*cellWidth*span+sway*rise
+        const y=cellHeight(u,pressure)*rise
+        const flutter=(.012+.023*Math.abs(p.buffet)+.11*(1-pressure))*Math.sin(time*10+u*6)
+        const brake=clamp(-p.trim+u*p.canopyRoll*1.76)
+        const radius=columns[i]*(.11+.89*pressure)*(1-.28*u**4)
+        const twist=u*(.085*p.buffet+.43*sway)+.05*p.canopyRoll
         for(let j=0;j<=depth;j++){
           const {v,camber,radius:r}=chord[j]
-          const offset=(v-.5)*2.59*(1-.12*u*u)*(.09+.91*fill)
-          const flex=flutter*(.22+v*v)+sway*u*.7
-          const bow=camber-.32*brake*v**4+.075*u*u
+          const offset=(v-.5)*2.92*(1-.23*u*u)*(.09+.91*pressure)
+          const flex=flutter*(.22+v*v)+twist*(.35+v)
+          const bow=camber-.51*brake*v**3*(.6+.7*Math.abs(u))+.075*u*u
           const mid=y+(flex+bow*cos+offset*sine)*rise+anchor.y*(1-rise)
-          const back=trail+(offset*cos-bow*sine)*rise+anchor.z*(1-rise)
+          const back=trail+.38*u*u*fill+(offset*cos-bow*sine)*rise+anchor.z*(1-rise)
           const h=radius*r*rise,k=(n+6)*cell+j*row+i
           points.setXYZ(k,x,mid+h*cos,back-h*sine)
           points.setXYZ(k+skin,x,mid-h*cos,back+h*sine)
@@ -163,19 +193,30 @@ export function canopy(root:T.Group,pack:T.Group,limbs:Limb[]){
         anchor.set(-s*.056,.03,.044).applyMatrix4(arm.matrixWorld).applyMatrix4(inverse)
         riser.set(s*.318,1.1,-.048+trail*.22).lerp(anchor,1-rise)
         connect(anchor,riser,.02,0x1e2732)
-        for(let n=0;n<=6;n+=2)for(let j=2;j<=9;j+=7){
-          tie.fromBufferAttribute(points,(6+s*n)*cell+skin+j*row+3)
-          connect(riser,tie)
+        // Cascaded A and C lines fan out from a reinforced junction.
+        for(let n=1;n<=5;n+=2)for(let j=3;j<=11;j+=8){
+          const rib=(6+s*n)*cell+skin+j*row
+          tie.fromBufferAttribute(points,rib+(s>0?0:width))
+          outer.fromBufferAttribute(points,rib+(s>0?width:0))
+          junction.lerpVectors(tie,outer,.5).lerp(riser,.41)
+          connect(riser,junction,.009)
+          connect(junction,tie,.005)
+          connect(junction,outer,.005)
         }
         if(t>.42){
           anchor.set(0,-.077,0).applyMatrix4(hand.matrixWorld).applyMatrix4(inverse)
           tie.fromBufferAttribute(points,(6+5*s)*cell+skin+depth*row+3)
-          connect(anchor,tie,.008,0xff871a)
+          junction.lerpVectors(anchor,tie,.63)
+          connect(anchor,junction,.009,0xff842d)
+          for(let n=3;n<=6;n++){
+            tie.fromBufferAttribute(points,(6+s*n)*cell+skin+depth*row+3)
+            connect(junction,tie,.006,0xffb661)
+          }
         }
       }
     }
     if(drogue.visible){
-      if(surface.visible)anchor.fromBufferAttribute(points,6*cell+6*row+3)
+      if(surface.visible)anchor.fromBufferAttribute(points,6*cell+8*row+3)
       drogue.updateMatrix()
       bridle.set(0,-2.1,0).applyMatrix4(drogue.matrix)
       connect(anchor,bridle,.014,0x282e34)

@@ -1,6 +1,7 @@
 import {rise,olympus,dolomites} from './course.ts'
 import {weather} from './conditions.ts'
 import {armSpan,legSpan} from './launch.ts'
+import {cellWidth} from './rig.ts'
 import type {Pilot} from './sim.ts'
 import {brakeSink,diveReduction,openingTime,pitchResponse} from './gear.ts'
 import {clamp,mix,noise,smooth,surface} from './land.ts'
@@ -45,7 +46,7 @@ export function windAt(p:Pilot,dt:number){
   p.windUp=mix(p.windUp,fade*(thermal+rising+.9*gust+(.45+ridge)*eddy+ridge*upwash+rotor+warm),1-Math.exp(-7*dt))
   // Only a *difference* in upwash across the span tries to roll the
   // pilot. Resolve the local swirl at the projected wingtip positions.
-  const span=mix(.87*p.spanScale*Math.cos(p.roll),3.288*Math.cos(.58*p.canopyRoll),smooth(.37,.96,p.opening))
+  const span=mix(.87*p.spanScale*Math.cos(p.roll),6*cellWidth*Math.cos(.72*p.canopyRoll),smooth(.37,.96,p.opening))
   const dx=span*Math.cos(p.yaw)/4,dz=span*Math.sin(p.yaw)/5
   const a=(z-t)/5,b=(x-2*t)/4
   const shear=noise(a+dz,b-dx)-noise(a-dz,b+dx)
@@ -85,33 +86,53 @@ export function canopy(p:Pilot,turn:number,pitch:number,dt:number){
   const load=.09*lines+.91*fill
   const deflate=Math.exp(-dt*5)
   p.left*=deflate;p.right*=deflate;p.tail*=Math.exp(-dt*4)
-  p.trim=lag(p.trim,pitch*fill,7,dt)
+  // Brakes take up slack faster than releasing them into a dive. Reduce
+  // steering travel under deep brakes, without taking away control.
+  p.trim=lag(p.trim,pitch*fill,pitch<0?9:5.4,dt)
   const dive=clamp(p.trim),brake=clamp(-p.trim)
   const sin=Math.sin(p.heading),cos=Math.cos(p.heading)
   const cross=p.windX*cos-p.windZ*sin,along=p.windX*sin+p.windZ*cos
-  p.canopyRoll=lag(p.canopyRoll,fill*(turn*.54+.1*p.buffet+.009*cross),5,dt)
-  p.canopyPitch=lag(p.canopyPitch,.5*dive-.17*brake-.27*lines*(1-fill)+.045*p.buffet,6,dt)
-  p.roll=lag(p.roll,p.canopyRoll*.74,4,dt)
-  p.heading+=p.canopyRoll*(1.46-.61*dive-.48*brake)*dt
-  p.yaw+=Math.atan2(Math.sin(p.heading-p.yaw),Math.cos(p.heading-p.yaw))*(1-Math.exp(-dt*7))
+  const gust=clamp(.092*p.buffet+.008*cross,-.095,.095)
+  const target=fill*(turn*(.51-.16*brake)+gust)
+  // Differential line tension rolls the canopy first. The harness swings
+  // underneath with a lag, and settles after the player releases a turn.
+  p.canopyRate+=dt*(56*(target-p.canopyRoll)-13*p.canopyRate)
+  p.canopyRoll+=dt*p.canopyRate
+  p.roll=lag(p.roll,p.canopyRoll*.76,4.2,dt)
+  const turnRate=(1.16-.38*dive-.32*brake)*Math.sin(p.canopyRoll)
+  p.heading+=turnRate*dt
+  p.yaw+=Math.atan2(Math.sin(p.heading-p.yaw),Math.cos(p.heading-p.yaw))*(1-Math.exp(-dt*6))
 
-  // Braking converts some excess airspeed to a brief flare. That lift
-  // fades as the wing slows. Turning also loads the low side.
-  const trimSpeed=17+11*dive-(12+.55*p.brakes)*brake
-  const flare=brake*clamp((p.speed-trimSpeed)*.18,0,2.4)
-  // A sustained updraft can exceed the fully braked sink rate on Olympus.
-  // Keep the approach descending even for an early pull with max brakes.
-  const sinkTarget=11+14*dive-(11-brakeSink(p.brakes))*brake+6*Math.abs(p.canopyRoll)
+  // Accelerate in a dive and trade speed for a brief flare. Bank costs
+  // vertical lift. A braked turn close to touchdown stays controllable.
+  const bank=Math.abs(p.canopyRoll)
+  const trimSpeed=20+12*dive-(14+.45*p.brakes)*brake-2*bank
+  // Holding brake sets an approach. Draw the last part of the toggles
+  // near the ground instead of making an early press crawl to touchdown.
+  const approach=smooth(4,17,p.clear)
+  const flare=brake*clamp((p.speed-trimSpeed)*.26,0,4)*(1-.55*approach)
+  const braked=mix(brakeSink(p.brakes),5.45-.15*p.brakes,approach)
+  const sinkTarget=11.8+14.2*dive-(11.8-braked)*brake+bank*bank*(10-7*brake)
   const descent=Math.max(1.25,sinkTarget-p.windUp)-flare
-  p.sink+=dt*(1-load)*(gravity-.0034*p.sink*Math.abs(p.sink))
+  // Resist the descent gradually as the lines stretch and the cells fill.
+  // Use the loss of forward speed to drive a damped fore/aft swing.
   const openingDrag=load*(1-fill)*1.6
-  p.speed=lag(p.speed,trimSpeed,load*2.35+openingDrag,dt)
-  p.sink=lag(p.sink,descent,load*3.1+openingDrag,dt)
-  p.airspeed=Math.hypot(p.speed-along*(1-load),cross*(1-load),p.sink+p.windUp)
+  const previous=p.speed
+  p.speed=lag(p.speed,trimSpeed,load*(1.9+.68*brake)+openingDrag,dt)
+  p.sink+=dt*(1-load)*(gravity-.0034*p.sink*Math.abs(p.sink))
+  p.sink=lag(p.sink,descent,load*(2.85+.9*brake)+openingDrag,dt)
+  p.swingRate+=.026*(previous-p.speed)-dt*(14*p.swing+4.4*p.swingRate)
+  p.swing+=dt*p.swingRate
+  const pitchTarget=.085*fill+.37*dive-.28*brake-.27*lines*(1-fill)+.04*p.buffet
+  p.canopyPitch=lag(p.canopyPitch,pitchTarget,5.6,dt)
+
+  // At line stretch the velocity is ground-relative. The inflated wing
+  // travels through the air mass, so add its drift only once.
+  const drift=load*(p.setup===4?1.55:1)
+  p.x+=p.windX*drift*dt;p.z+=p.windZ*drift*dt
+  p.airspeed=Math.hypot(p.speed+along*(drift-1),cross*(drift-1),p.sink+p.windUp)
   p.maxSpeed=Math.max(p.maxSpeed,p.airspeed)
   p.travel+=p.airspeed*dt
-  const drift=dt*load*(p.setup===4?1.55:1)
-  p.x+=p.windX*drift;p.z+=p.windZ*drift
 }
 
 // The suits have similar behavior on exit. At speed, pressure leaks and

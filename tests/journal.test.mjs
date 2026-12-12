@@ -1,11 +1,20 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readJournal,logFlight,equip,calendar} from '../src/journal.ts'
+import {readJournal,logFlight,equip,calendar,routeBits,routes} from '../src/journal.ts'
 import {Recorder,readPoint,parseTrack} from '../src/recorder.ts'
-import {readCareer} from '../src/career.ts'
+import {readCareer,destinations} from '../src/career.ts'
 import {Pilot} from '../src/sim.ts'
 import {mapId,leftLine} from '../src/course.ts'
 
+test('flight log unlocks match the paid distance milestones',()=>{
+  for(const [index,goal] of [[4,destinations[1]],[5,destinations[3]]]){
+    const p=Object.assign(new Pilot(),{progress:goal.z-1})
+    assert.equal(routes[index].name,goal.name)
+    assert.equal(routeBits(p)&(1<<index),0)
+    p.progress++
+    assert.ok(routeBits(p)&(1<<index))
+  }
+})
 test('existing careers keep their gear and new equipment is charged once',()=>{
   const raw=JSON.stringify({highest:3,equipped:1,credits:760,boots:2})
   const log=readJournal(raw),c=readCareer(raw)

@@ -20,7 +20,7 @@ Olympus follows the E4 trail past Spilios Agapitos and Prionia, then opens into 
 
 ## Your first flight
 
-Your first jump is a short parachute lesson. Sprint off the deck, deploy when prompted and brake over the grassy ledge. Your first full deployment pays the $40 you need for the Hand-me-down wingsuit.
+Your first jump is a short parachute lesson. Sprint off the deck and deploy when prompted. Steer toward the ledge, release Dive and hold Brake until you land. The wing slows down and flares close to the ground. Your first full deployment pays the $40 you need for the Hand-me-down wingsuit.
 
 In a wingsuit, go left around the first rock for more room or take the narrow gap on the right for extra cash. Look for an optional stone arch on the right. Rejoin the valley between the next two rocks. Turn left on Olympus and Cima Rossa or right on Kestrel. Start each turn just before you pass the cliff.
 

@@ -31,6 +31,9 @@ export function touchControls(canvas:HTMLCanvasElement, pilot:()=>Pilot, launch:
   // Mobile browsers may only unlock Web Audio at the end of the gesture.
   addEventListener('pointerup',e=>{if(e.pointerType==='touch'&&live())sound()},true)
   pad.oncontextmenu=e=>e.preventDefault()
+  // Flight controls use pointer events. Suppress the synthetic tap a
+  // browser can send to Fly again when Brake disappears at touchdown.
+  pad.addEventListener('touchstart',e=>e.preventDefault(),{passive:false})
   canvas.oncontextmenu=e=>{if(state.active)e.preventDefault()}
 
   function phase(p:Pilot){
