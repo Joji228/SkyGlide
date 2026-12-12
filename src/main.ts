@@ -8,20 +8,23 @@ import {clamp,surface,mix,smooth} from './land'
 import {Wind} from './wind'
 import {readCareer,reward,suits,gear,money,saveKey,testSuit} from './career'
 import {Impact,fatal} from './impact'
+import {touchControls,touchDevice} from './touch'
+import './touch.css'
 import {createShop} from './shop'
 
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
-const prefs={quality:1,mouse:false,muted:false,gain:1,invert:false,steady:false,assist:false,blood:true,hints:true,master:.85,windLevel:.8,effectsLevel:.9,best:0}
+const prefs={quality:touchDevice?0:1,swap:false,stickGain:1,mouse:false,muted:false,gain:1,invert:false,steady:false,assist:false,blood:true,hints:true,master:.85,windLevel:.8,effectsLevel:.9,best:0}
 const levels=['master','windLevel','effectsLevel'] as const
 const qualityNames=['LOW','MEDIUM','HIGH']
 try{
   const saved=JSON.parse(localStorage.getItem('skyglide-1')||'{}')
   if([0,1,2].includes(saved.quality))prefs.quality=saved.quality
+  if(Number.isFinite(saved.stickGain))prefs.stickGain=clamp(saved.stickGain,.6,1.5)
   if(Number.isFinite(saved.gain))prefs.gain=clamp(saved.gain,.3,2.1)
   if(Number.isSafeInteger(saved.best)&&saved.best>=0)prefs.best=saved.best
   for(const name of levels)if(Number.isFinite(saved[name]))prefs[name]=clamp(saved[name])
-  for(const name of ['mouse','muted','invert','steady','assist','blood','hints'] as const){
+  for(const name of ['mouse','muted','invert','steady','assist','blood','hints','swap'] as const){
     if(typeof saved[name]==='boolean')prefs[name]=saved[name]
   }
 }catch{}
@@ -34,7 +37,7 @@ function saveCareer(){
 }
 let renderer:T.WebGLRenderer
 try{
-  renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
+  renderer=new T.WebGLRenderer({antialias:!touchDevice,powerPreference:'high-performance'})
 }catch(err){
   el('load').innerHTML='WebGL 2 unavailable. Enable browser hardware acceleration and reload.'
   throw err
@@ -67,6 +70,11 @@ const gl=renderer.getContext(),pixel=new Uint8Array(4)
 const prior=new Pilot(),pose=new Pilot()
 const keys=new Set<string>()
 const aim=new T.Vector3(),eye=new T.Vector3(),dir=new T.Vector3()
+const touch=touchControls(canvas,()=>p,launch,()=>{
+  display='';settings();resize()
+},(dx,dy)=>{
+  view+=dx*.007;tilt=clamp(tilt+dy*.006,-.22,1.08)
+},()=>{if(!prefs.muted)wind.start()})
 const shop=createShop(renderer,hero,model,career,saveCareer,closeShop,()=>{
   if(!prefs.muted)wind.purchase()
 })
@@ -95,7 +103,12 @@ function closeShop(trial:boolean){
 function resize(){
   if(!innerWidth||!innerHeight)return
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-  const scale=Math.min(1.5,devicePixelRatio)*[.75,1,1][prefs.quality]
+  // Phone pixel ratios can exceed 3. Keep the 3D framebuffer within
+  // a per-preset pixel budget while HTML controls stay at native resolution.
+  const q=prefs.quality
+  const scale=touch.active?Math.min(devicePixelRatio,[1.35,1.8,2.5][q],
+    Math.sqrt([640000,1190000,2073600][q]/(innerWidth*innerHeight))):
+    Math.min(1.5,devicePixelRatio)*[.75,1,1][q]
   renderer.setDrawingBufferSize(innerWidth,innerHeight,scale)
   renderer.shadowMap.enabled=prefs.quality!==0
   if(!el('shop').hidden){shop.render();return}
@@ -107,7 +120,9 @@ function resize(){
 }
 resize()
 addEventListener('resize',resize)
-function clear(){keys.clear();drag=false;mouseX=mouseY=0;acc=0}
+screen.orientation?.addEventListener('change',()=>touch.reset())
+if(!document.fullscreenEnabled)el('screen').hidden=true
+function clear(keepStick=false){keys.clear();touch.reset(keepStick);drag=false;mouseX=mouseY=0;acc=0}
 function setQuality(q:number){
   if(q===prefs.quality)return
   prefs.quality=q;resize();settings();save()
@@ -125,6 +140,11 @@ function settings(){
   }
   for(const name of ['blood','hints','muted'] as const)input(name).checked=prefs[name]
   el('hint').hidden=!prefs.hints
+  document.body.classList.toggle('swapped',prefs.swap)
+  input('swap').checked=prefs.swap
+  touch.gain=prefs.stickGain
+  input('stickGain').value=String(prefs.stickGain)
+  input('stickGain').nextElementSibling!.textContent=Math.round(prefs.stickGain*100)+'%'
   input('motion').checked=prefs.steady;input('assist').checked=prefs.assist
   input('gain').value=String(prefs.gain);input('invert').checked=prefs.invert;el('sense').hidden=!prefs.mouse
   el('sound').setAttribute('d',prefs.muted?'M16 9l6 6m-6 0 6-6':'M15 8q4 4 0 8m3-11q7 7 0 14')
@@ -136,7 +156,7 @@ function release(){
   if(document.pointerLockElement===canvas)document.exitPointerLock()
 }
 function wantsMouse(){
-  return prefs.mouse&&!paused&&(p.mode==='fly'||p.mode==='chute')
+  return !touch.active&&prefs.mouse&&!paused&&(p.mode==='fly'||p.mode==='chute')
 }
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement===canvas){
@@ -201,14 +221,15 @@ function finish(){
   el('modalName').textContent=impact.visible?'You died':p.reason
   const tip=testFlight?'Kestrel test complete. Retry with your equipped suit.':
     pay.starter?'Your first wingsuit is ready. Buy the Hand-me-down in the suit shop.':
-    p.suit<0&&!deployed?'Press Space when the deployment prompt appears. Hold S near the ground to brake.':
+    p.suit<0&&!deployed?(touch.active?'Tap Deploy at the prompt. Hold Brake near the ground.':
+      'Press Space when the deployment prompt appears. Hold S near the ground to brake.'):
     landed?'Best landing · '+prefs.best.toLocaleString()+' m':
     p.reason==='Water landing'?'Aim for the meadow between the river and the trees.':
     p.reason==='Canopy contact'?'Leave room for the full parachute when steering past trees and slopes.':
-    p.reason==='Hard landing'?'Aim for level grass and hold S to slow your descent.':
+    p.reason==='Hard landing'?'Aim for level grass and hold '+(touch.active?'Brake':'S')+' to slow your descent.':
     p.reason==='Tree contact'?'Keep clear of the treetops and steer toward open grass.':
     p.opening>0?'Deploy earlier to give the parachute time to open.':
-    p.range<1160?'Bank left into the bowl or slip through the notch on the right.':'Keep height for the pines. Use Space to deploy over open ground.'
+    p.range<1160?'Bank left into the bowl or slip through the notch on the right.':'Keep height for the pines. Deploy over open ground.'
   el('result').innerHTML='<strong>'+p.range.toLocaleString()+' m</strong><strong>'+p.clock.toFixed(1)+' s</strong><br>Peak airspeed · '+Math.round(p.maxSpeed*3.6)+' km/h<br><br>'+tip
   if(!testFlight){
     const breakdown=['Distance '+money(pay.distance)]
@@ -223,12 +244,12 @@ function launch(){
   const walking=p.mode==='walk'
   if(walking){takeoffZ=p.z;takeoffYaw=wrap(p.yaw)}
   p.action()
-  if(walking&&p.mode==='fly'){clear();capture();elapsed=0}
+  if(walking&&p.mode==='fly'){clear(true);capture();elapsed=0}
 }
 function toggle(){prefs.muted=!prefs.muted;settings();if(!prefs.muted)wind.start();save()}
 function fullscreen(){
   if(document.fullscreenElement)void document.exitFullscreen()
-  else void document.documentElement.requestFullscreen().catch(()=>{})
+  else void document.documentElement.requestFullscreen?.().catch(()=>{})
 }
 const categories=Array.from(el('categories').querySelectorAll('button'))
 function selectCategory(id:string){
@@ -250,6 +271,8 @@ for(const id of ['steer','quality'])Array.from(el(id).children).forEach((b,i)=>b
   else {prefs.mouse=i===1;save();settings()}
 }))
 input('muted').oninput=toggle
+input('swap').oninput=()=>{prefs.swap=input('swap').checked;settings();save()}
+input('stickGain').oninput=()=>{prefs.stickGain=Number(input('stickGain').value);settings();save()}
 for(const name of levels)input(name).oninput=()=>{
   prefs[name]=Number(input(name).value)/100
   settings();save()
@@ -277,7 +300,7 @@ addEventListener('keydown',e=>{
   keys.add(k)
 })
 canvas.onpointerdown=e=>{
-  if(paused||p.mode==='end')return
+  if(e.pointerType==='touch'||paused||p.mode==='end')return
   if(!prefs.muted)wind.start()
   drag=true
   if(document.pointerLockElement!==canvas)canvas.setPointerCapture(e.pointerId)
@@ -295,11 +318,13 @@ addEventListener('mousemove',e=>{
 const down=(k:string)=>Number(keys.has(k))
 function update(){
   Object.assign(prior,p)
-  const x=down('KeyD')-down('KeyA'),y=down('KeyW')-down('KeyS')
+  const x=touch.x||down('KeyD')-down('KeyA')
+  const y=touch.brake?-1:touch.dive?1:touch.y||down('KeyW')-down('KeyS')
   if(p.mode==='walk'){
     view+=(down('ArrowRight')-down('ArrowLeft'))*step*1.95
     tilt=clamp(tilt+(down('ArrowDown')-down('ArrowUp'))*step,-.22,1.08)
-    p.move(autoWalk?1:y,x,view,step,keys.has('ShiftLeft')||keys.has('ShiftRight'))
+    const forward=autoWalk||(touch.run&&!x&&!y)?1:y
+    p.move(forward,x,view,step,touch.run||keys.has('ShiftLeft')||keys.has('ShiftRight'))
     if(autoWalk&&p.edge)launch()
   }else{
     mouseX*=.977;mouseY*=.977
@@ -322,7 +347,11 @@ function cameraRig(dt:number,p:Pilot){
   const bank=prefs.steady?0:p.roll
   const yaw=view+bank*.085
   dir.set(Math.sin(yaw)*Math.cos(tilt),-Math.sin(tilt),-Math.cos(yaw)*Math.cos(tilt))
-  const length=mix(3.77,4.14,f)+chute*8.15
+  // On tall screens leave space for the banked wing tips and the canopy.
+  const portrait=clamp((.88-camera.aspect)*2)
+  const fov=59+f*(prefs.steady?6:clamp((p.airspeed-15)*.335,1,21))-chute*6+portrait*7
+  const span=Math.max(12.29,4.2/(camera.aspect*Math.tan(fov*Math.PI/360))+2.7)
+  const length=mix(mix(3.77,4.14,f)+portrait*.63,Math.min(span,24),chute)
   aim.set(p.x,p.y+(walk?1:0)+mix(.47,.67,f)+chute*1.52,-p.z)
   eye.copy(aim).addScaledVector(dir,-length)
   if(walk||p.clock<3||p.clear<60){
@@ -342,7 +371,6 @@ function cameraRig(dt:number,p:Pilot){
   camera.position.copy(eye)
   camera.rotation.order='YXZ'
   camera.rotation.set(-tilt,-yaw,-bank*.19,'YXZ')
-  const fov=59+f*(prefs.steady?6:clamp((p.airspeed-15)*.335,1,21))-chute*6
   if(Math.abs(camera.fov-fov)>.02){camera.fov=fov;camera.updateProjectionMatrix()}
 }
 const ticks=el('ticks')
@@ -366,7 +394,7 @@ const windArrow=el('airflow').querySelector('svg')!,windText=el('airflow').query
 const autoCue='Auto deploy · '+altitude(autoHeight)+' m ASL'
 const key=(k:string,text:string)=>'<b><kbd>'+k+'</kbd>'+text+'</b>'
 function hud(){
-  compass()
+  if(!touch.active&&innerWidth>950)compass()
   if(p.mode==='end'){
     el('cue').textContent=hint.textContent=''
     el('phase').textContent=p.reason
@@ -381,16 +409,21 @@ function hud(){
   const changed=display!==state
   if(changed){
     display=state
+    if(touch.active)touch.phase(p)
+    el('hud').classList.toggle('airborne',!walk)
     el('openShop').hidden=!walk
     el('wallet').textContent=money(career.credits)
     el('airflow').hidden=walk
     el('loadout').textContent=testFlight?'Kestrel · Test flight':!walk?'':bare?
       (career.highest>=0?'Freefall · Parachute only':career.credits>=suits[0].price?
-        'Freefall · G to buy your first suit':'Freefall · Deploy to earn $40'):
+        'Freefall · '+(touch.active?'Visit shop':'G')+' to buy your first suit':'Freefall · Deploy to earn $40'):
       gear(p.suit).name+' · '+(p.tuning?'Upgrade '+p.tuning+'/3':'Stock')
     el('cue').classList.toggle('landing',chute)
     hint.classList.toggle('launch',state==='edge')
-    hint.innerHTML=walk?(p.edge?key('SPACE','Jump'):key('W A S D','Walk')+key('Shift','Run')+key('Drag','Look around')):
+    if(touch.active){
+      hint.textContent=walk?(p.edge?'Tap Jump':'Stick to walk · Swipe to look'):
+        chute?'Steer with the stick':bare?'↑ Dive · ↓ Spread':'← → Bank · ↓ Flare'
+    }else hint.innerHTML=walk?(p.edge?key('SPACE','Jump'):key('W A S D','Walk')+key('Shift','Run')+key('Drag','Look around')):
       chute?key('W','Dive')+key('A / D','Steer')+key('S','Brake'):key('W','Dive')+key('S',bare?'Spread':'Flare')+key('A / D',bare?'Turn':'Bank')+(p.canDeploy?key('SPACE','Chute'):'')
     el('phase').textContent=walk?'Summit · 01':chute?'Parachute':bare?'Freefall':gear(p.suit).name
     el('stats').hidden=walk
@@ -408,16 +441,17 @@ function hud(){
     el('height').textContent=String(Math.max(0,Math.round(p.clear)))
     el('sink').textContent=(p.sink>0?'−':'+')+Math.abs(p.sink).toFixed(1)
   }
-  const deploy='Space · Deploy parachute'
+  const deploy=touch.active?'Tap Deploy':'Space · Deploy parachute'
+  const brake=touch.active?'Hold Brake':'Hold S to brake'
   const cue=walk?'':chute?(
-    p.clear<22+10*Math.max(0,p.trim)?'Hold S to brake':
+    p.clear<22+10*Math.max(0,p.trim)?brake:
     p.opening<.2?'Pilot chute':p.opening<.43?'Lines extending':p.opening<1?'Canopy inflating':''):
     bare?(p.y<freefallCue?(prefs.assist?'Auto deploy · '+altitude(freefallHeight)+' m ASL':deploy):
       p.y<freefallCue+90?'Get ready to deploy':p.clock>2?'Aim for the upper ledge':''):
     p.clock>4&&p.clear<48?'Low clearance':
     p.terrainAhead()?'Terrain ahead':
     p.y<275?(prefs.assist&&p.overMeadow?autoCue:deploy):''
-  el('cue').classList.toggle('urgent',cue===deploy||cue==='Low clearance'||cue==='Hold S to brake')
+  el('cue').classList.toggle('urgent',cue===deploy||cue==='Low clearance'||cue===brake)
   if(el('cue').textContent!==cue)el('cue').textContent=cue
 }
 function draw(dt:number){
@@ -537,7 +571,7 @@ async function start(){
   // Paint an urgent cue behind the loader. On some GPUs the first alert
   // otherwise stalls compositing precisely when clearance is low.
   el('cue').classList.add('urgent')
-  el('cue').textContent='Space · Deploy parachute'
+  el('cue').textContent=touch.active?'Tap Deploy':'Space · Deploy parachute'
   await document.fonts.ready
   await new Promise(requestAnimationFrame)
   await new Promise(requestAnimationFrame)

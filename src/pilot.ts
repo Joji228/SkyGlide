@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import {group,mesh,oval,box,rod,canvasMap,type Paint} from './models'
+import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import {group,mesh,rod,canvasMap,type Paint} from './models'
+import {trailBoot,ankleHeight} from './footwear'
 import {membranes,type Limb} from './fabric'
 import {canopy} from './canopy'
 import {Wardrobe,patch,ripstop} from './textile'
@@ -13,10 +15,24 @@ const TAU=Math.PI*2
 const signed=(a:number,p:number)=>Math.sign(a)*Math.pow(Math.abs(a),p)
 type Ring=[height:number,halfWidth:number,halfDepth:number,back?:number,offset?:number]
 
+// Smaller hardware is baked into the joint. A single bevel segment is
+// enough to keep edge highlights at the normal chase-camera distance.
+const detail=new T.SphereGeometry(1,12,8),cube=new T.BoxGeometry()
+function oval(p:T.Object3D,c:Paint,x:number,y:number,z:number,w:number,h:number,d:number){
+  const o=mesh(p,detail,c,x,y,z)
+  o.scale.set(w,h,d)
+  return o
+}
+function box(p:T.Object3D,c:Paint,x:number,y:number,z:number,w:number,h:number,d:number,r=0){
+  const o=mesh(p,r?new RoundedBoxGeometry(w,h,d,1,r):cube,c,x,y,z)
+  if(!r)o.scale.set(w,h,d)
+  return o
+}
+
 // Cross-sections are listed from bottom to top in metres. Blend the outlines
 // with cubic curves, then wrap a fabric grain and local folds around the form.
-function loft(parent:T.Object3D,paint:Paint,sections:Ring[],power=.9,wrinkle=0){
-  const n=32,steps=(sections.length-1)*3
+function loft(parent:T.Object3D,paint:Paint,sections:Ring[],power=.9,wrinkle=0,n=24){
+  const steps=(sections.length-1)*(n<16?2:3)
   const p:number[]=[],tri:number[]=[],uv:number[]=[],shades:number[]=[]
   const value=(i:number,j:number)=>sections[clamp(i,0,sections.length-1)][j]??0
   for(let k=0;k<=steps;k++){
@@ -65,9 +81,11 @@ function tailor(parent:T.Group,cloth:T.Material){
   for(const o of parent.children){
     if(!(o instanceof T.Mesh)||o.material.map||o.material.metalness>0)continue
     o.updateMatrix()
-    const g:T.BufferGeometry=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()
+    const g:T.BufferGeometry=o.geometry.clone()
     g.applyMatrix4(o.matrix)
     const rgb=o.material.color, count=g.getAttribute('position').count
+    // Keep the shared vertices when combining detailed indexed surfaces.
+    if(!g.index)g.setIndex(Array.from({length:count},(_,i)=>i))
     if(rgb.getHex()===blaze)bands.push([start,count])
     start+=count
     const colors=g.getAttribute('color')||new T.BufferAttribute(new Float32Array(count*3).fill(1),3)
@@ -228,7 +246,7 @@ function helmet(body:T.Group,cloth:T.Material,rack:Wardrobe){
   loft(head,lacquer,[
     [.02,.084,.085,.014],[.048,.119,.122,.01],[.105,.136,.154,-.002],
     [.176,.138,.159,-.008],[.229,.122,.137],[.266,.091,.106,.007],[.288,.057,.063,.01],[.296,.009,.012,.01]
-  ],.88)
+  ],.88,0,32)
   loft(head,rubber,[[.0,.091,.106],[.016,.115,.118],[.045,.122,.136],[.064,.122,.131]],.86)
   // Wide mirrored visor with a painted sky gradient and a dark gasket.
   const lens=canvasMap(512,256,g=>{
@@ -238,6 +256,10 @@ function helmet(body:T.Group,cloth:T.Material,rack:Wardrobe){
     for(let i=0;i<512;i++){
       g.fillStyle='#152834bd';g.fillRect(i,121+Math.sin(i*.082)*10+Math.sin(i*.23)*3,1,71)
     }
+    const glare=g.createRadialGradient(151,57,1,151,57,93)
+    glare.addColorStop(0,'#fffef3');glare.addColorStop(.09,'#fdf6cf97')
+    glare.addColorStop(.42,'#e1f3fc46');glare.addColorStop(1,'#ffffff00')
+    g.fillStyle=glare;g.fillRect(0,0,512,256)
   })
   // Wrap the shield around the cheekbones. Both the rim and shield are
   // curved sections with the same profile.
@@ -372,14 +394,23 @@ function limb(body:T.Group,s:number,cloth:T.Material,panels:T.Material[]):Limb{
     box(fore,0xb6c7bd,s*.081,-.203,-.023,.004,.049,.043)
   }
   const hand=group(fore,0,-.273,-.018)
-  loft(hand,rubber,[[-.112,.037,.051],[-.072,.043,.059],[-.012,.045,.052],[.01,.04,.039]],.74)
+  loft(hand,rubber,[[-.098,.023,.049],[-.072,.032,.054],[-.012,.039,.048],[.01,.037,.039]],.84,0,16)
   for(let f=0;f<4;f++){
-    const z=(f-1.5)*.026
-    oval(hand,ink,-s*.008,-.119+f*.004,z,.029,.039,.015)
-    oval(hand,slate,s*.034,-.084,z,.007,.014,.011)
+    const z=(f-1.5)*.025,tip=-[.166,.174,.168,.148][f]
+    // Segmented, gently curled fingers. The knuckle pads are on the
+    // outside of each glove and the thumb wraps across the palm.
+    loft(hand,ink,[
+      [tip,.004,.005,z,-s*.027],[tip+.009,.012,.011,z,-s*.024],
+      [tip+.029,.015,.013,z,-s*.007],[-.103,.019,.013,z,s*.009],[-.084,.014,.012,z,s*.011]
+    ],.89,0,9)
+    oval(hand,slate,s*.027,-.096+f*.002,z,.007,.016,.0095)
   }
-  oval(hand,carbon,-s*.024,-.065,-.054,.024,.044,.024)
-  box(hand,blaze,s*.043,-.047,.003,.009,.011,.072,.004)
+  loft(hand,carbon,[
+    [-.124,.008,.01,-.043,-s*.051],[-.111,.015,.015,-.053,-s*.047],
+    [-.089,.018,.02,-.058,-s*.033],[-.064,.018,.023,-.046,-s*.019],
+    [-.038,.014,.019,-.036,-s*.012]
+  ],.9,0,10)
+  cord(hand,blaze,.004,[s*.026,-.048,-.039],[s*.034,-.06,.002],[s*.025,-.052,.042])
   const hip=group(body,s*.107,.003,0)
   loft(hip,ink,[
     [-.45,.082,.085,-.013],[-.39,.091,.092,-.008],[-.28,.099,.106,-.011],
@@ -390,50 +421,52 @@ function limb(body:T.Group,s:number,cloth:T.Material,panels:T.Material[]):Limb{
   cord(hip,blaze,.012,[s*.079,-.387,.036],[s*.088,-.27,.039],[s*.106,-.143,.048],[s*.087,-.032,.065])
   const knee=group(hip,0,-.425,-.011)
   loft(knee,panels[2],[
-    [-.424,.069,.073,.01],[-.342,.079,.093,.018],[-.265,.082,.094,.019],[-.221,.09,.105,.02],
+    [-.415,.047,.055,.01],[-.371,.053,.058,.013],[-.342,.064,.071,.016],[-.265,.077,.089,.019],[-.221,.083,.097,.02],
     [-.108,.091,.105,.018],[-.016,.087,.095],[.061,.079,.084]
   ],.79,.004)
   const boot=group(knee,0,-.411,.012)
-  loft(boot,ink,[
-    [-.09,.076,.148,-.057],[-.048,.077,.139,-.055],[-.01,.071,.114,-.035],[.049,.068,.084],[.091,.066,.079]
-  ],.65,.002)
-  // Toe cap, heel counter, midsole and individual tread blocks.
-  box(boot,rubber,0,-.059,-.15,.146,.067,.112,.028)
-  box(boot,slate,0,-.076,-.056,.158,.031,.302,.015)
-  box(boot,rubber,0,-.095,-.057,.16,.026,.307,.014)
-  for(let j=0;j<7;j++){
-    const z=.065-j*.04
-    for(const dir of [-1,1]){
-      const tread=box(boot,j===1||j===5?carbon:ink,dir*.037,-.112,z,.068,.012,.024,.004)
-      tread.rotation.y=dir*(j>3?.3:-.3)
-    }
-  }
-  box(boot,blaze,0,-.033,.088,.034,.054,.009,.004)
+  trailBoot(boot,s,blaze)
   for(const piece of [arm,fore,hand,hip,knee,boot])tailor(piece,cloth)
   return {arm,fore,hand,hip,knee,boot}
 }
 
-// Drive each ankle along the ground at the opposite of the travel speed.
-// Solve the two bone lengths in the pilot's sagittal plane, including
-// the forward lean of the torso. In the swing phase the heel tucks back.
-function plantFoot(p:Pilot,limb:Limb,s:number,height:number,lean:number,weight:number){
+const footTarget=new T.Vector3(),hipOffset=new T.Vector3()
+const thighQ=new T.Quaternion(),kneeQ=new T.Quaternion(),shoeQ=new T.Quaternion(),localQ=new T.Quaternion()
+const angles=new T.Euler()
+const femur=Math.hypot(.425,.011),shin=Math.hypot(.411,.012)
+const hipBias=Math.atan2(.011,.425),shinBias=Math.atan2(.012,.411)
+
+// Hold the tread against the deck through heel strike, stance and toe-off.
+// The hip is animated in torso space. Solve in walking space so breathing,
+// leaning, counter-rotation and lateral weight shifts don't slide the feet.
+function plantFoot(p:Pilot,limb:Limb,s:number,height:number,shift:number,body:T.Group,weight:number){
   const {hip,knee,boot}=limb
   const phase=(p.stride/(2*Math.PI)+(s>0?.5:0)+p.stance*.5)%1
   const support=clamp(phase/p.stance)
   const swing=clamp((phase-p.stance)/(1-p.stance))
   const arch=Math.sin(swing*Math.PI)
   const kick=arch*(1-swing)*p.run
-  const forward=p.stepLength*p.stance*(1-2*support+2*smooth(.06,.98,swing))-.23*kick
-  const toe=smooth(.68,1,support)*(1-smooth(0,.45,swing))
-  const angle=.08*(1-smooth(0,.19,support)+smooth(.82,1,swing))-.21*toe-.64*kick
-  const drop=height-.119-.043*toe-.008*Math.max(0,angle/.08)-.10*arch-.29*kick
-  const length=clamp(Math.hypot(forward,drop),.18,.836)
-  const a=.425,b=.411
-  const thigh=Math.atan2(forward,drop)+Math.acos(clamp((a*a+length*length-b*b)/(2*a*length),-1,1))
-  const bend=-Math.acos(clamp((length*length-a*a-b*b)/(2*a*b),-1,1))
-  hip.rotation.x=mix(hip.rotation.x,thigh-lean-.026,weight)
-  knee.rotation.x=mix(knee.rotation.x,bend+.055,weight)
-  boot.rotation.x=mix(boot.rotation.x,angle-thigh-bend-.029,weight)
+  const toe=smooth(.62,1,support)*(1-smooth(0,.45,swing))
+  const angle=p.motion*(.13*(1-smooth(0,.21,support)+smooth(.82,1,swing))-(.27+.11*p.run)*toe-.72*kick)
+  const stride=p.stepLength*p.stance*(1-2*support+2*smooth(0,1,swing))
+  const roll=(angle<0?-.159:.058)*(Math.cos(angle)-1)-.119*Math.sin(angle)
+  const forward=mix(-s*.041,stride-.28*kick,p.motion)+roll
+  const yaw=-s*mix(.14,.049,p.motion)
+  const lift=ankleHeight(angle)+p.motion*(.082*arch+.34*kick)
+  hipOffset.copy(hip.position).applyQuaternion(body.quaternion)
+  footTarget.set(s*mix(.14,.091,p.motion)-shift,lift-height,-forward).sub(hipOffset)
+  const x=footTarget.x*Math.cos(yaw)-footTarget.z*Math.sin(yaw)
+  const z=footTarget.z*Math.cos(yaw)+footTarget.x*Math.sin(yaw)
+  const drop=Math.hypot(x,footTarget.y)
+  const length=clamp(Math.hypot(z,drop),.18,femur+shin)
+  const thigh=Math.atan2(-z,drop)+Math.acos(clamp((femur*femur+length*length-shin*shin)/(2*femur*length),-1,1))
+  const bend=-Math.acos(clamp((length*length-femur*femur-shin*shin)/(2*femur*shin),-1,1))
+  thighQ.setFromEuler(angles.set(thigh-hipBias,yaw,Math.atan2(x,-footTarget.y),'YZX'))
+  kneeQ.setFromEuler(angles.set(bend+hipBias+shinBias,0,0,'XYZ'))
+  shoeQ.copy(thighQ).multiply(kneeQ).invert().multiply(localQ.setFromEuler(angles.set(angle,yaw,0,'YXZ')))
+  hip.quaternion.slerp(localQ.copy(body.quaternion).invert().multiply(thighQ),weight)
+  knee.quaternion.slerp(kneeQ,weight)
+  boot.quaternion.slerp(shoeQ,weight)
 }
 
 export function avatar(scene:T.Scene){
@@ -469,7 +502,10 @@ export function avatar(scene:T.Scene){
     const breath=Math.sin(time*2.7),twist=roll*glide
     const idle=walk?1-speed:0
     const shift=.009*idle*Math.sin(1.34*time)+.021*Math.cos(p.stride)*speed
-    const height=mix(.944,mix(.9,.869,p.run)+mix(.041,-.04,p.run)*Math.cos(2*p.stride),speed)
+    // Step length rises before contact duration shortens. Keep the pelvis
+    // low enough for the front heel to reach during that crossover.
+    const crouch=.062*p.run*(1-p.run)
+    const height=mix(.944,mix(.899,.835,p.run)-crouch+mix(.047,-.027,p.run)*Math.cos(2*p.stride),speed)
     root.position.set(p.x+shift*Math.cos(p.yaw),p.y+(walk?height:.28*recoil),-p.z+shift*Math.sin(p.yaw))
     root.rotation.y=-p.yaw
     shadow.visible=walk||p.clear<32
@@ -504,7 +540,7 @@ export function avatar(scene:T.Scene){
       hip.rotation.set((.465+.31*run)*swing+.104*speed+.19*run+.19*flex-.061*glide+.55*open+.055*twist*s,
         s*(.04+.23*reach),s*(.089+.314*reach+.032*open),'ZXY')
       knee.rotation.x=-.044-(.65+.65*run)*flex-.06*reach-.52*open
-      boot.rotation.set(.24*flex-.26*swing-.095*glide,s*(.09+.38*reach),s*(.07*reach-.089*(1-reach)))
+      boot.rotation.set(.24*flex-.26*swing-.32*glide,-s*(.09+.21*reach),s*(.07*reach-.089*(1-reach)))
       if(free>0){
         // Box position in a stable fall. Draw the elbows and shins back
         // into the slipstream when diving, spread them wide to arrest it.
@@ -524,7 +560,8 @@ export function avatar(scene:T.Scene){
         knee.rotation.x=-.12-.69*recoil
         boot.rotation.set(-.39,s*.54,s*.19)
       }
-      if(speed>0)plantFoot(p,limbs[i],s,height,body.rotation.x,speed)
+      const plant=walk?1:1-smooth(0,.31,p.clock)
+      if(plant>0&&!impact)plantFoot(p,limbs[i],s,height,shift,body,plant)
     }
     shape(reach*(1-collapse),p,time,open,collapse)
     chute(p,time)

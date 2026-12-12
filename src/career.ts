@@ -1,8 +1,8 @@
 export const rig={name:'Freefall',style:'Parachute only',color:'#ffbd50',price:0,
-  description:'Jump without wings. Open the parachute with Space, steer for clear ground and hold S to brake.'}
+  description:'Jump without wings. Deploy over the upper ledge, steer for clear ground and brake before touchdown.'}
 export const suits=[
   {name:'Hand-me-down',style:'Patched · forgiving',color:'#66b6b0',price:40,description:'Worn panels leak pressure. Start with the wide west bowl and leave room over the trees.'},
-  {name:'Ridge',style:'Agile · tight turns',color:'#5189ff',price:240,description:'Quick to bank and quick to roll level. Make short corrections to slip through the east notch.'},
+  {name:'Ridge',style:'Agile · tight turns',color:'#5189ff',price:200,description:'Quick to bank and quick to roll level. Make short corrections to slip through the east notch.'},
   {name:'Kestrel',style:'Balanced · all-round',color:'#ff732f',price:740,description:'The original orange suit. Smooth handling and predictable recovery make it a good fit for either route.'},
   {name:'Apex',style:'Race · long range',color:'#ff4444',price:1580,description:'Built for speed and range. Set up turns early and give yourself room to recover from a dive.'}
 ]
@@ -48,9 +48,14 @@ export function tune(c:Career){
   return true
 }
 export function reward(range:number,landed:boolean,line:string,firstCanopy=false){
-  const distance=Math.floor(range/(landed?10:20))
-  const landing=landed?150:0
-  const notch=landed&&line==='East notch'?100:0
+  // Use the range frozen at deployment. Gliding under the canopy cannot
+  // turn a short practice jump into a long-distance payout.
+  const meters=valid(Math.floor(range),Number.MAX_SAFE_INTEGER)
+  const distance=Math.floor(meters/(landed?10:20))
+  // Scale both bonuses from the pass at 900 m to full pay at 2 km.
+  const beyondPass=landed?Math.max(0,Math.min(meters,2000)-900):0
+  const landing=landed?40+Math.floor(beyondPass/10):0
+  const notch=line==='East notch'?Math.floor(beyondPass/11):0
   const starter=firstCanopy?suits[0].price:0
   return {distance,landing,notch,starter,total:distance+landing+notch+starter}
 }

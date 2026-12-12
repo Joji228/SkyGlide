@@ -1,0 +1,179 @@
+/* Both orientations share the same control positions relative to the safe
+   area. Only the two input regions intercept touches over the view. */
+body{overscroll-behavior:none}
+#touchPad,body:not(.touch) .touchOnly,.touch .desktopOnly,.touch #flightSettings>div{display:none}
+.touch{--left:max(16px,env(safe-area-inset-left));--right:max(16px,env(safe-area-inset-right));--bottom:max(15px,env(safe-area-inset-bottom));--top:max(10px,env(safe-area-inset-top));--stick:clamp(110px,32vmin,150px);--action:clamp(74px,20vmin,92px);--aux:clamp(56px,15vmin,72px);-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;text-size-adjust:none;-webkit-text-size-adjust:none}
+.touch #game{position:fixed;height:100dvh}
+.touch button{touch-action:manipulation}
+.touch #hud{background:linear-gradient(#07162278,transparent 35%,transparent 77%,#080e175c)}
+.touch header{left:var(--left);right:var(--right);top:var(--top)}
+.touch .tools{gap:6px}
+.touch .tools button{min-width:42px;height:42px;background:#0e1c28a8;backdrop-filter:none;border-radius:12px}
+.touch #openShop{padding:0 10px}
+.touch #bearing,.touch #fps,.touch #dial small{display:none}
+.touch .brand{font-size:23px;gap:6px}
+.touch .brand svg{width:32px}
+.touch #place,.touch #stats{bottom:auto;top:calc(var(--top) + 52px)}
+.touch #place{left:var(--left);gap:3px}
+.touch #place .eyebrow{letter-spacing:1.55px;font-size:10px}
+.touch #name{font-size:27px}
+.touch #airflow,.touch #alt,.touch #loadout{font-size:12px}
+.touch #stats{right:var(--right);gap:9px}
+.touch #stats strong,.touch #telemetry div:last-child strong{font-size:21px}
+.touch #telemetry{gap:5px;font-size:10px}
+.touch #telemetry small{font-size:9px;letter-spacing:1px;margin-top:1px}
+.touch #dial{width:77px}
+.touch #dial #speed{font-size:32px;margin-top:0}
+.touch #dial span{font-size:9px;letter-spacing:1px}
+.touch #cue,.touch #cue.landing{bottom:auto;top:calc(var(--top) + 60px);padding:7px 12px;font-size:14px}
+.touch #hint{bottom:var(--bottom);padding:6px 12px;font-weight:700;font-size:13px;backdrop-filter:none}
+.touch #touchPad{display:block;position:absolute;inset:0;pointer-events:none}
+.touch #hud[inert] #touchPad{visibility:hidden}
+#touchPad button,#stick{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;display:grid;place-items:center;user-select:none;box-shadow:inset 0 1px 3px #ffffff42,0 3px 7px #03172235}
+#stick{width:var(--stick);aspect-ratio:1;bottom:calc(var(--bottom) + 8px);left:calc(var(--left) + 10px);background:radial-gradient(circle,#0c1a2652 44%,#0a1a2e8c 45%);border:1.5px solid #fff9}
+#stick svg{position:absolute;inset:0;width:100%;fill:none;stroke:#fffc;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#thumb{width:41%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff 9%,#fff5 11%,#fff2 49%,#fff6 50%,#fff2 57%,#fff3 58%),#233947bd;border:2px solid #fffd;will-change:transform}
+#stick.held{border-color:white}
+#stick.held #thumb{background:radial-gradient(circle,#fff 9%,#ffb286 11%,var(--accent) 80%);border-color:#ffe8d9}
+#padActions{position:absolute;right:calc(var(--right) + 10px);bottom:calc(var(--bottom) + 14px);width:calc(var(--aux) + var(--action) + 10px);height:calc(var(--action) + 34px)}
+#touchPad button{border:1.5px solid #fffb;background:#0b1c2bc9;font:700 12px/1 Barlow;gap:4px;align-content:center;aspect-ratio:1;transition:none}
+#touchPad button svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:24px}
+#touchPad #padAction{width:var(--action);bottom:0;right:0;background:#f65b1bf5;font-size:14px}
+#touchPad #padAction svg{width:28px}
+#touchPad #padAction:disabled{background:#1023349c;color:#fffb;border-color:#fff6}
+#padHold{width:var(--aux);top:0;left:0}
+#touchPad button.held,#touchPad button:active:not(:disabled){background:#ffe5c7!important;color:#753005}
+#touchPad:not([data-mode=walk]) :is(#running,#jumping),#touchPad[data-mode=walk] #diving,
+#touchPad:not([data-mode=fly]) #deploying,#touchPad:not([data-mode=chute]) #braking{display:none}
+.swapped #stick{left:auto;right:calc(var(--right) + 10px)}
+.swapped #padActions{right:auto;left:calc(var(--left) + 10px)}
+.swapped #touchPad #padAction{left:0;right:auto}
+.swapped #padHold{right:0;left:auto}
+
+.touch #shade,.touch #shop{padding:var(--top) var(--right) var(--bottom) var(--left);overscroll-behavior:contain;place-items:safe center}
+.touch #panel{width:min(490px,100%);padding:18px}
+.touch #categories{justify-content:space-between;gap:6px}
+.touch #categories button,.touch .segments button{min-height:36px}
+.touch .setting input[type=checkbox]{width:21px;height:21px}
+.touch #settings input[type=range]{margin-left:auto}
+.touch .setting{min-height:44px}
+.touch #exitShop kbd{display:none}
+.touch #exitShop{padding:10px 14px}
+.touch .shopHead{gap:12px;margin-bottom:12px}
+.touch #studio{padding:12px}
+.touch #studio .eyebrow{font-size:10px;letter-spacing:1.5px}
+.touch #rotate{bottom:1px;font-size:12px}
+.touch #modelName{font-size:24px;margin-top:4px}
+.touch #shopTitle{font-size:32px}
+.touch .shopNote{line-height:1.3}
+.touch #shopMessage:empty{display:none}
+.touch .shopTabs button{padding-top:6px}
+
+@media(max-width:540px){
+  .touch .brand{font-size:20px}
+  .touch .tools{gap:4px}
+  .touch .brand svg{width:28px}
+  .touch #cue,.touch #cue.landing{top:calc(var(--top) + 164px)}
+  .touch #hint{bottom:calc(var(--bottom) + var(--stick) + 32px)}
+  .touch .airborne #name{font-size:24px}
+  .touch .airborne #loadout{display:none}
+  .touch #telemetry div:last-child{display:block}
+  .touch #stats{gap:5px}
+  .touch #panel h1{font-size:38px}
+  .touch #panel{padding:14px}
+  .touch #panel .actions button{font-size:14px;padding:13px 5px}
+  .touch .segments button{padding:5px 8px}
+  .touch #shopTitle{font-size:29px}
+  .touch #catalogue{gap:5px}
+  .touch .rackRow{padding:6px 12px;min-height:44px}
+  .touch #studio{min-height:clamp(216px,100dvh - 610px,320px)}
+  .touch #stock{padding:10px 14px}
+  .touch .shopNote{font-size:12px;margin-top:10px;padding:0}
+  .touch .shopTabs{margin-bottom:8px}
+  .touch #shopDescription{min-height:0;margin:9px 0}
+  .touch #trial{padding:12px 0}
+}
+@media(max-width:355px){
+  .touch .brand em{display:none}
+  .touch #padActions{right:var(--right)}
+  .swapped #padActions{right:auto;left:var(--left)}
+  .touch #dial{width:68px}
+  .touch .airborne #alt{display:none}
+  .touch #padHold{top:-30px;left:auto;right:9px}
+  .swapped #padHold{right:auto;left:9px}
+  .touch #categories button{font-size:13px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  .touch{--top:max(7px,env(safe-area-inset-top));--bottom:max(8px,env(safe-area-inset-bottom))}
+  .touch #game #hint{font-size:12px;bottom:calc(var(--bottom) + 4px);padding:5px 8px}
+  .touch #place,.touch #stats{top:calc(var(--top) + 50px)}
+  .touch #name{font-size:23px}
+  .touch #place{gap:2px}
+  .touch #loadout{max-width:180px}
+  .touch #cue,.touch #cue.landing{top:var(--top);font-size:13px;margin-top:5px}
+  .touch #place .eyebrow{font-size:10px}
+  .touch #panel{width:min(680px,100%);padding:12px 18px}
+  .touch #panel> .eyebrow,.touch #panel:has(#settings:not([hidden])) h1{display:none}
+  .touch #panel h1{font-size:31px;margin:0 0 4px}
+  .touch #settings{margin-bottom:8px;min-height:0}
+  .touch #categories{margin:0 0 2px;justify-content:space-around}
+  .touch #categories button{padding-bottom:4px}
+  .touch #result{margin:3px 0 8px;line-height:1.3}
+  .touch #result strong{font-size:27px}
+  .touch .payout{margin-top:5px;padding-top:5px}
+  .touch .setting{min-height:38px;padding:4px 0}
+  .touch #settings p,.touch #guide{margin:5px 0;font-size:13px}
+  .touch #menuShop{margin-bottom:6px;padding:9px 10px}
+  .touch .actions button{padding:10px}
+  .touch .shopHead{margin-bottom:6px}
+  .touch #shopTitle{font-size:26px}
+  .touch #shop .bank{font-size:12px;gap:9px}
+  .touch #exitShop{padding:8px 14px}
+  .touch .shopBody{grid-template-columns:38% 62%;border-radius:11px}
+  .touch #studio{min-height:245px}
+  .touch .shopTabs{margin-bottom:5px}
+  .touch .shopTabs button{padding:3px 0 6px;font-size:14px}
+  .touch #stock{padding:7px 10px}
+  .touch #catalogue{grid-auto-flow:column;grid-auto-columns:1fr;min-height:0;gap:4px}
+  .touch .rackRow{padding:4px 1px;flex-direction:column;text-align:center;gap:3px;font-size:12px;justify-content:space-between}
+  .touch .rackRow svg{width:25px}
+  .touch .rackRow b{margin-left:0;font-size:11px}
+  .touch .mod small,.touch .mod .rank{display:none}
+  .touch .mod{min-height:60px;padding:7px 3px}
+  .touch #shopDescription{margin:6px 0;min-height:34px;font-size:12px}
+  .touch #purchase,.touch #trial{font-size:14px;padding:9px 6px}
+  .touch #trial{padding-bottom:4px}
+  .touch #shopMessage{margin:4px 0 0}
+  .touch .shopNote{margin:6px auto 0;font-size:12px}
+  .touch #modelName{font-size:20px}
+}
+@media(max-height:355px) and (orientation:landscape){
+  .touch #dial{width:67px}
+  .touch #place #alt{display:none}
+  .touch #stats{gap:6px}
+  .touch #game #hint{display:none}
+}
+@media(max-width:680px) and (orientation:landscape){
+  .touch .brand em{display:none}
+}
+@media(orientation:portrait) and (max-width:680px){
+  .touch #hud:not(.airborne) #hint{bottom:auto;top:calc(var(--top) + 146px)}
+  .touch #shop .shopHead{margin-bottom:7px}
+}
+@media(orientation:portrait) and (max-height:768px){
+  .touch #cue,.touch #cue.landing{top:calc(var(--top) + 132px);font-size:13px}
+  .touch #catalogue{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;min-height:0}
+  .touch #catalogue .mod,.touch #suit-1{grid-column:span 2}
+  .touch #catalogue button:not(#suit-1){display:grid;grid-template-columns:22px 1fr;gap:0 6px;padding:4px 5px}
+  .touch #catalogue button:not(#suit-1) svg{grid-row:span 2}
+  .touch #catalogue button:not(#suit-1) b{margin:0;font-size:11px}
+  .touch #catalogue button{font-size:13px;min-height:39px}
+  .touch #catalogue button svg{width:22px}
+  .touch #studio{min-height:clamp(174px,100dvh - 465px,270px)}
+  .touch #stock{padding:7px 10px}
+  .touch #shopDescription{font-size:13px;line-height:1.28;margin:7px 0}
+  .touch #purchase,.touch #trial{padding:10px 0;font-size:14px}
+  .touch .shopTabs{margin-bottom:4px}
+  .touch .shopTabs button{padding:4px 0 7px;font-size:14px}
+  .touch #modelName{font-size:20px}
+}

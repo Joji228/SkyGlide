@@ -5,22 +5,28 @@
 Start with a parachute on Kestrel Pass. Earn your first wingsuit, then race down the west bowl or thread the east notch for a bigger payout.
 
 <p>
-  <img src="docs/screenshots/summit.jpg" alt="The summit launch deck above Kestrel Pass" width="49%">
-  <img src="docs/screenshots/west-bowl.jpg" alt="Banking past the rock face into the west bowl" width="49%">
+  <img src="docs/screenshots/summit.jpg" alt="Phone controls on the summit launch deck" width="20%">
+  <img src="docs/screenshots/west-bowl.jpg" alt="Banking into the west bowl on desktop" width="77%">
 </p>
 
 ## Controls
 
-Play in desktop Chrome or Edge with hardware acceleration enabled. For offline play, [download the ZIP](https://github.com/Joji228/SkyGlide/archive/refs/heads/main.zip), extract it and open `dist/index.html`.
+Open **Play now** in a WebGL 2 browser. On Android, use Chrome and rotate to landscape for a wider view. Touch controls also work in portrait.
 
-- **Summit** · Walk with **WASD**, hold **Shift** to run, drag to look around, and press **Space** at the edge.
-- **First jump** · Press **Space** at the deployment prompt and hold **S** near the ground to brake. Your first full deployment pays $40 for a patched wingsuit.
-- **Wingsuit** · Bank with **A/D** and release to roll level. Dive with **W** for speed and flare with **S** for lift.
-- **Parachute** · Press **Space** to deploy. Steer with **A/D**, dive with **W**, and brake with **S**.
+| Action | Phone or tablet | Keyboard and mouse |
+| --- | --- | --- |
+| Walk, run, look | Joystick, hold Run, swipe the view | WASD, Shift, drag |
+| Jump at the edge | Tap Jump | Space |
+| Steer, dive, slow down | Stick sideways, up, down | A/D, W, S |
+| Open parachute | Tap Deploy | Space |
+| Brake for landing | Hold Brake | Hold S |
+| Shop, retry, settings | Shop or pause menu | G, R, Esc |
 
-Press **G** at the summit or after a flight to open the shop. Earn cash for distance and clean landings. Upgrade your gear or test the orange Kestrel for free. Progress saves in this browser.
+Your first full deployment pays $40 for a patched suit. Land cleanly to double your distance pay and earn a bonus. Gear and progress save in your browser.
 
-Press **R** to retry. **Esc** opens flight assists, graphics and audio controls. Manual deployment is the default for new players. Fatal impacts show blood, which you can turn off under **Display**.
+Phones start on Low graphics. Use the pause menu to change quality, swap the joystick side, enable auto deploy or turn off blood effects.
+
+For offline desktop play, [download the ZIP](https://github.com/Joji228/SkyGlide/archive/refs/heads/main.zip), extract it and open `dist/index.html`.
 
 ## Development
 

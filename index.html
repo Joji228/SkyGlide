@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#17232b"><title>SkyGlide · Kestrel Pass</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 32'%3E%3Cpath fill='%23ff581f' d='M0 5l21 24L42 5 21 18z'/%3E%3C/svg%3E">
 </head>
@@ -45,6 +45,23 @@
       </div>
     </div>
     <div id="cue"></div>
+    <div id="touchPad" aria-label="Touch controls">
+      <div id="stick" role="group" aria-label="Movement joystick">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M45 13l5-4 5 4M13 45l-4 5 4 5M87 45l4 5-4 5M45 87l5 4 5-4"/></svg>
+        <div id="thumb"></div>
+      </div>
+      <div id="padActions">
+        <button id="padHold"><svg viewBox="0 0 24 24" aria-hidden="true">
+          <g id="running"><circle cx="16" cy="4" r="2"/><path d="m6 11 2-4 5 1 4 5 4-1M13 8l-3 6 6 2-2 6M10 14l-4 5H2"/></g>
+          <path id="diving" d="m4 5 8 6 8-6M4 13l8 6 8-6"/>
+        </svg><span>Run</span></button>
+        <button id="padAction"><svg viewBox="0 0 28 28" aria-hidden="true">
+          <path id="jumping" d="M5 13 14 4l9 9M14 4v17M6 25h16"/>
+          <path id="deploying" d="M2 14a12 11 0 0 1 24 0q-4-3-8 0-4-3-8 0-4-3-8 0ZM2 14l11 11h2l11-11m-16 0 3 11m5-11-3 11"/>
+          <path id="braking" d="M3 8q11-9 22 0L16 21h-4L3 8Zm6-3 3 16m7-16-3 16M8 25h12"/>
+        </svg><span>Jump</span></button>
+      </div>
+    </div>
   </div>
   <div id="strike" hidden aria-hidden="true"></div>
   <div id="shade" hidden>
@@ -62,13 +79,15 @@
         <div id="flightSettings">
           <div class="setting">Steering <div class="segments" id="steer"><button>WASD</button><button>WASD + mouse</button></div></div>
           <div class="setting" id="sense"><label for="gain">Sensitivity</label><input id="gain" type="range" min="0.3" max="2.1" step="0.1"><label><input id="invert" type="checkbox"> Invert Y</label></div>
+          <label class="setting touchOnly">Stick sensitivity<input id="stickGain" type="range" min="0.6" max="1.5" step="0.05"><output for="stickGain"></output></label>
+          <label class="setting touchOnly">Left-handed buttons <input id="swap" type="checkbox"></label>
           <label class="setting">Auto deploy <input id="assist" type="checkbox"></label>
-          <p>Press Space to open your parachute. Auto deploy can help on the first jump and over the meadow. Watch for rising terrain.</p>
+          <p><span class="desktopOnly">Press Space</span><span class="touchOnly">Tap Deploy</span> to open your parachute. Auto deploy can help on the first jump and over the meadow. Watch for rising terrain.</p>
         </div>
         <div id="displaySettings" hidden>
           <div class="setting">Graphics <div class="segments" id="quality"><button>Low</button><button>Medium</button><button>High</button></div></div>
           <label class="setting">Steady camera <input id="motion" type="checkbox"></label>
-          <label class="setting">Show key hints <input id="hints" type="checkbox"></label>
+          <label class="setting">Show control hints <input id="hints" type="checkbox"></label>
           <label class="setting">Blood effects <input id="blood" type="checkbox"></label>
         </div>
         <div id="audioSettings" hidden>
@@ -78,10 +97,17 @@
           <label class="setting">Effects <input type="range" id="effectsLevel" min="0" max="100"><output for="effectsLevel"></output></label>
         </div>
         <div id="guide" hidden>
+          <div class="touchOnly">
+            <p><b>Summit</b> · Drag the stick to walk. Hold Run to sprint. Swipe the view to look around. Tap Jump at the edge.</p>
+            <p><b>Flight</b> · Steer sideways, push up to dive and pull down to slow. With a wingsuit, bank left into the bowl or right through the notch.</p>
+            <p><b>Parachute</b> · Tap Deploy. Steer with the stick, hold Dive for speed and hold Brake near the ground.</p>
+          </div>
+          <div class="desktopOnly">
           <p><b>Summit</b> · WASD to walk, Shift to run. Drag to look. Press Space at the edge to jump.</p>
           <p><b>Flight</b> · A / D to bank, W to dive, S to slow down. With a wingsuit, fly left into the bowl or right through the notch.</p>
           <p><b>Parachute</b> · Space to deploy. A / D to turn, W for a steep dive. Release W before landing, then hold S to brake.</p>
           <p><b>Shortcuts</b> · R retry, G shop, M mute, F fullscreen, Esc pause.</p>
+          </div>
         </div>
       </div>
       <button id="menuShop">Suit shop</button>
@@ -110,7 +136,7 @@
           <div id="shopMessage" role="status"></div>
         </div>
       </div>
-      <p class="shopNote">First deployment earns $40. Fly for $1 per 20 m. Land to double distance pay and add $150, plus $100 for the east notch.</p>
+      <p class="shopNote">First deployment +$40. Earn $1 per 20 m, doubled on landing. Land for $40–$150, plus up to $100 via the east notch. Full bonuses at 2 km.</p>
     </div>
   </section>
   <div id="load"><strong>SKYGLIDE</strong><span>Preparing Kestrel Pass</span></div>

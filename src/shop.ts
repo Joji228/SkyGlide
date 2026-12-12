@@ -22,12 +22,15 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
   lights.add(key,rim,new T.HemisphereLight(0xeaf5ff,0xaac7dd,1.55))
   const backdrop=new T.Color('#101e29')
   let selected=0,parts=false,angle=0,tilt=1.19
-  let drag:number|undefined
+  let drag:number|undefined,prevX=0,prevY=0
   function render(){
     if(shop.hidden)return
     const box=stage.getBoundingClientRect()
     if(!box.width||!box.height)return
-    lens.aspect=box.width/box.height
+    const compact=box.height<360
+    const height=box.height-(compact?70:0)
+    if(height<=0)return
+    lens.aspect=box.width/height
     const dist=4.26/Math.min(1,lens.aspect)
     lens.far=Math.max(15,dist+3)
     lens.updateProjectionMatrix()
@@ -35,7 +38,7 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
     lens.lookAt(0,0,0)
     preview.suit=selected
     model(preview,0)
-    renderer.setViewport(box.left,innerHeight-box.bottom,box.width,box.height)
+    renderer.setViewport(box.left,innerHeight-box.bottom+(compact?25:0),box.width,height)
     renderer.render(hero,lens)
     renderer.setViewport(0,0,innerWidth,innerHeight)
   }
@@ -101,19 +104,22 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
       frame()
       if(button('purchase').disabled)button(parts?'partsTab':'suit'+selected).focus({preventScroll:true})
       get('shopMessage').textContent=persistent?(parts?upgrades[career.tuning-1].name+' installed':gear(selected).name+' equipped'):'Saved for this session only'
+      render()
     }
   }
   stage.onpointerdown=e=>{
-    drag=e.pointerId
+    if(drag!==undefined||button('rotate').contains(e.target as Node))return
+    drag=e.pointerId;prevX=e.clientX;prevY=e.clientY
     stage.setPointerCapture(drag)
   }
   stage.onpointermove=e=>{
     if(drag!==e.pointerId)return
-    angle-=e.movementX*.017
-    tilt=T.MathUtils.clamp(tilt+e.movementY*.009,-.9,1.53)
+    angle-=(e.clientX-prevX)*.017
+    tilt=T.MathUtils.clamp(tilt+(e.clientY-prevY)*.009,-.9,1.53)
+    prevX=e.clientX;prevY=e.clientY
     render()
   }
-  stage.onlostpointercapture=()=>{drag=undefined}
+  stage.onlostpointercapture=e=>{if(e.pointerId===drag)drag=undefined}
   button('rotate').onclick=()=>{angle+=Math.PI/2;tilt=.72;render()}
   function leave(trial=false){
     shop.hidden=true
@@ -143,6 +149,7 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
       get('shopMessage').textContent=''
       document.body.classList.add('shopping')
       shop.hidden=false
+      shop.scrollTop=0
       tab(false)
       // The summit shadow pass can still own the previous fabric buffers
       // for one render. Refresh once after switching to the spread pose.

@@ -33,6 +33,44 @@ test('practice aside, distance pays even on impact, with clean landing bonuses',
   assert.equal(reward(3200,true,'East notch').total,570)
 })
 
+test('a clean first jump buys both starter items and repeat short jumps pay less per minute',()=>{
+  const c=readCareer(null)
+  const first=reward(62,true,'',true)
+  assert.deepEqual(first,{distance:6,landing:40,notch:0,starter:40,total:86})
+  c.credits=first.total
+  assert.ok(chooseSuit(c,0))
+  assert.ok(tune(c))
+  assert.equal(c.credits,6)
+  const repeat=reward(62,true,'')
+  assert.equal(repeat.total,46)
+  // Representative upper shelf and full valley runs, in seconds.
+  assert.ok(repeat.total/17<reward(3367,true,'West bowl').total/80)
+  assert.ok(repeat.total/17<reward(3400,true,'East notch').total/80)
+})
+
+test('bonuses ramp up after the pass and reach full value at 2 km before deployment',()=>{
+  assert.deepEqual(reward(900,true,'East notch'),
+    {distance:90,landing:40,notch:0,starter:0,total:130})
+  assert.deepEqual(reward(1450,true,'East notch'),
+    {distance:145,landing:95,notch:50,starter:0,total:290})
+  assert.deepEqual(reward(1999,true,'East notch'),
+    {distance:199,landing:149,notch:99,starter:0,total:447})
+  assert.deepEqual(reward(2000,true,'East notch'),
+    {distance:200,landing:150,notch:100,starter:0,total:450})
+  assert.equal(reward(2000,true,'West bowl').total,350)
+  assert.equal(reward(2000,false,'East notch').total,100)
+  for(const range of [-1,NaN,Infinity])assert.equal(reward(range,false,'').total,0)
+})
+
+test('a rookie can reach Ridge with five attempts at the first rock face',()=>{
+  const c=readCareer(null)
+  c.credits=reward(0,false,'',true).total
+  assert.ok(chooseSuit(c,0))
+  for(let i=0;i<5;i++)c.credits+=reward(819,false,'').total
+  assert.ok(chooseSuit(c,1))
+  assert.equal(c.credits,0)
+})
+
 test('suits unlock in sequence, cannot overdraw and only charge once',()=>{
   const c=readCareer(null)
   assert.equal(chooseSuit(c,1),false)

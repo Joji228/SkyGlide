@@ -33,20 +33,32 @@ function line(p:T.Object3D,c:Paint,a:number[],b:number[],r:number,r2=r){
   const m=rod(p,c,(u.x+v.x)/2,(u.y+v.y)/2,(u.z+v.z)/2,r,dir.length(),r2)
   m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize());return m
 }
-// Bake static parts together so bolts, seams, posts and limbs don't cost a draw each.
+// The launch deck uses a handful of finishes in many colours. Preserve
+// their linear tints per vertex so each finish needs only one draw.
 function batch(p:T.Object3D){
-  const map=new Map<T.Material,T.BufferGeometry[]>()
+  const batches=new Map<string,{material:T.MeshStandardMaterial,parts:T.BufferGeometry[]}>()
   p.updateWorldMatrix(true,true)
   const inverse=p.matrixWorld.clone().invert()
   p.traverse(o=>{
     if(!(o instanceof T.Mesh))return
-    const a=map.get(o.material)||[]
+    const m:T.MeshStandardMaterial=o.material
+    const key=[m.map?.id,m.roughness,m.metalness].join('/')
+    let batch=batches.get(key)
+    if(!batch){
+      const material=m.clone()
+      material.color.set(0xffffff);material.vertexColors=true
+      batch={material,parts:[]}
+      batches.set(key,batch)
+    }
     const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()
     g.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld))
-    a.push(g);map.set(o.material,a)
+    const colors=new Float32Array(g.attributes.position.count*3)
+    for(let i=0;i<colors.length;i+=3)m.color.toArray(colors,i)
+    g.setAttribute('color',new T.BufferAttribute(colors,3))
+    batch.parts.push(g)
   })
   p.clear()
-  map.forEach((g,c)=>{mesh(p,mergeGeometries(g),c,0,0,0)})
+  batches.forEach(({parts,material})=>{mesh(p,mergeGeometries(parts),material,0,0,0)})
 }
 function canvasMap(w:number,h:number,fn:(ctx:CanvasRenderingContext2D)=>void){
   const el=document.createElement('canvas');el.width=w;el.height=h;fn(el.getContext('2d')!)
@@ -102,8 +114,8 @@ export function treesGeometry(scene:T.Scene,trees:Tree[]){
   // Generate last to preserve the seeded colour and rotation of every pine.
   // Beyond this range crowns are only a few pixels wide. Use separate entry
   // and exit distances so a circling camera doesn't toggle detail each frame.
-  const far=pine(2,4,.65)
-  const nearRange=[120,480,1050],farRange=[1400,1750,2050]
+  const far=pine(2,4,.65),distant=pine(1,4,0)
+  const nearRange=[120,480,1050],farRange=[720,1750,2050]
   return (pos:T.Vector3,q:number,frustum:T.Frustum)=>{
     for(const ins of list){
       const box=ins.boundingBox!
@@ -111,8 +123,9 @@ export function treesGeometry(scene:T.Scene,trees:Tree[]){
       if(!ins.visible)continue
       const d=box.distanceToPoint(pos)
       const close=nearRange[q]+(ins.geometry===near?30:0)
-      const distant=farRange[q]+(ins.geometry===far?0:80)
-      ins.geometry=d<close?near:d>distant?far:middle
+      const remote=q===0&&d>1280+(ins.geometry===distant?0:90)
+      const reduced=d>farRange[q]+(ins.geometry===far||ins.geometry===distant?0:80)
+      ins.geometry=d<close?near:remote?distant:reduced?far:middle
     }
   }
 }

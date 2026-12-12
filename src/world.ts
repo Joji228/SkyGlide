@@ -12,14 +12,41 @@ function randomMap(){
   return tex
 }
 
+// Only one channel is sampled for the baked forest shadows. Stamp the
+// ellipses into R8 directly, without retaining an RGBA canvas on mobile.
+function forestShade(){
+  const width=1536,height=3072,data=new Uint8Array(width*height).fill(255)
+  const c=Math.cos(.64),s=Math.sin(.64)
+  for(const t of trees){
+    const cx=(t.x/2400+.5)*width-t.h*.24,cy=t.z/4400*height-t.h*.19
+    const a=t.h*.39,b=t.h*.102
+    const x0=Math.max(0,Math.floor(cx-a)),x1=Math.min(width,Math.ceil(cx+a))
+    const y0=Math.max(0,Math.floor(cy-a)),y1=Math.min(height,Math.ceil(cy+a))
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+      const dx=x+.5-cx,dy=y+.5-cy
+      const u=(dx*c+dy*s)/a,v=(dy*c-dx*s)/b
+      const coverage=Math.min(1,.5+.5*b*(1-u*u-v*v))
+      const i=y*width+x
+      if(coverage>0)data[i]=Math.round(data[i]*(1-.32*coverage))
+    }
+  }
+  const tex=new T.DataTexture(data,width,height,T.RedFormat)
+  tex.minFilter=T.LinearMipMapLinearFilter;tex.magFilter=T.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true
+  return tex
+}
+
 const common=`
   uniform sampler2D grain;
   uniform vec3 sunlight;
+  uniform float details;
   varying vec3 pos;
   float n(vec2 p){return texture2D(grain,p/256.).r;}
   float fb(vec2 p){
     mat2 m=mat2(1.63,1.21,-1.21,1.63);
-    return .53*n(p)+.265*n(m*p)+.14*n(m*m*p)+.065*n(m*m*m*p);
+    float base=.53*n(p)+.265*n(m*p);
+    // Replace the two finest octaves with their mean at low resolution.
+    if(details<.5)return base+.1025;
+    return base+.14*n(m*m*p)+.065*n(m*m*m*p);
   }
   vec3 horizon(vec3 dir){
     float glow=pow(max(0.,dot(dir,sunlight)),5.);
@@ -43,7 +70,6 @@ const landFrag=common+`
   varying vec3 nor;
   varying float occ, lakeDepth;
   uniform float seconds;
-  uniform float details;
   uniform sampler2D shadeMap;
   void main(){
     vec3 ray=pos-cameraPosition;
@@ -126,20 +152,49 @@ const landFrag=common+`
     gl_FragColor=vec4(mix(col,haze,bankBlend),1.);
   }`
 
+// A second draw range references the same terrain vertices on Low. Retain
+// every tile boundary point and any midpoint that describes a ridge. Adjacent
+// triangles therefore always agree on their shared edge, even at mixed LODs.
+function reducedGrid(idx:number[],pts:number[],w:number,h:number,tolerance:number){
+  const width=(w-1)&~1,height=(h-1)&~1
+  function split(a:number,b:number){
+    const m=(a+b)/2
+    // The grid spacing changes across the pass. Keep those transitions.
+    return pts[3*a]+pts[3*b]!==2*pts[3*m]||pts[3*a+2]+pts[3*b+2]!==2*pts[3*m+2]||
+      Math.abs(pts[3*a+1]+pts[3*b+1]-2*pts[3*m+1])>2*tolerance
+  }
+  function half(a:number,b:number,c:number,ab:boolean,ac:boolean){
+    const m=(b+c)/2,t=(a+b)/2,l=(a+c)/2
+    if(ab&&ac){
+      idx.push(a,t,l,t,m,l,t,b,m,l,m,c)
+      return
+    }
+    if(ab)idx.push(a,t,m,t,b,m)
+    else idx.push(a,b,m)
+    if(ac)idx.push(a,m,l,l,m,c)
+    else idx.push(a,m,c)
+  }
+  for(let j=0;j<height;j+=2)for(let i=0;i<width;i+=2){
+    const a=j*w+i,b=a+2,c=a+2*w,d=c+2
+    const top=!j||split(a,b),left=!i||split(a,c)
+    const bottom=j+2===height||split(c,d),right=i+2===width||split(b,d)
+    if(!top&&!left&&!bottom&&!right&&!split(b,c))idx.push(a,b,c,c,b,d)
+    else {
+      half(a,b,c,top,left)
+      half(d,c,b,bottom,right)
+    }
+  }
+  // The last tile in a row or column can have an odd number of cells.
+  for(let j=0;j<h-1;j++)for(let i=j<height?width:0;i<w-1;i++){
+    const a=j*w+i
+    idx.push(a,a+1,a+w,a+w,a+1,a+w+1)
+  }
+}
+
 export function environment(scene:T.Scene){
   scene.background=new T.Color(0xc9dfea)
   scene.fog=new T.FogExp2(0x9ebcd4,.00032)
-  const shade=document.createElement('canvas')
-  shade.width=1536;shade.height=3072
-  const ctx=shade.getContext('2d')!
-  ctx.fillStyle='white';ctx.fillRect(0,0,shade.width,shade.height)
-  ctx.fillStyle='rgba(0,0,0,.32)'
-  for(const t of trees){
-    ctx.beginPath()
-    ctx.ellipse((t.x/2400+.5)*1536-t.h*.24,(1-t.z/4400)*3072+t.h*.19,t.h*.39,t.h*.102,-.64,0,6.29)
-    ctx.fill()
-  }
-  const uniforms={grain:{value:randomMap()},sunlight:{value:sun},details:{value:1},shadeMap:{value:new T.CanvasTexture(shade)},seconds:{value:0}}
+  const uniforms={grain:{value:randomMap()},sunlight:{value:sun},details:{value:1},shadeMap:{value:forestShade()},seconds:{value:0}}
   const sky=new T.Mesh(new T.SphereGeometry(20100,32,20),new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 pos;void main(){pos=position+cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
@@ -147,8 +202,8 @@ export function environment(scene:T.Scene){
   }))
   sky.frustumCulled=false;sky.renderOrder=3;scene.add(sky)
   const mat=new T.ShaderMaterial({
-    uniforms,vertexShader:`attribute float exposure;varying float occ,lakeDepth;varying vec3 pos,nor;
-    void main(){occ=exposure;pos=position;lakeDepth=${lakeLevel.toFixed(1)}-pos.y;pos.y=max(pos.y,${lakeLevel.toFixed(1)});nor=normal;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
+    uniforms,vertexShader:`attribute vec4 lighting;varying float occ,lakeDepth;varying vec3 pos,nor;
+    void main(){occ=lighting.w;pos=position;lakeDepth=${lakeLevel.toFixed(1)}-pos.y;pos.y=max(pos.y,${lakeLevel.toFixed(1)});nor=lighting.xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
     fragmentShader:landFrag
   })
   const norms=new Float32Array(nx*nz*3),light=new Float32Array(nx*nz)
@@ -167,7 +222,7 @@ export function environment(scene:T.Scene){
     light[k]=l
   }
   const span=90
-  const tiles:T.Mesh[]=[]
+  const tiles:{tile:T.Mesh,full:number,scenery:boolean}[]=[]
   for(let z=0;z<nz-1;z+=span)for(let x=0;x<nx-1;x+=span){
     const w=Math.min(nx-x,span+1),h=Math.min(nz-z,span+1)
     const pts:number[]=[],ns:number[]=[],lx:number[]=[],idx:number[]=[]
@@ -204,10 +259,24 @@ export function environment(scene:T.Scene){
       const k=j*w+i
       triangle(k,k+1,k+w);triangle(k+1,k+w+1,k+w)
     }
+    // Only the unreachable backdrop can drop all interior midpoints.
+    // Keep shoreline tiles at full detail so the lake edge never moves.
+    const scenery=east[x+w-1]<-1200||east[x]>1200||north[z]>6900||north[z+h-1]<-1000
+    const full=idx.length
+    if(!intersections.size)reducedGrid(idx,pts,w,h,scenery?Infinity:2)
     const geo=new T.BufferGeometry()
+    geo.setDrawRange(0,full)
     geo.setIndex(idx);geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
-    geo.setAttribute('normal',new T.Float32BufferAttribute(ns,3))
-    geo.setAttribute('exposure',new T.Float32BufferAttribute(lx,1))
+    // The normal and exposure all fit in [-1,1]. Pack them together
+    // after shoreline clipping to halve lighting attribute bandwidth.
+    const lighting=new Int16Array(lx.length*4)
+    for(let i=0;i<lx.length;i++){
+      lighting[4*i]=Math.round(32767*ns[3*i])
+      lighting[4*i+1]=Math.round(32767*ns[3*i+1])
+      lighting[4*i+2]=Math.round(32767*ns[3*i+2])
+      lighting[4*i+3]=Math.round(32767*lx[i])
+    }
+    geo.setAttribute('lighting',new T.BufferAttribute(lighting,4,true))
     geo.computeBoundingSphere()
     geo.computeBoundingBox()
     // The vertex shader lifts submerged vertices to the surface.
@@ -219,7 +288,7 @@ export function environment(scene:T.Scene){
     }
     const tile=new T.Mesh(geo,mat)
     tile.matrixAutoUpdate=false
-    tiles.push(tile)
+    tiles.push({tile,full,scenery})
     scene.add(tile)
   }
   const forest=treesGeometry(scene,trees)
@@ -230,7 +299,14 @@ export function environment(scene:T.Scene){
   scene.onBeforeRender=(_renderer,_scene,camera)=>{
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(clip)
-    for(const tile of tiles)tile.visible=frustum.intersectsBox(tile.geometry.boundingBox!)
+    for(const {tile,full,scenery} of tiles){
+      const geo=tile.geometry,box=geo.boundingBox!,count=geo.index!.count
+      tile.visible=frustum.intersectsBox(box)
+      if(!tile.visible||count===full)continue
+      const coarse=uniforms.details.value===0&&(scenery||
+        box.distanceToPoint(camera.position)>(geo.drawRange.start?1050:1200))
+      geo.setDrawRange(coarse?full:0,coarse?count-full:full)
+    }
     forest(camera.position,uniforms.details.value,frustum)
   }
   const hemi=new T.HemisphereLight(0xdbedff,0xdac6ae,1.65)
