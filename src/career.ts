@@ -1,4 +1,4 @@
-import {olympus,rightLine,gapName,landmark} from './course.ts'
+import {dolomites,olympus,rightLine,gapName,landmark} from './course.ts'
 export const rig={name:'Freefall',style:'Parachute only',color:'#ffbd50',price:0,
   description:'Open your parachute when asked. Aim for flat grass and brake just before landing.'}
 export const suits=[
@@ -53,7 +53,7 @@ export const challenges=[
     done:(f:Flight)=>f.lowPay>=90},
   {name:'Against time',goal:'Reach '+landmark+' in under 35 seconds.',hint:'Reach '+landmark+' in under 35 s',prize:400,
     done:(f:Flight)=>f.split>0&&f.split<35},
-  {name:olympus?'Coastal run':'Lake crossing',goal:'Glide 12,400 m down the valley before opening the chute.',hint:'Glide 12,400 m',prize:550,
+  {name:dolomites?'Orchard run':olympus?'Coastal run':'Lake crossing',goal:'Glide 12,400 m down the valley before opening the chute.',hint:'Glide 12,400 m',prize:550,
     done:(f:Flight)=>f.progress>=12400}
 ]
 export function collect(c:Career,f:Flight){
@@ -122,7 +122,12 @@ export const money=(n:number)=>'$'+n.toLocaleString('en-US')
 
 // Reference distances from banked left-bowl runs, in metres before
 // deployment. Show the real equipment trade-off before spending credits.
-const reference=olympus?[
+const reference=dolomites?[
+  [7570,7660,7760,7860,7940,8020],
+  [8470,8600,8730,8880,9020,9140],
+  [9340,9490,9670,9840,10020,10200],
+  [12830,13150,13530,13910,14290,14720]
+]:olympus?[
   [7090,7170,7250,7350,7450,7560],
   [8010,8150,8290,8430,8570,8720],
   [8910,9040,9180,9350,9540,9740],
@@ -136,9 +141,9 @@ const reference=olympus?[
 export const estimate=(suit:number,tuning:number)=>reference[suit][tuning]
 export const destinations=[
   {name:landmark,z:2900,bonus:0},
-  {name:olympus?'Litochoro':'River bend',z:7800,bonus:25},
-  {name:olympus?'Pieria plain':'Lake approach',z:8700,bonus:75},
-  {name:olympus?'Aegean coast':'Far bank',z:12400,bonus:180}
+  {name:dolomites?'Passo Verde':olympus?'Litochoro':'River bend',z:7800,bonus:25},
+  {name:dolomites?'Valle Bianca':olympus?'Pieria plain':'Lake approach',z:8700,bonus:75},
+  {name:dolomites?'Orchards':olympus?'Aegean coast':'Far bank',z:12400,bonus:180}
 ]
 export function coursePay(split:number,progress:number,lowPay:number,landed:boolean){
   const place=destinations.filter(d=>progress>=d.z).pop()

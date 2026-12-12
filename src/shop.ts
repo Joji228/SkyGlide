@@ -4,6 +4,8 @@ import {Pilot} from './sim'
 import {chooseSuit,estimate,gear,money,rig,suits,testSuit,tune,tracks,installed,capacity,challenges,type Career,type Track} from './career'
 import {brakeSink,diveReduction,openingTime,pitchResponse,sprintSpeed} from './gear'
 import './shop.css'
+import {setups} from './conditions'
+import {equip,type Journal} from './journal'
 
 const get=(id:string)=>document.getElementById(id)!
 const button=(id:string)=>get(id) as HTMLButtonElement
@@ -29,7 +31,7 @@ function performanceStat(key:Track['key'],level:number,suit:number){
 // Use the actual avatar and the existing WebGL context. This scene renders
 // only on a selection, resize or drag. No second set of textures is needed.
 export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,time:number)=>void,
-  career:Career,save:()=>boolean,close:(trial:boolean)=>void,onPurchase:()=>void){
+  career:Career,log:Journal,save:()=>boolean,close:(trial:boolean)=>void,onPurchase:()=>void){
   const shop=get('shop'),stage=get('studio'),list=get('catalogue')
   const preview=Object.assign(new Pilot(),{clock:20,y:0,z:0,clear:100,airspeed:54,speed:51,sink:17,
     lift:1,left:.93,right:.93,tail:.93,travel:10})
@@ -40,8 +42,8 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
   key.position.set(3,4,2);rim.position.set(-2,1,-3)
   lights.add(key,rim,new T.HemisphereLight(0xeaf5ff,0xaac7dd,1.55))
   const backdrop=new T.Color('#101e29')
-  let selected=0,upgrade=0,goal=0,angle=0,tilt=1.19
-  type Page='suits'|'parts'|'goals'
+  let setup=log.setup,selected=0,upgrade=0,goal=0,angle=0,tilt=1.19
+  type Page='setup'|'suits'|'parts'|'goals'
   let page:Page='suits'
   let drag:number|undefined,prevX=0,prevY=0
   function resetView(){
@@ -74,6 +76,7 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
     lens.position.set(dist*Math.cos(tilt)*Math.sin(angle),center+dist*Math.sin(tilt),dist*Math.cos(tilt)*Math.cos(angle))
     lens.lookAt(0,center,0)
     preview.suit=selected
+    preview.paint=log.paint
     model(preview,0)
     renderer.setViewport(box.left,innerHeight-box.bottom+(compact?25:0),box.width,height)
     renderer.render(hero,lens)
@@ -89,7 +92,7 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
     const track=tracks[upgrade],level=career[track.key],task=challenges[goal]
     const action=button('purchase'),trial=button('trial')
     trial.hidden=page!=='suits'||career.highest>=testSuit
-    for(const id of ['suits','parts','goals'])get(id+'Tab').setAttribute('aria-pressed',String(page===id))
+    for(const id of ['suits','parts','setup','goals'])get(id+'Tab').setAttribute('aria-pressed',String(page===id))
     get('partsCount').textContent=installed(career)+'/'+capacity
     get('shopNote').textContent=goals?'Land to collect each reward once. All challenges are active, even without a pin.':
       parts?'Upgrades work on all your suits. Practice flights use no upgrades.':
@@ -105,7 +108,25 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
       (parts?'Install ':'Buy & equip · ')+(parts?item.name+' · ':'')+money(price)
     list.replaceChildren()
     const stat=document.createElement('strong')
-    if(goals){
+    if(page==='setup'){
+      const option=setups[setup],owned=!!(log.owned&(1<<setup))
+      get('shopNote').textContent='Equip one setup at a time. Your upgrades stay installed. Earn new colours in the flight log.'
+      stat.textContent=option.name
+      description.textContent=option.info
+      action.disabled=career.highest<0||setup===log.setup||!owned&&career.credits<option.price
+      action.textContent=career.highest<0?'Buy a suit first':setup===log.setup?'Equipped':owned?'Equip '+option.name:
+        action.disabled?'Earn '+money(option.price-career.credits)+' more':'Buy & equip · '+money(option.price)
+      setups.forEach((s,i)=>{
+        const row=document.createElement('button')
+        row.className='rackRow mod'
+        row.id='setup'+i
+        row.setAttribute('aria-pressed',String(setup===i))
+        row.innerHTML='<span class="rank">0'+i+'</span><span>'+s.name+'</span><b>'+
+          (log.setup===i?'Equipped':log.owned&(1<<i)?'Owned':money(s.price))+'</b>'
+        row.onclick=()=>{setup=i;frame();render();button('setup'+i).focus({preventScroll:true})}
+        list.append(row)
+      })
+    }else if(goals){
       const complete=!!(career.badges&(1<<goal))
       action.disabled=complete
       action.textContent=complete?'Reward collected':career.pin===goal?'Hide during flight':'Show during flight'
@@ -143,7 +164,7 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
       if(selected>=0){
         const current=estimate(selected,career.tuning)
         const compare=career.equipped>=0?current-estimate(career.equipped,career.tuning):0
-        stat.textContent=leftLine+' · '+current.toLocaleString()+' m'+
+        stat.textContent=leftLine+' · '+current.toLocaleString()+' m stock setup'+
           (compare?'  ('+(compare>0?'+':'')+compare.toLocaleString()+' m)':'')
       }
       ;[rig,...suits].forEach((s,index)=>{
@@ -171,11 +192,15 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
   }
   button('suitsTab').onclick=()=>tab('suits')
   button('partsTab').onclick=()=>tab('parts')
+  button('setupTab').onclick=()=>{setup=log.setup;tab('setup')}
   button('goalsTab').onclick=()=>tab('goals')
   button('purchase').onclick=()=>{
     const balance=career.credits
     let message=''
-    if(page==='goals'){
+    if(page==='setup'){
+      if(!equip(log,career,setup))return
+      message=setups[setup].name+' equipped'
+    }else if(page==='goals'){
       career.pin=career.pin===goal?-1:goal
       message=career.pin<0?'Pin removed':challenges[goal].name+' pinned'
     }else if(page==='parts'){
@@ -189,12 +214,12 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
     if(career.credits<balance)onPurchase()
     const persistent=save()
     frame()
-    if(button('purchase').disabled)button(page==='parts'?'part'+upgrade:'suit'+selected).focus({preventScroll:true})
+    if(button('purchase').disabled)button(page==='setup'?'setup'+setup:page==='parts'?'part'+upgrade:'suit'+selected).focus({preventScroll:true})
     get('shopMessage').textContent=persistent?message:'Saved for this session only'
     render()
   }
   stage.onpointerdown=e=>{
-    if(drag!==undefined||button('rotate').contains(e.target as Node))return
+    if(drag!==undefined||button('rotateSuit').contains(e.target as Node))return
     drag=e.pointerId;prevX=e.clientX;prevY=e.clientY
     stage.setPointerCapture(drag)
   }
@@ -206,7 +231,7 @@ export function createShop(renderer:T.WebGLRenderer,hero:T.Scene,model:(p:Pilot,
     render()
   }
   stage.onlostpointercapture=e=>{if(e.pointerId===drag)drag=undefined}
-  button('rotate').onclick=()=>{angle+=Math.PI/2;tilt=.72;render()}
+  button('rotateSuit').onclick=()=>{angle+=Math.PI/2;tilt=.72;render()}
   function leave(trial=false){
     shop.hidden=true
     hero.remove(lights)

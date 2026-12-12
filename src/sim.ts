@@ -1,7 +1,8 @@
 import {launchHeight,rise,leftLine,rightLine,bends} from './course.ts'
 import {canopy,fly,freefall,windAt} from './air.ts'
 import {sprintSpeed} from './gear.ts'
-import {clamp,footing,ground,hitsTree,isWater,lakeLevel,props,smooth,mix,surface} from './land.ts'
+import {archContact,archZ} from './arch.ts'
+import {clamp,footing,ground,hitsTree,hitsBuilding,isWater,lakeLevel,props,smooth,mix,surface} from './land.ts'
 export const step=1/120
 export const autoHeight=115
 export const freefallHeight=1318+rise
@@ -14,8 +15,10 @@ export const wrap=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v))
 export class Pilot {
   mode:Mode='walk'
   suit=2;tuning=0
+  weather=0;setup=0;paint=0
   boots=0;diveKit=0;slider=0;brakes=0;pitchKit=0
   throughGap=false
+  underArch=false
   brakeNow=false
   x=0;z=startZ;y=launchHeight;yaw=0;heading=0;headYaw=0
   elapsed=0;split=0;lowPay=0;skim=0;progress=0
@@ -76,7 +79,8 @@ export class Pilot {
     const horizon=4-3.3*Math.abs(this.roll)-Math.min(.85,Math.abs(this.rollRate))
     for(let t=.25;t<=horizon;t+=.25){
       const side=.5*t*t*lateral,ahead=t*this.speed
-      if(this.y-this.sink*t<surface(this.x+ahead*sin+side*cos,this.z+ahead*cos-side*sin)+2)return true
+      const x=this.x+ahead*sin+side*cos,z=this.z+ahead*cos-side*sin,y=this.y-this.sink*t
+      if(y<surface(x,z)+2||archContact(x,y,z)===1||hitsBuilding(x,y,z))return true
     }
     return false
   }
@@ -131,7 +135,7 @@ export class Pilot {
       const offset=i*.548*spread,height=(5.75-i*i*.033)*rise
       const side=offset*c+height*s
       const x=this.x+side*cos-trail*sin,z=this.z-side*sin-trail*cos,y=this.y+height*c-offset*s
-      if(y<surface(x,z)||hitsTree(x,y,z))return true
+      if(y<surface(x,z)||hitsTree(x,y,z)||hitsBuilding(x,y,z)||archContact(x,y,z)===1)return true
     }
     return false
   }
@@ -149,7 +153,7 @@ export class Pilot {
     const dx=span*Math.cos(this.yaw),dz=-span*Math.sin(this.yaw),dy=-.85*this.spanScale*Math.sin(this.roll)
     for(let s=-1;s<=1;s+=2){
       const x=this.x+s*dx,z=this.z+s*dz,y=this.y+s*dy
-      if(y<surface(x,z)+.13||this.clear<26&&hitsTree(x,y,z))return true
+      if(y<surface(x,z)+.13||this.clear<26&&hitsTree(x,y,z)||archContact(x,y,z)===1||hitsBuilding(x,y,z))return true
     }
     return false
   }
@@ -198,6 +202,7 @@ export class Pilot {
       // Only new ground down the valley earns money. Circling a slope or
       // waiting under the parachute cannot accumulate extra distance.
       const advance=Math.max(0,this.z-this.progress)
+      if(this.progress<archZ&&this.z>=archZ&&archContact(this.x,this.y,this.z)===2)this.underArch=true
       if(this.progress<2220&&this.z>=2220&&Math.abs(this.x)<78&&this.clear<100)this.throughGap=true
       this.progress=Math.max(this.progress,this.z)
       this.skim=this.z>300&&advance>0?smooth(39,54,this.airspeed)*this.proximity():0
@@ -207,9 +212,11 @@ export class Pilot {
     if(!chute&&!this.line&&this.z>900)this.line=this.x<0?leftLine:rightLine
     const open=chute&&this.opening===1
     const feet=mix(.32,1.02,smooth(.08,.9,this.opening))
-    if(this.clear<feet&&isWater(this.x,this.z,bed))this.finish('Water landing')
+    if(hitsBuilding(this.x,this.y,this.z))this.finish('Building contact')
+    else if(archContact(this.x,this.y,this.z)===1)this.finish('Terrain impact')
+    else if(this.clear<feet&&isWater(this.x,this.z,bed))this.finish('Water landing')
     else if(this.clear<26&&hitsTree(this.x,this.y,this.z))this.finish('Tree contact')
-    else if(chute&&this.opening>.16&&this.clear<32&&this.canopyContact())this.finish('Canopy contact')
+    else if(chute&&this.opening>.16&&(this.clear<55||Math.abs(this.z-archZ)<90)&&this.canopyContact())this.finish('Canopy contact')
     else if(this.clear<feet)this.finish(!open?'Terrain impact':this.softLanding()?'Landed':'Hard landing')
     else if(!chute&&this.suit>=0&&t>1&&this.wingContact())this.finish('Wing contact')
     if(assist&&this.mode==='fly'){

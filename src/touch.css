@@ -62,7 +62,7 @@ body{overscroll-behavior:none}
 .touch .shopHead{gap:12px;margin-bottom:12px}
 .touch #studio{padding:12px}
 .touch #studio .eyebrow{font-size:10px;letter-spacing:1.5px}
-.touch #rotate{bottom:1px;font-size:12px}
+.touch #rotateSuit{bottom:1px;font-size:12px}
 .touch #modelName{font-size:24px;margin-top:4px}
 .touch #shopTitle{font-size:32px}
 .touch .shopNote{line-height:1.3}

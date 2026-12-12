@@ -10,7 +10,7 @@
 .shopping #hud,.shopping #shade{display:none}
 #shop{position:absolute;inset:0;display:grid;place-items:safe center;overflow:auto;background:radial-gradient(ellipse at 42% 44%,transparent 15%,#08111a33 65%,#060e16aa),linear-gradient(115deg,#67879a12,transparent 58%);padding:24px 4vw}
 #shopFrame{width:min(1120px,100%);min-width:0}
-.shopHead,.bank,#exitShop,.shopTabs,.rackRow,#rotate{display:flex;align-items:center}
+.shopHead,.bank,#exitShop,.shopTabs,.rackRow,#rotateSuit{display:flex;align-items:center}
 .shopHead{gap:26px;margin:0 0 24px}
 #shopTitle{font:italic 700 clamp(38px,4.2vw,58px)/1 var(--heading);margin:0 auto 0 0;text-transform:uppercase}
 .bank{color:#b4c5d0;font-size:13px;letter-spacing:1.3px;font-weight:700;text-transform:uppercase;gap:12px}
@@ -21,8 +21,8 @@
 #studio:active{cursor:grabbing}
 #studio .eyebrow{color:#c6d9e3}
 #modelName{margin:8px 0;font:600 clamp(32px,3vw,48px)/1 var(--heading);text-transform:uppercase;pointer-events:none}
-#rotate{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);gap:8px;color:#c3d3de;font-size:14px;white-space:nowrap;border-radius:12px;padding:6px 12px}
-#rotate svg{width:20px}
+#rotateSuit{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);gap:8px;color:#c3d3de;font-size:14px;white-space:nowrap;border-radius:12px;padding:6px 12px}
+#rotateSuit svg{width:20px}
 #stock{background:#0b141eee;padding:26px;min-width:0;border-left:1px solid #ffffff15}
 .shopTabs{gap:21px;border-bottom:1px solid #fff2;margin-bottom:18px}
 .shopTabs button{color:#a5b7c5;padding:0 0 12px;font-weight:700;border-bottom:3px solid transparent}
@@ -30,7 +30,7 @@
 #partsCount{font-size:13px;margin-left:4px}
 #catalogue{display:grid;gap:8px;min-height:256px}
 .rackRow{width:100%;gap:16px;padding:12px 15px;background:#ffffff09;border:1px solid #ffffff17;text-align:left;border-radius:8px;font-size:17px;font-weight:700}
-button.rackRow:hover,#exitShop:hover,#rotate:hover{background:#ffffff18}
+button.rackRow:hover,#exitShop:hover,#rotateSuit:hover{background:#ffffff18}
 .rackRow svg{width:35px;flex-shrink:0;color:var(--swatch)}
 .rackRow b{margin-left:auto;font-size:14px;color:#c3d6e5}
 .rackRow[aria-pressed=true],.current{background:#263441;border-color:#ff8959}
@@ -67,7 +67,7 @@ button.rackRow:hover,#exitShop:hover,#rotate:hover{background:#ffffff18}
 @media(max-width:680px){
  #shop{padding:12px}.shopHead{gap:10px}.shopBody{grid-template-columns:1fr}
  #studio{min-height:255px;padding:13px}#modelName{font-size:23px}
- #rotate{bottom:1px;font-size:12px}
+ #rotateSuit{bottom:1px;font-size:12px}
  #shopTitle{font-size:32px}.shopNote{padding:0 12px}.bank{gap:0}
  #exitShop{font-size:14px;padding:8px}#exitShop kbd{display:none}
  .rackRow{padding:7px 12px}#catalogue{min-height:196px}

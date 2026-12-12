@@ -1,4 +1,5 @@
 import {launchHeight,mapName,olympus} from './course'
+import {summitWind} from './conditions'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -152,9 +153,10 @@ function windsock(hill:T.Group){
   pos.setUsage(T.DynamicDrawUsage)
   geo.boundingSphere=new T.Sphere(new T.Vector3(.93,0,0),1.25)
   const sock=mesh(hill,geo,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.82}),4.7,3.54,5)
-  return (t:number)=>{
+  return (t:number,sky:number)=>{
     const gust=.6*Math.sin(t*1.72)+.4*Math.sin(t*3.1)
-    sock.rotation.set(0,.35+.21*gust,-.2+.07*gust)
+    const wind=summitWind(sky),strength=Math.min(1,Math.hypot(wind.x,wind.z)/4)
+    sock.rotation.set(0,Math.atan2(wind.z,wind.x)+.14*gust,-.62+.54*strength+.07*gust,'YXZ')
     for(let k=0;k<pos.count;k++){
       const x=rest.getX(k),u=x/1.86
       pos.setY(k,rest.getY(k)+u*(.065*Math.sin(t*6.2-u*4)-u*(.11-.08*gust)))
@@ -249,9 +251,9 @@ export function summit(scene:T.Scene){
   box(bench,dark,-.45,.47,.16,.71,.45,.45,.12)
   for(const s of [-1,1])box(bench,red,-.45+.19*s,.475,.16,.06,.465,.46,.02)
   batch(stage)
-  return (t:number,distance:number)=>{
+  return (t:number,distance:number,sky=0)=>{
     hill.visible=distance<850
-    if(hill.visible)animateSock(t)
+    if(hill.visible)animateSock(t,sky)
   }
 }
 

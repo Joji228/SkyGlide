@@ -1,0 +1,87 @@
+#journal{width:min(710px,94vw);max-height:93dvh;padding:0;overflow:hidden;border:1px solid #ffffff30;border-radius:16px;background:#111e29;color:#f6fafc;box-shadow:0 24px 80px #040a114d}
+#journal::backdrop{background:#0716239c;backdrop-filter:blur(7px)}
+#journal[open]{display:flex;flex-direction:column}
+#journal header{position:static;justify-content:start;padding:17px 24px 8px;gap:14px}
+#journal h2,#journal h3{margin:0;font:600 36px/1 var(--heading);text-transform:uppercase}
+#logMap{color:#bfd1da;font-size:15px}
+#closeLog{margin-left:auto;font-size:29px;min-width:42px}
+#journal nav{display:flex;padding:0 24px;border-bottom:1px solid #ffffff26;gap:24px}
+#journal nav button{border-bottom:3px solid transparent;color:#b9cddd;font-weight:700;padding:10px 0}
+#journal nav [aria-pressed=true]{border-color:var(--accent);color:white}
+#book{padding:20px 24px;overflow:auto;overscroll-behavior:contain}
+#book small{font:bold 12px Barlow;letter-spacing:1.55px;color:#ffbe8e;text-transform:uppercase}
+#book p{margin:5px 0 12px;color:#becfdc;font-size:14px;line-height:1.35}
+#book button,#bestSuit,#playback button,#watch,#menuLog{background:#293c4b;border-radius:7px;padding:10px 13px;font-size:14px;color:#fff;font-weight:bold}
+#book button:hover:not(:disabled),#playback button:hover,#watch:hover,#menuLog:hover{background:#415869}
+#book button:disabled{opacity:.62;cursor:default}
+#book button[aria-pressed=true]{background:#b44416;box-shadow:inset 0 0 0 1px #ff8c56}
+#book .weatherHero{position:relative;overflow:hidden;border-radius:10px;isolation:isolate;padding:22px;background:radial-gradient(circle at 74% 30%,#fffae0 0 5%,transparent 5.3%),linear-gradient(120deg,#0d2539,#69abca)}
+#book .sky1{background:radial-gradient(circle at 74% 40%,#fff5b9 0 7%,transparent 7.3%),linear-gradient(120deg,#623337,#ffa660)}
+#book .sky2{background:linear-gradient(125deg,#2c4756,#b7c8ce)}
+#book .sky3{background:repeating-linear-gradient(169deg,#88939226 1%,transparent 6%),linear-gradient(125deg,#263142,#587188)}
+.weatherHero:before,.weatherHero:after{content:'';position:absolute;inset:0;z-index:-1;background:#132b3d82;clip-path:polygon(0 60%,40% 72%,63% 35%,75% 65%,91% 21%,100% 34%,100% 100%,0 100%)}
+.weatherHero:after{background:#102334b3;clip-path:polygon(0 83%,45% 59%,65% 81%,89% 47%,100% 58%,100% 100%,0 100%)}
+#book .weatherHero h3{margin:9px 0;font-size:42px}
+#book .weatherHero p{color:white;max-width:57%;margin:0}
+.forecasts,.paint,.totals{display:flex;gap:8px;margin:12px 0 20px}
+.forecasts button,.paint button,.totals div{flex:1}
+#book .forecasts button{padding-inline:6px}
+.bookRow,.chartHead,.key{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.bookRow{border-top:1px solid #ffffff22;padding-top:14px;font-weight:bold}
+#book .bookRow p{margin-bottom:0}
+#chart{display:block;width:100%;max-height:34vh;margin:8px 0;border-radius:8px}
+#bestSuit{border:0;padding:7px}
+.key{color:#98f1de;font-size:13px}
+.key b{color:#ffb27b}
+.discover{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:15px 0 0}
+#book .discover p{font-size:13px;margin:4px 0}
+.totals h3{margin-top:5px!important}
+#book table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px;margin-top:8px}
+#book td,#book th{padding:8px 0;text-align:right;border-top:1px solid #ffffff12}
+#book tr>:first-child{text-align:left}
+#book th{color:#b4cad8;font-size:13px}
+#showGhost{height:20px;width:20px}
+#book progress{width:100%;accent-color:#91f0ca;height:12px}
+#book .paint{margin-bottom:0}
+.paint button{display:flex;flex-direction:column;align-items:start;gap:7px;text-align:left}
+.paint span{font-size:12px;color:#e0e9ef}
+.paint i{width:100%;height:21px;border-radius:4px;background:repeating-linear-gradient(120deg,#528574 0 25%,#1351fc 25% 50%,#ff5513 50% 75%,#f12724 75% 100%)}
+.paint button:nth-child(2) i{background:linear-gradient(120deg,#0e9ebb 60%,#b2f6ff 60%)}
+.paint button:nth-child(3) i{background:linear-gradient(120deg,#f4ab20 60%,#201d2d 60%)}
+.paint button:nth-child(4) i{background:linear-gradient(120deg,#6840cf 60%,#62ffc6 60%)}
+#playback{position:absolute;inset:0;padding:var(--pad);display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(#0410197a,transparent 20%,transparent 75%,#041019a6)}
+#playback>div{display:flex;align-items:center;gap:14px}
+#replayName{font:600 25px var(--heading);text-transform:uppercase}
+#exitReplay{margin-left:auto}
+#seek{flex:1;min-width:25px;height:32px}
+#playTime,#replaySpeed{font-variant-numeric:tabular-nums}
+#watch{display:block;margin-top:10px;background:#28504b;color:#b3f7de}
+#forecast{background:#0b1c2ac9;color:#b5edff;cursor:pointer;pointer-events:auto;font-weight:bold;font-size:13px;padding:6px 10px;border-radius:6px;margin-top:3px}
+#forecast:hover{background:#233e51}
+#paceGap{color:#a7f4ce;font-size:13px;font-weight:bold}
+#paceGap:empty{display:none}
+.touch #paceGap{position:fixed;bottom:var(--bottom);left:50%;transform:translateX(-50%);padding:4px 8px;border-radius:4px;background:#102331c9;white-space:nowrap;font-size:12px}
+.touch #hud:has(#hint:not([hidden])) #paceGap{bottom:calc(var(--bottom) + 32px)}
+.tools #log{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:bold;padding:0 12px}
+#mapSelect{width:min(885px,94vw)}
+#mapSelect nav{grid-template-columns:repeat(3,1fr)}
+#dolomites svg{background:linear-gradient(#968396,#f5ac72)}
+.shopTabs{gap:12px;justify-content:space-between}
+@media(max-width:1550px){#hud:not(.airborne) #bearing{display:none}}
+@media(max-width:900px){#log span,#partsCount{display:none}#mapSelect small{font-size:11px}}
+@media(max-width:720px),(max-height:535px){
+  #journal header{padding:3px 14px}#journal h2{font-size:24px}#journal nav{padding:0 14px;gap:17px}
+  #journal nav button{font-size:14px;padding:6px 0}
+  #book{padding:12px 14px}#book .weatherHero{padding:12px}#book .weatherHero h3{font-size:29px;margin:4px 0}
+  #book .weatherHero p{max-width:83%}#book p{font-size:13px}
+  #book .forecasts,#book .paint{gap:5px;margin:8px 0}#book button{padding:8px;font-size:13px}
+  .bookRow{padding-top:8px}#book small{font-size:11px}
+  #mapSelect nav{gap:6px}#mapSelect a>*:not(svg){margin:4px 7px 0}
+  #mapSelect small{letter-spacing:.5px}
+  #playback{padding:10px}#playback>div{gap:8px}#playback button{font-size:13px;padding:10px}
+  #watch{padding:6px 10px;margin-top:4px;font-size:13px}
+  #forecast{padding:3px 7px;margin:0;font-size:11px}
+  .shopTabs button{font-size:13px}
+}
+@media(max-width:600px){#hud:not(.airborne) .brand{display:none}#hud:not(.airborne) .tools{margin-left:auto}#mapSelect span{display:none}}
+@media(max-height:400px){.touch #game #place #alt{display:none}}

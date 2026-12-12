@@ -1,7 +1,7 @@
 import * as T from 'three'
-import {batch,box,group,line,oval} from './models'
-import {ground,rng} from './land'
-import {olympus} from './course'
+import {batch,box,group,line,oval,rod} from './models'
+import {ground,rng,hamlet} from './land'
+import {olympus,dolomites} from './course'
 import type {Pilot} from './sim'
 
 // Stone walls extend into the ridge below the terrace. The ridge path
@@ -35,6 +35,31 @@ function village(scene:T.Scene){
   }
   batch(village)
   return village
+}
+
+function bellTower(scene:T.Scene){
+  const town=group(scene)
+  for(const {x,z,y,h} of hamlet){
+    const wall=group(town,x,y,-z)
+    if(h>20){
+      box(wall,0xe2c880,0,h/2-2,0,10,h+4,10)
+      box(wall,0x76513b,0,h-8,0,11,.8,11)
+      for(const s of [-1,1]){
+        box(wall,0x402b21,0,h-4,s*5,4,5,.25)
+        box(wall,0x402b21,s*5,h-4,0,.25,5,4)
+      }
+      rod(wall,0x395457,0,h+7,0,0,14,8.48,4).rotation.y=Math.PI/4
+    }else{
+      box(wall,h>10?0xe8c798:0xf3ebd8,0,h/2-2,0,18,h+4,12)
+      for(const s of [-1,1]){
+        box(wall,h>9?0x9b4435:0x544137,0,h+1.5,s*3.5,20,.75,7.62).rotation.x=.41*s
+        box(wall,0x513827,0,h-2,s*6,18,1.3,.25)
+      }
+      box(wall,0xdfcebb,5,h+2,-2,1.7,4,1.5)
+    }
+  }
+  batch(town)
+  return town
 }
 
 function chamois(scene:T.Scene){
@@ -96,14 +121,14 @@ function eagle(scene:T.Scene){
 }
 
 export function scenery(scene:T.Scene){
-  const hut=olympus?refuge(scene):null,town=olympus?village(scene):null
+  const hut=olympus?refuge(scene):null,town=olympus?village(scene):dolomites?bellTower(scene):null
   const animal=olympus?chamois(scene):null
   const birds=[eagle(scene),eagle(scene)]
   let startTime=0,pass=-1,anchorX=0,anchorY=0,anchorZ=0
   return (p:Pilot,time:number)=>{
     animal?.(p,time)
     if(hut)hut.visible=p.z<1850
-    if(town)town.visible=p.z>4800&&p.z<9000
+    if(town)town.visible=dolomites?p.z>8100&&p.z<12700:p.z>4800&&p.z<9000
     // Anchor each encounter once so a banking pilot can fly past it.
     const index=p.z<2500?0:1
     if(p.mode==='walk')pass=-1

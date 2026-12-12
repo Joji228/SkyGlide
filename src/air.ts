@@ -1,4 +1,5 @@
-import {rise,olympus} from './course.ts'
+import {rise,olympus,dolomites} from './course.ts'
+import {weather} from './conditions.ts'
 import {armSpan,legSpan} from './launch.ts'
 import type {Pilot} from './sim.ts'
 import {brakeSink,diveReduction,openingTime,pitchResponse} from './gear.ts'
@@ -8,6 +9,7 @@ import {clamp,mix,noise,smooth,surface} from './land.ts'
 // the valley. Sink is positive down, while windUp is positive up.
 export function windAt(p:Pilot,dt:number){
   const {x,y,z,clock:t}=p
+  const sky=weather[p.weather]
   const ridge=1-smooth(24,240,p.clear)
   const gust=noise((x-3*t)/58,(z-t)/82+(y-rise)/160)
   const cross=noise(z/127-t*.023,x/93+t*.08)
@@ -15,6 +17,11 @@ export function windAt(p:Pilot,dt:number){
   const fade=smooth(0,2,t)*(.38+.62*smooth(0,90,p.clear))
   p.windX=fade*mix(.32+.6*eddy,.3+3.1*cross+1.5*gust+ridge*eddy,smooth(0,180,z))
   p.windZ=fade*(.75+2.6*gust-1.6*cross)
+  // Keep the sheltered launch and the landing flare manageable.
+  const exposed=fade*(.036+.964*(1-smooth(0,12,z)+smooth(1820,2810,z)))
+  const wake=sky.gust*(.24+.76*ridge)
+  p.windX+=exposed*(sky.cross+sky.gust*3*cross+2*wake*eddy)
+  p.windZ+=exposed*(sky.tail+sky.gust*2*gust)
   // Wind follows the upwind slope close to the ridge. Limit the response
   // on nearly vertical faces and give the rising air a short settling time.
   const upwash=ridge?clamp((surface(x+12,z)-surface(x-12,z))*p.windX/24+
@@ -25,15 +32,24 @@ export function windAt(p:Pilot,dt:number){
   // Valley lift is strongest in the open air above the gorge and
   // fades out over the plain, leaving the landing approach sheltered.
   const valley=smooth(2340,3620,z)*smooth(30,180,p.clear)
-  const rising=valley*((olympus?3.9:0)+(olympus?1.1:2.35)*(1-smooth(9800,12300,z)))
-  p.windUp=mix(p.windUp,fade*(thermal+rising+.9*gust+(.45+ridge)*eddy+ridge*upwash),1-Math.exp(-7*dt))
+  const rising=valley*((olympus?3.9:dolomites?1.5:0)+(olympus?1.1:2.35)*(1-smooth(9800,12300,z)))
+  // Warm rock faces lift the air on their sunny side. Wind spilling
+  // over the crest produces a more turbulent wake on the lee side.
+  const lee=sky.gust*clamp(-upwash/3)
+  let warm=sky.lift*valley*(.45+smooth(-.2,.7,gust)*1.65)
+  if(warm&&p.clear<380){
+    const aspect=surface(x-26,z-21)-surface(x+26,z+21)
+    warm+=sky.lift*smooth(0,70,aspect)*1.6*smooth(20,120,p.clear)
+  }
+  const rotor=lee*eddy*2.7
+  p.windUp=mix(p.windUp,fade*(thermal+rising+.9*gust+(.45+ridge)*eddy+ridge*upwash+rotor+warm),1-Math.exp(-7*dt))
   // Only a *difference* in upwash across the span tries to roll the
   // pilot. Resolve the local swirl at the projected wingtip positions.
   const span=mix(.87*p.spanScale*Math.cos(p.roll),3.288*Math.cos(.58*p.canopyRoll),smooth(.37,.96,p.opening))
   const dx=span*Math.cos(p.yaw)/4,dz=span*Math.sin(p.yaw)/5
   const a=(z-t)/5,b=(x-2*t)/4
   const shear=noise(a+dz,b-dx)-noise(a-dz,b+dx)
-  p.buffet=(.22+.78*ridge)*shear
+  p.buffet=(.22+.78*ridge+wake+lee)*shear*(p.setup===3?.42:1)
 }
 
 const gravity=9.81
@@ -64,7 +80,7 @@ export function freefall(p:Pilot,turn:number,pitch:number,dt:number){
 // Extract the pack, stretch the lines, then inflate the span. Until the
 // lines load, the pilot keeps falling with the pre-deployment momentum.
 export function canopy(p:Pilot,turn:number,pitch:number,dt:number){
-  p.opening=Math.min(1,p.opening+dt/openingTime(p.slider))
+  p.opening=Math.min(1,p.opening+dt*(p.setup===4?1.28:1)/openingTime(p.slider))
   const lines=smooth(.18,.42,p.opening),fill=smooth(.35,.91,p.opening)
   const load=.09*lines+.91*fill
   const deflate=Math.exp(-dt*5)
@@ -94,7 +110,8 @@ export function canopy(p:Pilot,turn:number,pitch:number,dt:number){
   p.airspeed=Math.hypot(p.speed-along*(1-load),cross*(1-load),p.sink+p.windUp)
   p.maxSpeed=Math.max(p.maxSpeed,p.airspeed)
   p.travel+=p.airspeed*dt
-  p.x+=p.windX*dt*load;p.z+=p.windZ*dt*load
+  const drift=dt*load*(p.setup===4?1.55:1)
+  p.x+=p.windX*drift;p.z+=p.windZ*drift
 }
 
 // The suits have similar behavior on exit. At speed, pressure leaks and
@@ -136,7 +153,8 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const steering=turn*(.92-.13*smooth(.4,1,Math.abs(turn)))
   const bank=authority*(1-.18*p.tuck)*(.25+.75*smooth(4,26,horizontal))*(steering+.46*differential+.025*p.buffet)
   const resistance=7.6+clamp(u/65)*2.5
-  p.rollRate+=dt*suit.roll*(34*suit.roll*(bank-p.roll)-resistance*p.rollRate)
+  const responseRoll=suit.roll*(p.setup===1?.71:p.setup===5?1.46:1)
+  p.rollRate+=dt*responseRoll*(34*responseRoll*(bank-p.roll)-resistance*p.rollRate)
   p.roll+=p.rollRate*dt
   // Scale spring and damping together so faster pitch response doesn't
   // increase the final angle or introduce extra oscillation.
@@ -157,9 +175,12 @@ export function fly(p:Pilot,turn:number,pitch:number,dt:number){
   const streamline=(suit.streamline+.008*p.tuning)*loaded*(1-smooth(.43,.75,gamma))
   // Sweeping the arms back reduces both lifting area and drag.
   // Speed comes from spending height, with less leverage in a turn.
-  const scale=q*areaOverMass*(1-streamline)*(1-.22*p.tuck)
+  const area=p.setup===1?1.06:p.setup===2?1-.12*dive-.08*flare:p.setup===3?.92:1
+  const scale=q*areaOverMass*(1-streamline)*(1-.22*p.tuck)*area
+  const resistanceFactor=p.setup===1?1-.058*loaded:p.setup===2?1-.12*dive:
+    p.setup===3?1.035:p.setup===5?1+.135*Math.abs(p.roll):1
   const lift=scale*cl*pressure
-  const drag=scale*mix(.19,cd*(1-.15*p.tuck)*(1-.5*streamline*streamline)*(1-diveReduction(p.diveKit)*dive),pressure)
+  const drag=scale*mix(.19,cd*(1-.15*p.tuck)*(1-.5*streamline*streamline)*(1-diveReduction(p.diveKit)*dive),pressure)*resistanceFactor
   p.lift=lift/gravity
   // Apply lift perpendicular to the local flow and drag opposite to it.
   // Keep the ground velocity continuous even when crossing a gust front.

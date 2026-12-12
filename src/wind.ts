@@ -1,4 +1,5 @@
-import {clamp,deck,smooth} from './land.ts'
+import {clamp,deck,smooth,stream} from './land.ts'
+import {olympus} from './course.ts'
 import type {Pilot} from './sim.ts'
 
 // Loose patched panels beat more slowly. Ridge has a lighter, brighter
@@ -46,7 +47,9 @@ function mixer(c:AudioContext,main:number,windLevel:number,fx:number){
     rumble:loop(c,noise,air,0,'lowpass',-3),
     left:loop(c,noise,air,-.86,'bandpass',.88),
     right:loop(c,noise,air,.86,'bandpass',.88),
-    cloth:loop(c,noise,motion,0,'bandpass',1.45)
+    cloth:loop(c,noise,motion,0,'bandpass',1.45),
+    reflection:loop(c,noise,motion,0,'bandpass',.84),
+    river:loop(c,noise,motion,0,'lowpass',-2)
   }
 }
 
@@ -61,6 +64,7 @@ export class Wind {
   private opening=0
   private mode:Pilot['mode']='walk'
   private nextMix=0
+  private beat=0
   private voices=new Set<AudioScheduledSourceNode>()
 
   setLevels(master:number,wind:number,effects:number){
@@ -87,7 +91,7 @@ export class Wind {
     if(this.context.state==='suspended')void this.context.resume().catch(()=>{})
   }
   reset(){
-    this.step=this.opening=this.nextMix=0;this.mode='walk'
+    this.step=this.opening=this.nextMix=this.beat=0;this.mode='walk'
     for(const source of this.voices)source.stop()
     this.voices.clear()
   }
@@ -206,7 +210,16 @@ export class Wind {
           const flutter=Math.abs(p.buffet)+Math.abs(p.left-p.right)
           const gust=.95+.08*Math.sin(1.37*now)+.06*Math.sin(2.4*now)+.12*flutter
           const dive=clamp(p.trim*(1-open)+open*2*p.canopyPitch),brake=clamp(-p.trim)
-          const rush=(.045+.15*speed+.028*bare+.032*open*dive+.06*p.skim)*gust
+          const rush=(.045+.15*speed+.028*bare+.032*open*dive+.06*p.skim+.055*dive*speed)*gust
+          const streamDistance=Math.hypot(p.x-stream(p.z),p.clear)
+          const water=p.z>(olympus?3100:7100)?1-smooth(15,210,streamDistance):0
+          m.river(1550,.29*water,now)
+          m.reflection(290+510*speed+470*p.skim,.4*p.skim*speed,now)
+          if(p.skim>.35&&now>this.beat){
+            this.beat=now+.65-.23*p.skim
+            this.cue(89,42,.108,.19,0,0,true)
+            this.cue(73,35,.078,.16,.125,0,true)
+          }
           const hz=450+speed*speed*960+185*bare+220*dive+250*p.tuck+110*flutter
           m.rumble(190+245*speed+160*p.skim,.18+speed*.32+.07*open+.21*p.skim,now)
           m.left(hz*.94,rush*(1-bias),now)

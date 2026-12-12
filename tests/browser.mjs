@@ -76,7 +76,8 @@ if(hosted){
   await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>60,null,{timeout:6000})
   console.log('PASS public URL, cheat code, shop and live launch')
 }
-const local=arg.startsWith('bench-kestrel')?'../dist/index.html?map=kestrel#test':'../dist/index.html#test'
+const local=arg.startsWith('bench-dolomites')?'../dist/index.html?map=dolomites#test':
+  arg.startsWith('bench-kestrel')?'../dist/index.html?map=kestrel#test':'../dist/index.html#test'
 await page.goto(hosted?site+'?check='+Date.now()+'#test':new URL(local,import.meta.url).href)
 await page.waitForFunction(()=>window.study,{},{timeout:12000})
 const gpu=await page.evaluate(()=>{let gl=document.querySelector('canvas').getContext('webgl2');return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)})

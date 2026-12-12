@@ -1,5 +1,6 @@
 import {replayBank} from '../src/replay.ts'
-import {olympus,rise,launchHeight,leftLine,rightLine,bends} from '../src/course.ts'
+import {archZ,arch,archContact} from '../src/arch.ts'
+import {dolomites,olympus,rise,launchHeight,leftLine,rightLine,bends} from '../src/course.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Pilot,step,freefallCue} from '../src/sim.ts'
@@ -181,7 +182,7 @@ test('forest collision hash covers the tree crowns',()=>{
 })
 const descending=(x,y,z)=>Object.assign(new Pilot(),{mode:'chute',clock:110,x,y,z,opening:1,speed:4,sink:2.7})
 const waterZ=olympus?19000:11500
-test('lake clearance, wing contact and parachute touchdown use the water surface',()=>{
+if(!dolomites)test('lake clearance, wing contact and parachute touchdown use the water surface',()=>{
   assert.ok(ground(0,waterZ)<-60)
   const p=descending(0,9,waterZ)
   p.tick(0,-1)
@@ -421,6 +422,37 @@ test('the next opening is visible from the inside approach 200 m before each ben
       const t=d/(next.z-z)
       const clearance=y+(target-y)*t-ground(x+(next.x-x)*t,z+d)
       assert.ok(clearance>0,`Bend at ${b.z} m hides the opening at ${next.z} m`)
+    }
+  }
+})
+test('all suits can leave the right line, pass under the arch and land',()=>{
+  assert.equal(archContact(arch[26].x,arch[26].bottom+5,archZ),1)
+  for(const suit of [0,1,2,3]){
+    const p=Object.assign(new Pilot(),{suit,z:-.42})
+    p.push=p.sprintSpeed
+    p.action()
+    for(let i=0;i<35000&&!p.reason;i++){
+      let turn=replayBank(p,i*step,.24)
+      if(p.z>966&&p.z<2340){
+        const entry=p.z<archZ-100
+        const heading=Math.atan2((entry?180:0)-p.x,Math.max(145,(entry?archZ:2200)-p.z))
+        turn=Math.max(-.95,Math.min(.95,(heading-p.heading)*p.speed*.11-p.roll*.15))
+      }
+      p.tick(turn,p.mode==='chute'&&p.clear<18?-1:0)
+    }
+    assert.ok(p.underArch)
+    assert.equal(p.reason,'Landed')
+  }
+})
+test('changing weather and equipment still allow a full flight',()=>{
+  for(const [weather,setup] of [[1,0],[2,0],[3,0],[0,1],[0,2],[0,3],[0,4],[0,5]]){
+    for(const suit of [0,3]){
+      const p=Object.assign(new Pilot(),{suit,setup,weather,z:-.42})
+      p.push=p.sprintSpeed;p.action()
+      for(let i=0;i<35000&&!p.reason;i++){
+        p.tick(replayBank(p,i*step,-.4),p.mode==='chute'&&p.clear<18?-1:0)
+      }
+      assert.equal(p.reason,'Landed',JSON.stringify({weather,setup,suit,z:p.z}))
     }
   }
 })

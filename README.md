@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://joji228.github.io/SkyGlide/"><img src="docs/skyglide.svg" alt="SkyGlide — Mount Olympus and Kestrel Pass" width="100%"></a>
+  <a href="https://joji228.github.io/SkyGlide/"><img src="docs/skyglide.svg" alt="SkyGlide — Olympus, Kestrel and Cima Rossa" width="100%"></a>
 </p>
 
 SkyGlide is a **GPT 6.3 Astra benchmark project**. The test is to build a playable wingsuit game from scratch in the browser, from the pilot’s stitched wing panels and wind physics to the mountain you fly down.
@@ -12,9 +12,9 @@ SkyGlide is a **GPT 6.3 Astra benchmark project**. The test is to build a playab
 
 [![Flying over Mount Olympus toward the Enipeas gorge](docs/screenshots/olympus.jpg)](https://joji228.github.io/SkyGlide/)
 
-## Two mountains
+## Three mountains
 
-Start on [Mount Olympus](https://joji228.github.io/SkyGlide/) at **2,918 m** or choose [Kestrel Pass](https://joji228.github.io/SkyGlide/?map=kestrel) at **3,340 m**. Use **Maps** at the summit or after landing. Your wallet and equipment travel with you. Each mountain keeps its own records.
+Start on [Mount Olympus](https://joji228.github.io/SkyGlide/) at **2,918 m**, cross the lake on [Kestrel Pass](https://joji228.github.io/SkyGlide/?map=kestrel) at **3,340 m**, or dive between the red towers of [Cima Rossa](https://joji228.github.io/SkyGlide/?map=dolomites) at **3,170 m**. Cima Rossa is a fictional course inspired by the Italian Dolomites. Switch mountains in **Maps**. Your gear and wallet travel with you.
 
 Olympus follows the E4 trail past Spilios Agapitos and Prionia, then opens into the Enipeas gorge and the coastal plain. The handmade terrain adapts the [national park map](https://necca.gov.gr/wp-content/uploads/2026/01/map.us_.pdf) and [Visit Greece route guide](https://www.visitgreece.gr/en/experiences/nature/mountains/mountaineering-on-olympus) for flight.
 
@@ -22,17 +22,21 @@ Olympus follows the E4 trail past Spilios Agapitos and Prionia, then opens into 
 
 Your first jump is a short parachute lesson. Sprint off the deck, deploy when prompted and brake over the grassy ledge. Your first full deployment pays the $40 you need for the Hand-me-down wingsuit.
 
-In a wingsuit, go left around the first rock for more room or take the narrow gap on the right for extra cash. Fly between the next two rocks. The valley then turns left on Olympus and right on Kestrel. Start your next turn just before you pass each cliff.
+In a wingsuit, go left around the first rock for more room or take the narrow gap on the right for extra cash. Look for an optional stone arch on the right. Rejoin the valley between the next two rocks. Turn left on Olympus and Cima Rossa or right on Kestrel. Start each turn just before you pass the cliff.
 
 Fly 2,900 m down the valley in under 43 seconds for a speed bonus. Fly close to the ground or a cliff for extra money. Land safely to keep your bonuses. A clean glide with the starter wingsuit lasts about 100 seconds.
 
 <p align="center">
   <img src="docs/screenshots/kestrel-lake.jpg" width="49%" alt="Approaching the glacial lake on Kestrel Pass">
-  <img src="docs/screenshots/earnings.jpg" width="49%" alt="Itemized flight earnings after a landing">
+  <img src="docs/screenshots/cima-rossa.jpg" width="49%" alt="Sunrise on the launch deck above Cima Rossa">
 </p>
 
-**Four wingsuits · 30 upgrade levels · Five challenges**<br>
-Each upgrade has five levels. Tune glide, sprint speed, dive drag, parachute opening, brakes and pitch response. Compare distances in the shop and pin a challenge to the flight display. Each suit has a separate split time to beat on each route. Gear, earnings and records stay in your browser.
+## Make each run count
+
+- **Shop** has four wingsuits and 30 upgrade levels. Choose one setup at a time. Long wings help you glide farther but take longer to bank.
+- **Flight log** lets you set the weather, find side routes, and unlock suit colours. Try the daily flight or land 30 km in a week. Days reset at midnight UTC and weeks start on Monday.
+- **Records** lets you race a ghost of your longest safe glide on each mountain in the same suit. Saves stay in this browser.
+- **Watch replay** on the results screen to scrub through a turn, slow it down or see it from above. Starting another flight replaces the replay.
 
 ## Controls
 
@@ -44,6 +48,7 @@ Each upgrade has five levels. Tune glide, sprint speed, dive drag, parachute ope
 | Tuck wings for speed | Hold Shift | Hold Tuck |
 | Deploy parachute | Space | Tap Deploy |
 | Brake for landing | Hold S | Hold Brake |
+| Flight log | L | Log icon |
 | Shop, return to summit, pause | G, R, Esc | Shop or pause menu |
 
 Tucking reduces lift and makes turns wider. Release before a bend to spread your wings and recover lift. Tuck is available only in a wingsuit.
@@ -61,6 +66,6 @@ Pause, open **Codes**, enter `joji` and press **Apply**. Each entry adds $10,000
 
 ## Development
 
-Built with TypeScript, Three.js and Vite. With Node.js 22.18+ installed, run `npm ci` and `npm run dev`. Use `npm test` for the simulation suite and `npm run build` to rebuild the standalone game.
+Built with TypeScript, Three.js and Vite. With Node.js 22.18+ installed, run `npm ci` and `npm run dev`. Run `npm test` for the simulation suite and `npm run build` for the standalone game. With Chrome installed, run `node tests/solo.mjs` to check replays, equipment and the flight log on desktop and emulated touch screens.
 
 [Read the performance and gameplay audit](docs/playtest.md) for measured frame times, flight balance and repeatable tests.

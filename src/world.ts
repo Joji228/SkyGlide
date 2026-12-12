@@ -1,4 +1,6 @@
-import {olympus,launchHeight,bends} from './course.ts'
+import {arch} from './arch'
+import {dolomites,olympus,launchHeight,bends} from './course.ts'
+import {weather} from './conditions'
 import * as T from 'three'
 import {east,north,nx,nz,heights,rng,trees,mix,smooth,lakeLevel,gorge} from './land.ts'
 import {treesGeometry} from './models'
@@ -38,9 +40,12 @@ function forestShade(){
 
 // Bake only the current valley's bends into the terrain shader. Kestrel's
 // gravel track stays in the pass down to the near shore of Glacier Lake.
-const valley=olympus?gorge:[gorge[0],...bends.filter(b=>b.z<11000)]
+const valley=olympus?gorge:[gorge[0],...bends.filter(b=>b.z<(dolomites?15000:11000))]
 const common=`
   const bool greece=${olympus};
+  const bool italy=${dolomites};
+  uniform float seconds;
+  uniform vec3 skyState;
   const float summit=${launchHeight.toFixed(1)};
   float valleyX(float d){
     float shift=0.;
@@ -63,7 +68,7 @@ const common=`
   }
   vec3 horizon(vec3 dir){
     float glow=pow(max(0.,dot(dir,sunlight)),5.);
-    return vec3(.79,.871,.91)+glow*vec3(.29,.145,.05);
+    return mix(vec3(.79,.871,.91),vec3(1.,.693,.49),skyState.y)+glow*vec3(.29,.145,.05);
   }
 `
 const skyFrag=common+`
@@ -72,18 +77,18 @@ const skyFrag=common+`
     float d=max(0.,dot(dir,sunlight)),h=max(0.,dir.y);
     vec3 col=mix(horizon(dir),greece?vec3(.085,.365,.64):vec3(.14,.41,.69),1.-exp(-h*3.1));
     col+=vec3(.43,.29,.15)*pow(d,15.);
-    vec2 p=dir.xz/max(.015,dir.y+.04)*1.8;
+    vec2 p=dir.xz/max(.015,dir.y+.04)*1.8-seconds*vec2(skyState.z,-.009);
     float f=fb(p)+.21*fb(p*6.);
-    float clouds=smoothstep(.57,.84,f)*smoothstep(.0,.13,h);
+    float clouds=smoothstep(.57,.84,f+.145*skyState.x)*smoothstep(.0,.13,h);
     col=mix(col,vec3(.99,.985,.965)+.15*pow(d,8.),clouds*.86);
     col+=vec3(1.,.86,.64)*(.5*pow(d,170.)+.95*pow(d,2400.));
+    col=mix(col,vec3(.69,.75,.81),skyState.x*.32);
     gl_FragColor=vec4(col,1.);
   }`
 const landFrag=common+`
   varying vec3 nor;
   varying float occ, lakeDepth;
   #ifdef WATER
-  uniform float seconds;
 
   // Shared lake and river surface. The mipmapped wind field filters out
   // fine waves at a distance without a second water mesh or reflection pass.
@@ -125,7 +130,8 @@ const landFrag=common+`
     // clipped triangles a common wet edge about one pixel wide on either side.
     float footprint=max(.00001,fwidth(lakeDepth));
     float bankBlend=1.-smoothstep(0.,1.35,abs(lakeDepth)/footprint);
-    vec3 haze=mix(vec3(.41,.545,.46),vec3(.638,.771,.846),1.-exp(-dist*.000245));
+    float airDepth=dist*(.000245+.00042*skyState.x);
+    vec3 haze=mix(vec3(.41,.545,.46),vec3(.638,.771,.846),1.-exp(-airDepth));
     float local=(d-2300.)*.5;
     bool valley=greece?d>3090.&&abs(pos.x)<610.:d>7050.&&abs(pos.x)<810.&&pos.y<12.;
     float river=0.,edge=0.;
@@ -144,7 +150,7 @@ const landFrag=common+`
       float mouth=flow*(1.-smoothstep(0.,13.,lakeDepth));
       vec3 water=waterColor(dir,dist,mix(lakeDepth,(edge-river)*.5,mouth),mouth);
       water+=.055*(1.-flow)*(1.-smoothstep(0.,1.3+footprint,lakeDepth));
-      gl_FragColor=vec4(mix(mix(water,(greece&&d>16000.?horizon(dir):vec3(.638,.771,.846)),1.-exp(-dist*.000245)),haze,bankBlend),1.);
+      gl_FragColor=vec4(mix(mix(water,(greece&&d>16000.?horizon(dir):vec3(.638,.771,.846)),1.-exp(-airDepth)),haze,bankBlend),1.);
       return;
     }
     #endif
@@ -161,6 +167,19 @@ const landFrag=common+`
     vec3 rock=mix(vec3(.195,.22,.262),vec3(.68,.625,.56),m);
     rock+=.115*(fb(pos.xz*.19+vec2(pos.y*1.1,pos.y*.04))-.5);
     rock+=.115*(patches-.5);
+    if(italy){
+      float layer=n(vec2(pos.x*.003+pos.z*.004,.10*pos.y+pos.x*.014+m*.79));
+      rock=mix(vec3(.49,.285,.23),vec3(.97,.801,.635),m)+.19*(layer-.5);
+      snow*=.14;
+      stone=max(stone,smoothstep(2320.,2850.,pos.y+m*120.));
+      meadow=mix(meadow,vec3(.18,.37,.135),.58*b);
+      if(d>11800.&&pos.y<25.){
+        float rows=abs(fract((pos.x+.21*d)/11.)-.5);
+        float coverage=smoothstep(11900.,12700.,d)*(1.-smoothstep(4.,20.,pos.y));
+        float filterWidth=min(.22,dist*.00019);
+        meadow*=1.-.32*coverage*(1.-smoothstep(.17-filterWidth,.24+filterWidth,rows));
+      }
+    }
     if(greece){
       // Sun-bleached limestone and bands of darker conifers below the treeline.
       snow*=.07;
@@ -196,10 +215,10 @@ const landFrag=common+`
       float aa=max(.8,dist*.0012);
       col=mix(col,vec3(.835,.73,.533),.81*(1.-smoothstep(1.7-aa,1.7+aa,path))*min(1.,4./aa));
     }
-    if(!greece&&d>2100.&&d<10600.&&abs(pos.x)<390.){
+    if(!greece&&d>2100.&&d<(italy?15000.:10600.)&&abs(pos.x)<390.){
       float track=valleyX(d)+24.*sin(d*.008)+8.*sin(d*.022);
       float path=abs(pos.x-track);
-      float clearing=smoothstep(2100.,2610.,d)*(1.-smoothstep(10200.,10600.,d));
+      float clearing=smoothstep(2100.,2610.,d)*(1.-smoothstep(10200.,10600.,d-(italy?4400.:0.)));
       clearing*=smoothstep(.51,.89,norm.y);
       float verge=1.-smoothstep(10.,49.+37.*b,path+14.*(m-.5));
       col=mix(col,vec3(.62,.60,.325)*(.79+.44*m),.69*clearing*verge);
@@ -224,6 +243,7 @@ const landFrag=common+`
     vec3 shade=vec3(.48,.61,.8)*(.73+.32*norm.y)+vec3(1.25,1.055,.74)*light*occ;
     shade*=.72+.28*occ;
     col*=shade;
+    col*=mix(vec3(1.),vec3(1.17,.85,.66),skyState.y*(.38+.62*light));
     float cloudShadow= smoothstep(.16,.68,b+.13*m);
     col*=.84+.16*cloudShadow;
     if(pos.y<summit-220.&&abs(pos.x)<1200.&&pos.z<0.&&pos.z>-18000.){
@@ -246,6 +266,7 @@ const landFrag=common+`
     // Local haze separates overlapping cliffs in the tight turns.
     float valleyMist=smoothstep(2300.,3100.,d)*(1.-smoothstep(10200.,13800.,d));
     float depth=dist*.000177+max(0.,1100.-pos.y)*.000067+.30*valleyMist*smoothstep(60.,980.,dist);
+    depth+=skyState.x*dist*(.00032+.00053*(1.-smoothstep(170.,2110.,pos.y)));
     vec3 mist=mix(vec3(.41,.609,.76),horizon(dir),smoothstep(400.,8500.,dist));
     col=mix(col,mist,1.-exp(-depth));
     col+=vec3(.18,.108,.042)*pow(max(0.,dot(dir,sunlight)),6.);
@@ -294,10 +315,40 @@ function reducedGrid(idx:number[],pts:number[],w:number,h:number,tolerance:numbe
   }
 }
 
+function stoneBridge(scene:T.Scene,material:T.ShaderMaterial){
+  const vertices:number[]=[],index:number[]=[]
+  // Four faces with strata running along the bottom of the lintel.
+  arch.forEach(({x,top,bottom,z,depth},i)=>{
+    for(let j=0;j<20;j++){
+      const v=j<9?j/8:j<10?1:j<19?(18-j)/8:0
+      vertices.push(x,bottom+(top-bottom)*v,-z+(j<9?depth:j===9||j===19?0:-depth))
+      if(i){
+        const a=i*20+j,b=i*20+(j+1)%20
+        index.push(a-20,a,b,b,b-20,a-20)
+      }
+    }
+  })
+  for(const start of [0,(arch.length-1)*20])for(let i=0;i<8;i++){
+    const a=start+i,b=start+18-i
+    index.push(a,a+1,b,b,a+1,b-1)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geo.setIndex(index);geo.computeVertexNormals()
+  const lighting:number[]=[],normals=geo.getAttribute('normal')
+  for(let i=0;i<normals.count;i++){
+    lighting.push(normals.getX(i),normals.getY(i),normals.getZ(i),.84)
+  }
+  geo.setAttribute('lighting',new T.Float32BufferAttribute(lighting,4))
+  const rock=new T.Mesh(geo,material)
+  scene.add(rock)
+  return rock
+}
+
 export function environment(scene:T.Scene){
   scene.background=new T.Color(0xc9dfea)
-  scene.fog=new T.FogExp2(0x9ebcd4,.00032)
-  const uniforms={grain:{value:randomMap()},sunlight:{value:sun},details:{value:1},shadeMap:{value:forestShade()},seconds:{value:0}}
+  const fog=scene.fog=new T.FogExp2(0x9ebcd4,.00032)
+  const uniforms={grain:{value:randomMap()},sunlight:{value:sun},details:{value:1},shadeMap:{value:forestShade()},seconds:{value:0},skyState:{value:new T.Vector3()}}
   const sky=new T.Mesh(new T.SphereGeometry(20100,32,20),new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 pos;void main(){pos=position+cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
@@ -309,6 +360,8 @@ export function environment(scene:T.Scene){
     void main(){occ=lighting.w;pos=position;lakeDepth=${lakeLevel.toFixed(1)}-pos.y;pos.y=max(pos.y,${lakeLevel.toFixed(1)});nor=lighting.xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
     fragmentShader:landFrag
   })
+  stoneBridge(scene,new T.ShaderMaterial({uniforms,vertexShader:mat.vertexShader,
+    fragmentShader:landFrag,side:T.DoubleSide}))
   // Keep the water program off the mountain tiles. Both programs use
   // the same buffers and uniforms, with one draw per visible tile.
   const wet=new T.ShaderMaterial({uniforms,vertexShader:mat.vertexShader,
@@ -430,7 +483,12 @@ export function environment(scene:T.Scene){
   key.shadow.normalBias=.018;key.shadow.bias=-.00015
   const rim=new T.DirectionalLight(0xfff0db,.83);rim.position.set(-5,6,3)
   scene.add(key,key.target,rim,hemi)
-  return (_cam:T.Camera,quality:number,onDeck:boolean,seconds=0)=>{
+  return (_cam:T.Camera,quality:number,onDeck:boolean,seconds=0,forecast=0)=>{
+    const w=weather[forecast]
+    uniforms.skyState.value.set(w.fog,w.warm,.007+.013*w.cross)
+    fog.density=.00032+w.fog*.00056
+    key.intensity=2.52-w.fog*.78
+    key.color.set(w.warm>.5?0xffbe87:0xffe6be)
     uniforms.seconds.value=seconds
     if(onDeck){
       key.target.position.set(0,launchHeight-1,9)

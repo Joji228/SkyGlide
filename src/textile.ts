@@ -10,6 +10,11 @@ const colours=[
   {main:'#f12724',light:'#ff6441',dark:'#b10c21',ink:'#15181e',edge:'#3a3b40',tape:'#fff5da'}
 ]
 export type Dye=typeof colours[number]
+export const custom:Dye[]=[
+  {main:'#0e9ebb',light:'#b2f6ff',dark:'#16577c',ink:'#0a203d',edge:'#416580',tape:'#edffff'},
+  {main:'#f4ab20',light:'#ffe991',dark:'#c34d1d',ink:'#201d2d',edge:'#88532e',tape:'#fff3df'},
+  {main:'#6840cf',light:'#f2a0ff',dark:'#20276c',ink:'#151839',edge:'#1c6772',tape:'#62ffc6'}
+]
 const jacket={main:'#ec9a24',light:'#ffce54',dark:'#b8491d',ink:'#1a2331',edge:'#424b5a',tape:'#eee9d5'}
 export const dyeFor=(suit:number)=>colours[suit]??jacket
 type Print=(g:CanvasRenderingContext2D,d:Dye,suit:number)=>void
@@ -31,10 +36,11 @@ export class Wardrobe {
     })
     return map
   }
-  dress(root:T.Group,suit:number){
-    if(this.current===suit)return
-    this.current=suit
-    const dye=dyeFor(suit)
+  dress(root:T.Group,suit:number,finish=0){
+    const key=suit+finish*8
+    if(this.current===key)return
+    this.current=key
+    const dye=custom[finish-1]??dyeFor(suit)
     for(const paint of this.prints)paint(dye,suit)
     const tint=new T.Color(dye.main)
     root.traverse(o=>{

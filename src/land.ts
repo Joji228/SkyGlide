@@ -1,5 +1,6 @@
 import {loading} from './loading.ts'
-import {olympus,rise,launchHeight,bends} from './course.ts'
+import {archZ,center as archX} from './arch.ts'
+import {dolomites,olympus,rise,launchHeight,bends} from './course.ts'
 // Simulation coordinates: east, elevation and down-valley. Render at (x, y, -z).
 export const clamp=(v:number,a=0,b=1)=>Math.max(a,Math.min(v,b))
 export const mix=(a:number,b:number,t:number)=>a+(b-a)*t
@@ -95,6 +96,16 @@ function upper(x:number,z:number){
     const shoulder=smooth(1080,4900,ax)
     return mix(y,720+rough*360-780*smooth(2600,7300,ax),shoulder)
   }
+  if(dolomites){
+    // Dolomite spires with talus fans, fluted faces and flat broken caps.
+    const r=Math.max(ax,-z)
+    const base=600+450*rough+370*noise(x/1650,z/970)
+    const terrace=noise(x/325,z/437)+.24*noise(x/43,z/67)
+    const towers=540*smooth(-.3,.14,terrace)+460*smooth(.25,.48,terrace)
+    const cliff=smooth(158,490,ax+rough*64)*smooth(40,430,z)
+    y+=cliff*(310+320*rough+550*smooth(-.28,.34,terrace))
+    return mix(y,base+towers,smooth(650,2020,r))
+  }
   const radius=Math.max(ax,z-4750,-z)
   const far=smooth(800,3720,radius)
   const high=1690+noise(x/2450,z/2300)*445+ridges(x/2160+4,z/2080)*830
@@ -153,7 +164,7 @@ function promontory(x:number,z:number,rough:number){
     // Keep the nose of each spur, but taper the downstream shoulder
     // so the next opening comes into view as the pilot rounds the rock.
     const lower=bend.z>=6400
-    const foot=lower?72+.48*Math.hypot(28,along):(olympus?61:50)+.078*Math.abs(along)
+    const foot=lower?72+.48*Math.hypot(28,along):(olympus||dolomites?61:50)+.078*Math.abs(along)
     const toe=foot+(lower ? .24 : .34)*Math.max(0,along-42)
       +smooth(55,230,Math.abs(along))*(16*rough+21*noise(z/108,bend.z))
     if(inland<toe||inland>1460)continue
@@ -185,7 +196,20 @@ export function stream(z:number){
     3*(-193.5+43*Math.sin((z-2300)*.0055)+12*Math.sin((z-2300)*.011))
 }
 export function elevation(x:number,z:number){
-  if(z<=2390)return upper(x,z)+rise
+  if(z<=2390){
+    let h=upper(x,z)
+    if(Math.abs(z-archZ)<420&&x>50&&x<690){
+      // Eroded talus below the freestanding pier, with the opposite
+      // end embedded in the ridge. Keep both main approaches clear.
+      const u=x-archX+noise(x/26,z/40)*7,v=z-archZ
+      const spire=bell((u+84)/24)*bell((v+16)/85)
+      const fan=bell((u+86)/45)*bell((v+10)/130)
+      const shelf=smooth(39,93,u)*bell((v-20)/139)*(1-smooth(259,428,u))
+      const edge=smooth(50,87,x)*(1-smooth(320,420,Math.abs(v)))
+      h+=edge*(spire*232+fan*144+shelf*(594+95*noise(x/48,z/34)))
+    }
+    return h+rise
+  }
   const ax=Math.abs(x)
   const rough=ridges(.003*x,.004*z)
   const erosion=rough*72+noise(x/80,z/80)*37
@@ -193,7 +217,7 @@ export function elevation(x:number,z:number){
   const bank=stream(z),river=Math.abs(x-bank)
   const out=smooth(5020,6950,z)
   const mid=olympus?-32+82*Math.sin(z*.0042):60*Math.cos(z*.0034)
-  const floor=Math.max(0,(6680-z)*.334)+(olympus?0:400*(1-smooth(3460,6640,z)))
+  const floor=Math.max(0,(6680-z)*.334)+(olympus?0:(dolomites?210:400)*(1-smooth(3460,6640,z)))
   const localX=x-gorgeOffset(z)
   const rock=localX-mid+erosion*.43
   const wall=smooth(178,570,Math.abs(rock)+94*ridge)
@@ -212,6 +236,12 @@ export function elevation(x:number,z:number){
     (970+erosion*2+ridge*330+410*ridges(x/1720,z/1570))
   const mesa=smooth(570,1480,ax+145*noise(z/245,4))*(270+ridge*175+erosion)
   y+=ranges+out*mesa*(olympus?1-smooth(7300,10700,z):1)
+  if(dolomites){
+    const strata=noise(x/264,z/295)+.12*noise(x/26,z/64)+rough*.23
+    const towers=470*smooth(-.22,.19,strata)+640*smooth(.1,.44,strata)+310*smooth(.52,.61,strata)
+    y+=smooth(375,795,Math.abs(localX))*(towers+rough*250+245)
+    y+=smooth(345,610,Math.abs(localX))*bell((z-4720)/2730)*620*smooth(-.2,.43,strata)
+  }
   if(z<2720)return mix(upper(x,z)+rise,y,smooth(2390,2720,z))
   if(z>5200){
     y+=out*(2.5+1.25*noise(x/116,z/127)+.64*noise(x/52,z/48))
@@ -228,9 +258,10 @@ export function elevation(x:number,z:number){
       y-=2.2*(1-smooth(4,31,river))*out
       y=mix(y,-85,smooth(coast-60,coast+410,z))
     }else{
-      const local=(z-2300)*.5
-      const lake=basinFloor(x/3,local,y)
-      y=mix(y,lake,smooth(9680,10300,z)*(1-smooth(13150,13800,z)))
+      if(!dolomites){
+        const lake=basinFloor(x/3,(z-2300)*.5,y)
+        y=mix(y,lake,smooth(9680,10300,z)*(1-smooth(13150,13800,z)))
+      }
       y+=smooth(490,820,ax)*(1-smooth(9200,10300,z))*out*(158+117*ridge+erosion)
       // Cut through the lower foothills so the river stays below the banks.
       const cut=smooth(6810,7100,z)*(1-smooth(105,220,river))
@@ -289,6 +320,28 @@ export function ground(x:number,z:number){
 // Heights retain the lakebed for depth shading. Flight and shadows use the surface.
 export const lakeLevel=-1
 export const surface=(x:number,z:number)=>Math.max(lakeLevel,ground(x,z))
+// A small settlement tucked against the outside of the seventh turn.
+// The rendered eaves and the obstacle footprints use these same sites.
+export const hamlet:{x:number,z:number,y:number,h:number}[]=[]
+if(dolomites){
+  const roll=rng(650)
+  hamlet.push({x:-210,z:10638,y:ground(-210,10638),h:35})
+  for(let row=0;row<8;row++)for(let col=0;col<6;col++){
+    const z=10485+row*41+roll()*9,x=-324+col*33+roll()*8+.14*(z-10485)
+    if(Math.hypot(x+210,z-10638)<29||roll()<.31)continue
+    hamlet.push({x,z,y:ground(x,z),h:7+roll()*5})
+  }
+}
+export function hitsBuilding(x:number,y:number,z:number){
+  if(!dolomites||z<10460||z>10810||x< -350||x> -80)return false
+  for(const b of hamlet){
+    const dx=Math.abs(b.x-x),dz=Math.abs(b.z-z)
+    if(b.h>20){
+      if(Math.max(dx,dz)<6&&y<b.y+b.h+14-2.33*Math.max(dx,dz))return true
+    }else if(dx<10&&dz<7&&y<b.y+b.h+3-.43*dz)return true
+  }
+  return false
+}
 export function isWater(x:number,z:number,bed=ground(x,z)){
   if(bed<lakeLevel)return true
   if(olympus)return z>3090&&Math.abs(x-stream(z))<9+3*Math.sin(z*.012)
@@ -300,13 +353,13 @@ export type Tree={x:number,z:number,y:number,h:number}
 export const trees:Tree[]=[]
 const cells=new Map<number,Tree[]>()
 const key=(x:number,z:number)=>Math.floor(x/32)+Math.floor(z/32)*1024
-const roll=rng(olympus?9153:4732)
+const roll=rng(dolomites?725:olympus?9153:4732)
 await loading(50,'Growing forests')
 for(let i=0;i<87000;i++){
   const lower=i>=58000
   const x=(roll()-.5)*(lower?3100:2250),z=lower?6510+roll()*10750:roll()*6510
   const y=ground(x,z)
-  const limit=olympus?2250:rise+1420
+  const limit=dolomites?2310:olympus?2250:rise+1420
   if(z<55||y>limit||isWater(x,z,y)||z<320&&Math.abs(x)<40)continue
   if(olympus&&z>7030&&z<7630&&Math.abs(x-560)<170)continue
   if(z>6160&&Math.abs(x)<490||z>2790&&z<=6160&&Math.abs(x-gorgeOffset(z))<95)continue
